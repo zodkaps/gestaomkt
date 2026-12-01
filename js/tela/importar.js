@@ -38,8 +38,8 @@ export async function montar(raiz, ctx) {
           "ela traz o acervo inteiro, com as reprogramações que já existem."),
       areaArquivo(),
       el("div", { style: "height:18px" }),
-      pessoas.pode("programar") ? painelColar() : null,
-      pessoas.pode("programar") ? el("div", { style: "height:18px" }) : null,
+      // (01/12/2026) o append do navegador escreve "null" se recebe null: só entra o que a pessoa pode
+      ...(pessoas.pode("programar") ? [painelColar(), el("div", { style: "height:18px" })] : []),
       painelNuvem(),
       el("div", { style: "height:18px" }),
       painelBackup());

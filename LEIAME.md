@@ -301,6 +301,43 @@ A oficina devolver a frota atrasada **não** conta: o que se avalia é a operaç
   Programação primeiro, depois os outros grupos e os guardados); o que está
   ligado aparece embaixo, com o ×. No computador o conteúdo começa 120 px mais
   acima, e no tablet em pé, 126 px.
+- **A planilha da carteira dos colegas, conferida** (01/12/2026, pedido do
+  Mateus): a "Carteira dos equipamentos – Regional I e Regional II" é a STJ de
+  toda a Makro com tabelas dinâmicas (não usa a STL). Com a mesma STJ, pelo
+  código do painel: o **Backlog** dela e a carteira do painel batem frota por
+  frota — no total da Makro, a diferença são as corretivas abertas antes de
+  2026, que o filtro de 2026 dela deixa de fora; a **idade** é a mesma conta (a
+  média dela sai igual com as mesmas OS — ela soma as preventivas e deixa de
+  fora as de data futura). A **Progressão de OS** dela não é a carteira de cada
+  semana: os números são digitados, as semanas vão de domingo a sábado, e as
+  "Abertas" de uma semana passada contam as OS daquela semana ainda abertas no
+  dia em que contaram — por isso sobem sempre, mesmo quando a carteira caiu. A
+  do painel (Avanço) refaz qualquer semana e fecha. Do que ela tem e o painel
+  não tinha, entraram: a **Idade da carteira por frota** (aba Frotas, entre o
+  backlog por frota e os números): as frotas com mais OS de mais de 60 dias
+  primeiro, cada barra com as faixas (mais de 90 em vermelho, como no resto do
+  painel), e na dica a idade média e a da mais antiga — clicar abre a frota;
+  e a **idade média** ao lado da mediana no cartão Idade da carteira dos
+  Indicadores. A família do equipamento (as segmentações dela) depende de um
+  dado que o painel não recebe: fica para quando o Mateus decidir como mandar.
+  E um conserto que apareceu junto: a **dica dos gráficos, com o mouse,
+  terminava num "null"** (desde 24/11), e as etapas da publicação também — o
+  navegador escreve na tela o nulo que recebe. Saiu de todas as telas, e o
+  teste do núcleo acusa se voltar.
+- **No tablet, a tratativa não dava para responder** (01/12/2026, o Mateus
+  achou): tocar em *Confirmar: feita* ou *Recusar* abria o teclado, a tela
+  ficava mais baixa, e o painel se redesenhava — o formulário sumia antes de dar
+  para escrever ou confirmar. Agora o painel só se redesenha quando a largura
+  dele muda (girar o tablet, recolher o menu); o teclado e a barra do navegador
+  que some ao rolar não mexem mais em nada. Na mesma varredura (tablet em pé e
+  deitado, celular; todas as abas, com toque): o **Colunas** da Carteira, no
+  celular, abria a lista 170 px para fora da tela — agora ela se ajeita para
+  caber; os botões (responder, pedir, *Mostrar todas*, as pessoas fora do
+  gráfico de Executantes, as colunas) e a caixinha de marcar ficaram com 40 px
+  no toque; e as caixas de escrever com letra de 16 px, para o iPhone não dar
+  zoom ao tocar nelas. O resto passou: o *Mais* das abas, os *Filtros*, o
+  período, a ficha, o pedido de tratativa com o teclado aberto e os dois toques
+  dos gráficos, sem erro e sem a página rolar para o lado.
 - **A barra lateral recolhe** (24/11/2026): o botão no canto do logo deixa o
   menu só com os ícones, e a tela ganha a largura (no tablet deitado, o painel
   passa de 1.048 para 1.216 px). O mesmo botão abre de novo, e a escolha fica

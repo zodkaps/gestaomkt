@@ -101,10 +101,11 @@ export function quadroSemana({ ano, semana, ctx, focarBusca = false }) {
     const itens = paraOQuadro(todas, { ano, semana, origem: estado.origem, busca: estado.busca, ref });
     lista.replaceChildren(
       ...itens.slice(0, estado.limite).map(a => cartaoQuadro(a, ctx, ref, pode)),
-      itens.length > estado.limite ? el("button", { type: "button", class: "discreto q-mais",
-        onclick: () => { estado.limite += LOTE; pintarLista(); } }, `Mostrar mais (${itens.length - estado.limite})`) : null,
-      !itens.length ? el("p", { class: "nada" }, estado.busca ? "Nada com essa busca."
-        : estado.origem === "vencidas" ? "Nenhuma vencida de outra semana." : "Carteira vazia.") : null);
+      // (01/12/2026) o replaceChildren do navegador escreve "null" se recebe null: só entra o que houver
+      ...(itens.length > estado.limite ? [el("button", { type: "button", class: "discreto q-mais",
+        onclick: () => { estado.limite += LOTE; pintarLista(); } }, `Mostrar mais (${itens.length - estado.limite})`)] : []),
+      ...(!itens.length ? [el("p", { class: "nada" }, estado.busca ? "Nada com essa busca."
+        : estado.origem === "vencidas" ? "Nenhuma vencida de outra semana." : "Carteira vazia.")] : []));
   };
   const busca = el("input", { type: "search", class: "q-busca", value: estado.busca,
     placeholder: "frota, atividade, OS…", "aria-label": "Buscar na coluna",

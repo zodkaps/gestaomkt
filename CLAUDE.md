@@ -159,6 +159,17 @@ nem a equipe, e no site o menu só tem a OS Makro. Regras:
 - Se ele mandar a STJ e a STL no chat, a resposta é: solte em *Atualizar com o
   Protheus* no site. A base histórica (`historico-os.json.gz`) é feita fora do
   repositório e mandada a ele em arquivo; nunca vai para o Git.
+- A planilha dos colegas, "Carteira dos equipamentos – Regional I e Regional
+  II" (.xlsm; conferida em 16/11 e 01/12/2026): a STJ de toda a Makro (sem STL)
+  com tabelas dinâmicas — o Backlog (Plano Manut. = Corretiva, Liberado ou
+  Pendente, Término Não, Dt. Original em 2026, por Bem), a Idade (as abertas,
+  com preventivas; 0–30, 31–60, mais de 60 e Data futura; a média sem as de data
+  futura, com hoje de referência) e a Progressão (digitada, semanas de domingo a
+  sábado). Ler só o XML ou pelo SheetJS do site, sem macro e sem a coluna de
+  usuário (CPF). Nela o 000000 do Plano Manut. vem trocado por "Corretiva" (e o
+  plano por "Preventiva"): para rodar o `montar.js`, desfazer antes. Com a mesma
+  STJ, o painel bate com ela; o que difere é regra. Dela vieram a Idade da
+  carteira por frota (`IND.idadePorFrota`) e a idade média dos Indicadores.
 
 ## Testes
 
@@ -192,6 +203,14 @@ Mudou arquivo em `js/`? Acrescentar em `sw.js` (lista e versão) — o
   (a tabela larga ainda rola para o lado). Caixa nova com rolagem própria, só
   se for janela por cima (ficha, filtro). O `html` tem `touch-action:
   manipulation` (dois toques não dão zoom).
+- O painel só se redesenha quando a largura **dele** muda (`V.largura`, guardada
+  em cada desenho; 01/12/2026): no tablet e no celular, o teclado que abre e a
+  barra do navegador que some ao rolar mudam só a altura, e o redesenho fechava o
+  formulário aberto (o Mateus não conseguia responder a tratativa no tablet).
+  Recolher o menu não muda a janela, mas manda um `resize` e muda o painel.
+  Lista ou caixa que abre colada num botão tem de caber na tela (o "Colunas"
+  saía pela esquerda no celular). Teste com toque no Playwright: a foto de página
+  inteira (`fullPage`) desliga a emulação do toque — medir antes de fotografar.
 - Todo `:hover` do `css/os.css` fica dentro de `@media (hover: hover)`
   (24/11/2026): no tablet ele prendia no último lugar tocado (depois de rolar,
   uma barra acesa e as outras apagadas). No toque, o destaque do gráfico é o
@@ -217,3 +236,7 @@ Mudou arquivo em `js/`? Acrescentar em `sw.js` (lista e versão) — o
   Indicadores, só o que nenhuma outra aba mostra. Número novo vai para a aba
   dele, não para três.
 - CSV sai por `celulaCSV` (`js/texto.js`), que não deixa célula virar fórmula.
+- O `append`/`replaceChildren` do navegador escreve na tela o `null` (e o
+  `false`) que recebe — a dica dos gráficos terminava em "null" (01/12/2026). O
+  `el()` pula os nulos dos filhos; na chamada do navegador, o condicional vai
+  espalhado: `...(cond ? [x] : [])`. O `testes/rodar.js` acusa.

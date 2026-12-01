@@ -160,7 +160,9 @@ export function indicadores(todas, { desde, ate, base }) {
     fechadas: fechadas.length, entraram: entraram.length, saldo: entraram.length - fechadas.length,
     ritmo, backlogSemanas, atendimento,
     tempoMediana: mediana(diasF), tempoMedia: media(diasF), ate7: fracao(ate7, diasF.length), nAte7: ate7,
-    idadeMediana: mediana(diasA), mais90: fracao(v90, diasA.length), nMais90: v90,
+    // (01/12/2026) a média ao lado da mediana: é o número da planilha "Carteira dos equipamentos" dos colegas
+    // ("média de idade da carteira"); as mesmas OS da mediana
+    idadeMediana: mediana(diasA), idadeMedia: media(diasA), mais90: fracao(v90, diasA.length), nMais90: v90,
     aderencia: fracao(cumpridas, elegiveis.length), cumpridas, programadas: elegiveis.length,
     vencida: fracao(vencidas, equipe.length), nVencidas: vencidas, nEquipe: equipe.length,
     programado: fracao(progP, progP + progN), nProgP: progP, nProgN: progN,
@@ -169,6 +171,26 @@ export function indicadores(todas, { desde, ate, base }) {
     horas: Math.round(horas * 10) / 10, horasPorOS: comHoras.length ? Math.round((horas / comHoras.length) * 10) / 10 : null,
     abertasDepois: fracao(depois, fechadas.length), nDepois: depois,
   };
+}
+
+/** A idade da carteira por frota (01/12/2026, o gráfico "Idade da Carteira de OS por Frota" da planilha dos
+ *  colegas): das OS em aberto de cada frota, quantas em cada faixa — a `faixa` da OS: f0 até 30 dias, f1 de 31 a
+ *  60, f2 de 61 a 90, f3 mais de 90 —, a idade média e a da mais antiga (em dias). A finalizada e a sem idade não
+ *  entram. Ordem: as com mais OS de mais de 60 dias primeiro (como a planilha), depois as de mais de 90, depois
+ *  o total. */
+export function idadePorFrota(lista) {
+  const m = new Map();
+  for (const o of lista) {
+    if (o.sit === "F" || !(o.faixa >= 0 && o.faixa <= 3) || o.dias == null) continue;
+    const x = m.get(o.frota) || { frota: o.frota, f0: 0, f1: 0, f2: 0, f3: 0, n: 0, soma: 0, max: 0 };
+    x["f" + o.faixa]++;
+    x.n++;
+    x.soma += o.dias;
+    if (o.dias > x.max) x.max = o.dias;
+    m.set(o.frota, x);
+  }
+  return [...m.values()].map(({ soma, ...x }) => ({ ...x, mais60: x.f2 + x.f3, media: soma / x.n }))
+    .sort((a, b) => b.mais60 - a.mais60 || b.f3 - a.f3 || b.n - a.n || String(a.frota).localeCompare(String(b.frota), "pt", { numeric: true }));
 }
 
 /** Por semana (ou mês, ou dia): o tempo para fechar e a aderência de cada pedaço do período. */

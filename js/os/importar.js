@@ -390,7 +390,7 @@ export function abrirImportar({ atual, metaAtual = () => null, versaoAberta = ""
     if (!li) { li = el("li", { "data-etapa": nome }); etapas.append(li); }
     li.className = "et-" + estado;
     li.replaceChildren(el("span", { class: "et-ic", "aria-hidden": "true", text: { faz: "…", ok: "✓", erro: "✕", aviso: "!" }[estado] || "" }),
-      el("span", { text: ROT_ETAPA[nome] || texto }), erro ? el("small", { text: " — " + ((erro && erro.message) || erro) }) : null);
+      el("span", { text: ROT_ETAPA[nome] || texto }), ...(erro ? [el("small", { text: " — " + ((erro && erro.message) || erro) })] : []));
   }
 
   entrada.addEventListener("change", () => { adicionar([...entrada.files]); entrada.value = ""; });
@@ -426,7 +426,7 @@ export function abrirVolta({ linha, publicada, versaoAberta = "", quem = "", aoG
     if (!li) { li = el("li", { "data-etapa": nome }); etapas.append(li); }
     li.className = "et-" + estado;
     li.replaceChildren(el("span", { class: "et-ic", "aria-hidden": "true", text: { faz: "…", ok: "✓", erro: "✕" }[estado] || "" }),
-      el("span", { text: ROT[nome] || texto }), erro ? el("small", { text: " — " + ((erro && erro.message) || erro) }) : null);
+      el("span", { text: ROT[nome] || texto }), ...(erro ? [el("small", { text: " — " + ((erro && erro.message) || erro) })] : []));
   };
   const confirmar = el("button", { type: "button", class: "botao prim", text: "Voltar para esta versão" });
   confirmar.addEventListener("click", async () => {

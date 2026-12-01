@@ -85,6 +85,11 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
   const COR_CLASSE = { P: COR.prog, N: COR.nprog, O: COR.ctx, S: COR.ctx };
   const GRUPO = { I: 'Equipe interna', T: 'Terceirizada', S: 'Sem executante' };
   const FAIXAS = ['Até 30 dias', '31 a 60 dias', '61 a 90 dias', 'Mais de 90 dias'];
+  // (01/12/2026) as faixas empilhadas na idade da carteira por frota (o gráfico da planilha dos colegas), da mais
+  // antiga — em vermelho, como a de mais de 90 dias no resto do painel — à mais nova, com o azul do escuro ao claro
+  // (os vizinhos medidos para daltonismo, no claro e no escuro); `tinta`: a cor do número dentro da barra
+  const FAIXAS_IDADE = [{ k: 'f3', nome: FAIXAS[3], cor: COR.alerta, tinta: 'var(--idade3-t)' }, { k: 'f2', nome: FAIXAS[2], cor: 'var(--idade2)', tinta: 'var(--idade2-t)' },
+    { k: 'f1', nome: FAIXAS[1], cor: 'var(--idade1)', tinta: 'var(--idade1-t)' }, { k: 'f0', nome: FAIXAS[0], cor: 'var(--idade0)', tinta: 'var(--idade0-t)' }];
   const TERCEIRO = 'Terceiro';
   const CATS = D.cats || [], CLS = D.classe || [];
 
@@ -530,7 +535,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
         : [atalho('Sem horas', '0', '0'), atalho('Até 4 h', '0', '4'), atalho('Mais de 8 h', '8.1', ''), atalho('Mais de 24 h', '24.1', '')];
     let pe = peDoPop(limpar, faixaAtiva(k));
     popEl.classList.toggle('pop-largo', !!cal);
-    popEl.replaceChildren(el('div', { class: 'pop-tit', text: d.rot + (d.dica ? ' · ' + d.dica : '') }), cal ? cal.no : null,
+    popEl.replaceChildren(el('div', { class: 'pop-tit', text: d.rot + (d.dica ? ' · ' + d.dica : '') }), ...(cal ? [cal.no] : []),
       el('div', { class: 'pop-datas' }, el('label', { class: 'campo' }, el('span', { text: 'De' }), de), el('label', { class: 'campo' }, el('span', { text: 'Até' }), ate)),
       el('div', { class: 'pop-atalhos' }, ...atalhos), pe);
     pop.lista = null;
@@ -731,9 +736,10 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
   function mostrarDica(ev, titulo, linhas) {
     if (doDedo) marcarTocada(ev.target && ev.target.closest ? ev.target.closest('.col, .fatia') : null);
     const doToque = !liberado && tocado && ev.target && tocado.contains(ev.target);
+    // (01/12/2026) o replaceChildren do navegador escreve "null" se recebe null: o aviso do toque só entra se houver
     dica.replaceChildren(el('span', { class: 't', text: titulo }), ...linhas.map(([nome, valor, cor]) =>
       el('span', { class: 'l' }, cor ? el('i', { class: 'ponto', style: 'background:' + cor }) : null, nome, el('b', { text: valor }))),
-      doToque ? el('span', { class: 'toque', text: 'Toque de novo para abrir' }) : null);
+      ...(doToque ? [el('span', { class: 'toque', text: 'Toque de novo para abrir' })] : []));
     dica.hidden = false;
     const w = dica.offsetWidth, h = dica.offsetHeight;
     let x = ev.clientX + 14, y = ev.clientY - h - 12;
@@ -1216,17 +1222,31 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     // escolher as colunas
     const escolha = el('details', { class: 'colunas' });
     if (colunasAbertas) escolha.open = true;
-    escolha.addEventListener('toggle', () => { colunasAbertas = escolha.open; });
-    escolha.append(el('summary', { class: 'botao mini', text: 'Colunas' }), el('div', { class: 'colunas-lista' }, ...COLS.filter((c) => !c.fixa).map((c) => {
+    const listaCols = el('div', { class: 'colunas-lista' }, ...COLS.filter((c) => !c.fixa).map((c) => {
       const cb = el('input', { type: 'checkbox' });
       cb.checked = colunasOn.has(c.k);
       cb.addEventListener('change', () => { if (cb.checked) colunasOn.add(c.k); else colunasOn.delete(c.k); salvarCols(); desenhar(); });
       return el('label', {}, cb, c.rot);
-    })));
+    }));
+    // (01/12/2026) a lista abre colada à direita do botão; no celular o botão fica à esquerda e a lista saía 170 px da
+    // tela pela esquerda: aberta, ela anda para o lado só o que precisa para caber
+    const caberCols = () => {
+      if (!escolha.open) return;
+      listaCols.style.left = '';
+      listaCols.style.right = '';
+      const b = listaCols.getBoundingClientRect();
+      if (b.left >= 8 && b.right <= innerWidth - 8) return;
+      const esq = Math.max(8, Math.min(b.left, innerWidth - 8 - b.width));
+      listaCols.style.right = 'auto';
+      listaCols.style.left = Math.round(esq - escolha.getBoundingClientRect().left) + 'px';
+    };
+    escolha.addEventListener('toggle', () => { colunasAbertas = escolha.open; caberCols(); });
+    escolha.append(el('summary', { class: 'botao mini', text: 'Colunas' }), listaCols);
     const pe = el('div', { class: 'tab-pe' });
     alvo.replaceChildren(
       el('div', { class: 'cab' }, el('div', {}, el('h2', { text: titulo }), el('p', { class: 'nota', text: nota })), el('div', { class: 'acoes' }, aviso, baixar, escolha)),
       ...(semSegm ? [] : [el('div', { class: 'cart-barra' }, segG || resumoCart || segm)]), caixa, pe);
+    if (escolha.open) requestAnimationFrame(caberCols);   // continua aberta depois de marcar uma coluna (o redesenho)
     const extras = COLS_DA_LISTA[chave] || [];
     // (26/11/2026) quem pede tratativa marca as OS na lista (a caixinha na frente de cada uma)
     const marca = colunaMarca(() => ordenadas.slice(0, est.lim));
@@ -1594,8 +1614,10 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
           ind('Aderência à programação', fmtPc(k.aderencia), regraAderencia(k), { comp: compara(k.aderencia, a.aderencia, 'mais', fmtPc), fazer: () => irPara('programacao') }),
           ind('Prevista vencida', fmtPc(k.vencida), `${nf.format(k.nVencidas)} das ${nf.format(k.nEquipe)} abertas com alguém da equipe: a data da mão de obra na STL já passou`,
             { cls: k.vencida > 0.5 ? 'ruim' : '', fazer: () => aplicar(() => { so('exec', 'g:I'); so('prev', 'vencida'); }, 'carteira') }),
-          ind('Idade da carteira', fmtDias(k.idadeMediana), `mediana das abertas · ${fmtPc(k.mais90)} com mais de 90 dias (${nf.format(k.nMais90)})`,
-            { cls: k.mais90 > 0.5 ? 'ruim' : '', fazer: () => aplicar(() => so('idade', '3'), 'carteira') })),
+          // (01/12/2026) a média à vista, embaixo da mediana: é o número da planilha "Carteira dos equipamentos" dos colegas
+          ind('Idade da carteira', fmtDias(k.idadeMediana),
+            `mediana das abertas; a média soma a idade de cada aberta e divide pelo número delas, como a planilha da carteira · ${fmtPc(k.mais90)} com mais de 90 dias (${nf.format(k.nMais90)})`,
+            { cls: k.mais90 > 0.5 ? 'ruim' : '', fazer: () => aplicar(() => so('idade', '3'), 'carteira'), comp: el('span', { class: 'comp', text: `média ${fmtDias(k.idadeMedia)}` }) })),
         grupo('Planejamento e mão de obra', 'como o trabalho chega',
           ind('Trabalho programado', fmtPc(k.programado), `Categoria programada ÷ (programada + não programada), nas fechadas (${nf.format(k.nProgP)} de ${nf.format(k.nProgP + k.nProgN)})`,
             { comp: compara(k.programado, a.programado, 'mais', fmtPc) }),
@@ -2806,7 +2828,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     const l = au.imp;
     const caixaT = el('div', { class: 'tab' });
     caixa.replaceChildren(cab('Histórico das atualizações', nota),
-      dias.length ? el('p', { class: 'nota', text: `Cópias guardadas: ${dias.map(br).join(' · ')}` }) : null,
+      ...(dias.length ? [el('p', { class: 'nota', text: `Cópias guardadas: ${dias.map(br).join(' · ')}` })] : []),
       l.length ? caixaT : el('p', { class: 'nota', text: 'O registro começa na próxima atualização com o Protheus (cada uma grava a sua linha). As cópias guardadas acima já podem ser comparadas.' }));
     if (!l.length) return;
     const num = (k, rot) => ({ k, rot, num: true, ord: (x) => (x[k] == null ? -1 : x[k]), ver: (x) => (x[k] == null ? '—' : nf.format(x[k])) });
@@ -2973,12 +2995,20 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
       el('div', { class: 'cab' }, el('div', {}, el('h2', { text: 'Backlog por frota' }), nota), el('div', { class: 'acoes' }, ctl)),
       el('div', { class: 'legenda' }, ...itensBK()),
       graf);
-    raiz.replaceChildren(cartao, el('article', { class: 'cartao' },
+    // (01/12/2026) a idade da carteira por frota, como o gráfico da aba "Idade Carteira" da planilha dos colegas: as
+    // frotas com mais OS de mais de 60 dias primeiro, cada barra com as faixas de idade das abertas (IND.idadePorFrota)
+    const notaI = el('p', { class: 'nota' }), grafI = el('div', { class: 'graf rolar-x' });
+    const cartaoI = el('article', { class: 'cartao', 'data-imagem': true },
+      el('div', { class: 'cab' }, el('div', {}, el('h2', { text: 'Idade da carteira por frota' }), notaI), el('div', { class: 'acoes' })),
+      el('div', { class: 'legenda' }, ...FAIXAS_IDADE.map((q) => el('span', {}, el('i', { style: 'background:' + q.cor }), q.nome)), el('span', { text: 'há quanto tempo estão abertas' })),
+      grafI);
+    raiz.replaceChildren(cartao, cartaoI, el('article', { class: 'cartao' },
       el('div', { class: 'cab' }, el('div', {}, el('h2', { text: 'Os números de cada frota' }),
         el('p', { class: 'nota', text: `Todas as frotas da lista · encerradas: ${R.p.rot.toLowerCase()}, pela data de fim — inclusive as abertas antes do período, que a STJ exportada por data de abertura não traz` })),
         el('div', { class: 'acoes' }, botaoFolha())),
       caixa));
     prepararImagem(cartao);
+    prepararImagem(cartaoI);
     controlesFrota(ctl);
     const comAlgo = ordenaFrotas(linhas.filter((x) => x.A + x.P + x.F));
     const rola = barrasBacklog(graf, { linhas: comAlgo.map((l) => ({ ...l, rot: l.frota, baix: l.F, pend: l.A + l.P })), titulo: 'Backlog por frota', limite: 20, chave: 'frotas', sub: (l) => l.equip,
@@ -2989,6 +3019,13 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
       aoClicar: (l) => aplicar(() => so('frota', l.frota)) });
     nota.textContent = `${plural(soma, 'pendente', 'pendentes')} (abertas hoje) e ${plural(linhas.reduce((x, l) => x + l.F, 0), 'baixada', 'baixadas')} (${R.p.rot.toLowerCase()}) em ${plural(comAlgo.length, 'frota', 'frotas')}` +
       ` · por ${ORD_FROTA[V.frotaOrd][0].toLowerCase()}` + (rola ? ' · role para o lado' : '');
+    const idade = IND.idadePorFrota(R.base.filter((o) => m.has(o.frota)))
+      .map((x) => ({ ...x, rot: x.frota, equip: eqDe.get(x.frota) || '', nome: x.frota + (eqDe.get(x.frota) ? ' · ' + eqDe.get(x.frota) : '') }));
+    barrasBacklog(grafI, { linhas: idade, partes: FAIXAS_IDADE, titulo: 'Idade da carteira por frota', limite: 10, chave: 'frotas-idade', sub: (l) => l.equip,
+      dica: (l) => [...FAIXAS_IDADE.map((q) => [q.nome, nf.format(l[q.k]), q.cor]), ['Em aberto', nf.format(l.n)], ['Idade média', fmtDias(l.media)], ['A mais antiga', fmtDias(l.max)]],
+      aoClicar: (l) => aplicar(() => so('frota', l.frota)) });
+    notaI.textContent = `${plural(idade.reduce((s, x) => s + x.n, 0), 'aberta', 'abertas')} em ${plural(idade.length, 'frota', 'frotas')} · ` +
+      `${nf.format(idade.reduce((s, x) => s + x.mais60, 0))} com mais de 60 dias · primeiro as frotas com mais OS de mais de 60 dias`;
     tabelaNums(caixa, { id: 'frotas', linhas, totalRot: 'Carteira', padrao: { k: '_tot', dir: 'desc' },
       nome: { rot: 'Frota', ver: (l) => [l.frota, l.equip] },
       partes: [{ k: 'A' }, { k: 'P' }],
@@ -4299,7 +4336,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     li.append(
       el('div', { class: 'trat-cab' }, el('span', { class: 'trat-acao a-' + t.acao, text: TR.ACOES[t.acao].rot }), osBt,
         el('span', { class: 'trat-frota', text: [t.frota, t.servico].filter(Boolean).join(' · ') })),
-      t.texto || t.para ? el('p', { class: 'trat-texto' }, t.para ? el('b', { text: 'Para ' + br(t.para) + (t.texto ? ': ' : '') }) : null, t.texto || null) : null,
+      ...(t.texto || t.para ? [el('p', { class: 'trat-texto' }, t.para ? el('b', { text: 'Para ' + br(t.para) + (t.texto ? ': ' : '') }) : null, t.texto || null)] : []),
       el('p', { class: 'trat-linha' }, el('span', { text: `Pedida por ${t.pedidaPor} em ${dataHora(t.pedidaEm)}` }),
         el('span', { class: 'trat-protheus' + (np.feito ? ' feito' : '') }, 'No Protheus: ' + np.txt)),
       el('p', { class: 'trat-sit s-' + t.situacao }, el('b', { text: sitTxt }),
@@ -4378,9 +4415,21 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     pintarMarcadas();
     fecharMenu();
     raiz.querySelectorAll('.cartao[data-imagem]').forEach(prepararImagem);
+    V.largura = larguraDoPainel();
   }
+  /** A largura do painel: a da caixa que o guarda no site (o anfitrião da área isolada), ou a da página no os.html. */
+  function larguraDoPainel() { return (raiz.host || raiz.documentElement || document.documentElement).clientWidth; }
+  // (01/12/2026) só a largura muda o desenho. No tablet e no celular, o teclado que abre e a barra do navegador que some
+  // ao rolar mudam só a altura — e o redesenho fechava o formulário aberto: tocar em "Confirmar: feita" ou "Recusar"
+  // abria o teclado, e a resposta da tratativa sumia antes de dar para escrever ou confirmar. A largura é a do próprio
+  // painel no último desenho (V.largura): a da janela não muda quando a barra lateral recolhe (que avisa com um resize),
+  // e no celular ela varia enquanto a página monta.
   let redim;
-  ouvir(window, 'resize', () => { clearTimeout(redim); redim = setTimeout(desenhar, 150); });
+  ouvir(window, 'resize', () => {
+    if (larguraDoPainel() === V.largura) return;
+    clearTimeout(redim);
+    redim = setTimeout(desenhar, 150);
+  });
   desenhar();
   return { parar: () => { fim.abort(); clearTimeout(redim); clearTimeout(espera); esconderDica(); if (sairTrat) sairTrat(); barraMarcadas.remove(); } };
 }

@@ -1765,6 +1765,21 @@ titulo("os/indicadores.js — cada fórmula com as contas feitas à mão");
   igual("a carteira na véspera do período (abertas e as que fecharam depois)", k.noComeco, 3);
   igual("tempo para fechar: mediana 2,5 e média 16,25 dias; 75% em até 7 dias", [k.tempoMediana, k.tempoMedia, k.ate7], [2.5, 16.25, 0.75]);
   igual("idade da carteira: mediana 39 dias, 1 de 3 com mais de 90", [k.idadeMediana, k.nMais90, k.mais90], [39, 1, 1 / 3]);
+  // (01/12/2026) a média, como na planilha "Carteira dos equipamentos" dos colegas: as mesmas OS da mediana
+  igual("idade média da carteira: (39 + 7 + 100) ÷ 3, as mesmas abertas da mediana", k.idadeMedia, 146 / 3);
+  // e por frota, como o gráfico "Idade da Carteira de OS por Frota" da planilha
+  const PF = IND.idadePorFrota([
+    { frota: "F-1", sit: "A", dias: 10, faixa: 0 }, { frota: "F-1", sit: "P", dias: 95, faixa: 3 }, { frota: "F-1", sit: "F", dias: 200, faixa: -1 },
+    { frota: "F-2", sit: "A", dias: 70, faixa: 2 }, { frota: "F-2", sit: "A", dias: 65, faixa: 2 },
+    { frota: "F-3", sit: "A", dias: 40, faixa: 1 }, { frota: "F-3", sit: "A", dias: 5, faixa: 0 }, { frota: "F-3", sit: "A", dias: 1, faixa: 0 },
+    { frota: "F-4", sit: "A", dias: null, faixa: -1 },
+  ]);
+  igual("idade por frota: primeiro a com mais OS de mais de 60 dias (F-2: 2; F-1: 1), depois a sem nenhuma; a sem idade fica fora",
+    PF.map((x) => x.frota), ["F-2", "F-1", "F-3"]);
+  igual("F-1: uma de até 30 e uma de mais de 90 (a finalizada não entra); média 52,5 e a mais antiga com 95 dias",
+    [PF[1].f0, PF[1].f1, PF[1].f2, PF[1].f3, PF[1].n, PF[1].media, PF[1].max], [1, 0, 0, 1, 2, 52.5, 95]);
+  igual("F-3: três abertas, nenhuma de mais de 60 dias, média de 46 ÷ 3", [PF[2].n, PF[2].mais60, PF[2].media], [3, 0, 46 / 3]);
+  igual("sem OS em aberto, nenhuma frota", IND.idadePorFrota([{ frota: "F-9", sit: "F", dias: 3, faixa: -1 }]).length, 0);
   // c (semana de 19 a 25/10) e g (terça 03/11: a semana acabou no domingo 08/11) cumpriram; d (14/10) fechou em 30/10; f é do futuro
   igual("aderência: das 3 programadas de semana já fechada, 2 finalizadas até o domingo", [k.programadas, k.cumpridas, k.aderencia], [3, 2, 2 / 3]);
   igual("prevista vencida: 1 das 2 abertas da equipe", [k.nEquipe, k.nVencidas, k.vencida], [2, 1, 0.5]);
@@ -2232,6 +2247,51 @@ titulo("o CSS — as chaves, e o :hover do painel só com mouse");
   ok("css/os.css: todo :hover fica dentro de @media (hover: hover) (no toque ele prende no último lugar tocado)", !soltos.length, soltos.join(" | "));
   ok("e o toque tem o destaque dele: a coluna e a fatia da dica aberta (.tocada)",
     /\.graf svg:has\(\.col\.tocada\) \.col:not\(\.tocada\)/.test(t) && /\.rosca svg:has\(\.fatia\.tocada\) \.fatia:not\(\.tocada\)/.test(t));
+}
+
+titulo("o JS — o append e o replaceChildren do navegador não recebem null");
+{
+  const { readdir } = await import("node:fs/promises");
+  // (01/12/2026) o append/replaceChildren do navegador escreve "null" (e "false") na tela quando recebe null (ou false):
+  // a dica dos gráficos do painel terminava em "null" com o mouse, e as etapas da publicação também. O el() pula os
+  // nulos dos filhos; as chamadas do navegador não: o que é condicional entra espalhado, ...(cond ? [x] : []).
+  const nulosSoltos = (texto) => {
+    const t = texto.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:\\])\/\/[^\n]*/g, "$1");
+    const achados = [];
+    for (const m of t.matchAll(/\.(replaceChildren|append|prepend|before|after|replaceWith)\(/g)) {
+      // os argumentos da chamada, cada um com o que está no nível de topo dele (sem aspas, crases, parênteses, colchetes e chaves)
+      const args = [];
+      let prof = 0, aspas = "", topo = "";
+      for (let i = m.index + m[0].length; i < t.length; i++) {
+        const ch = t[i];
+        if (aspas) { if (ch === "\\") i++; else if (ch === aspas) aspas = ""; continue; }
+        if (ch === '"' || ch === "'" || ch === "`") { aspas = ch; continue; }
+        if ("([{".includes(ch)) { prof++; continue; }
+        if (")]}".includes(ch)) { if (!prof) break; prof--; continue; }
+        if (prof) continue;
+        if (ch === ",") { args.push(topo.trim()); topo = ""; } else topo += ch;
+      }
+      args.push(topo.trim());
+      // o ternário vale um dos lados (o && na condição dele não chega à tela); fora dele, o && e o || null chegam
+      const solto = (a0) => {
+        if (a0.startsWith("...")) return false;
+        const a = a0.replace(/\?\./g, ".");
+        if (/\?\?\s*null$/.test(a)) return true;
+        if (a.replace(/\?\?/g, "").includes("?")) return /:\s*null$/.test(a) || /\?\s*null\s*:/.test(a);
+        return /\|\|\s*null$/.test(a) || a.includes("&&");
+      };
+      if (args.some(solto)) achados.push(t.slice(0, m.index).split("\n").length);
+    }
+    return achados;
+  };
+  igual("o detector acha o null e o && soltos, e deixa o espalhado, o null dentro do el() e o && na condição do ternário",
+    [nulosSoltos("a.append(x ? y(1) : null);"), nulosSoltos("b.replaceChildren(p,\n q && r(2));"), nulosSoltos("c.append(...(x ? [y] : []), el('p', {}, z ? w : null));"),
+      nulosSoltos("d.replaceChildren(q && n ? el('a') : el('b'), e?.f ? g : h);")], [[1], [1], [], []]);
+  const achados = [];
+  for (const f of (await readdir(resolve(RAIZ, "js"), { recursive: true })).filter((x) => x.endsWith(".js") && !x.startsWith("vendor"))) {
+    for (const l of nulosSoltos(await readFile(resolve(RAIZ, "js", f), "utf8"))) achados.push(`js/${f}:${l}`);
+  }
+  ok("js/: nenhum append/replaceChildren do navegador recebe o que pode ser null ou false (vira o texto \"null\" na tela)", !achados.length, achados.join(", "));
 }
 
 console.log(`\n${passou} passaram, ${falhou} falharam`);

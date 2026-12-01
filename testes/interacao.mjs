@@ -2600,6 +2600,38 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   const semRegra = !(await regraVisivel());
   await mt.click('#indicadores button:has-text("Como é calculado")');
   ok("a conta de cada indicador fica recolhida até pedir em \"Como é calculado\"", semRegra && await regraVisivel());
+  // (01/12/2026) da planilha "Carteira dos equipamentos" dos colegas: a idade média ao lado da mediana; e a idade da
+  // carteira por frota, na aba Frotas
+  // a média à vista (a linha de baixo), não só na regra recolhida em "Como é calculado"
+  const idadeInd = await mt.$$eval("#indicadores .kpi.ind", (v) => {
+    const x = v.find((c) => c.querySelector(".rot").textContent === "Idade da carteira");
+    const c = x && x.querySelector(".comp");
+    return c ? { media: c.textContent, visivel: getComputedStyle(c).display !== "none" && c.offsetHeight > 0 } : null;
+  });
+  ok("Indicadores: a idade da carteira com a mediana e, à vista embaixo, a média (o número da planilha dos colegas)",
+    !!idadeInd && /^média [\d,]+ dias?$/.test(idadeInd.media) && idadeInd.visivel, JSON.stringify(idadeInd));
+  await irAba(mt, "frotas");
+  await mt.waitForTimeout(300);
+  const idadeFrota = await mt.evaluate(() => {
+    const raiz = document.querySelector(".os-host").shadowRoot;
+    const c = [...raiz.querySelectorAll("#frotas .cartao")].find((x) => x.querySelector("h2")?.textContent === "Idade da carteira por frota");
+    return c ? { ordem: [...raiz.querySelectorAll("#frotas .cartao h2")].map((h) => h.textContent), leg: [...c.querySelectorAll(".legenda span")].map((s) => s.textContent),
+      nota: c.querySelector(".nota")?.textContent || "", barras: c.querySelectorAll(".graf svg g.col").length, enviar: !!c.querySelector(".baixar") } : null;
+  });
+  ok("Frotas: a idade da carteira por frota entre o backlog por frota e os números, com as faixas da mais antiga à mais nova e o Enviar",
+    !!idadeFrota && idadeFrota.ordem.slice(0, 3).join("|") === "Backlog por frota|Idade da carteira por frota|Os números de cada frota" &&
+    idadeFrota.leg.slice(0, 4).join("|") === "Mais de 90 dias|61 a 90 dias|31 a 60 dias|Até 30 dias" && idadeFrota.barras >= 1 && idadeFrota.enviar &&
+    /^2 abertas em \d+ frotas? · \d+ com mais de 60 dias · /.test(idadeFrota.nota), JSON.stringify(idadeFrota));
+  // (01/12/2026) a dica com o mouse terminava em "null": o replaceChildren do navegador escreve o null que recebe
+  // (rolar antes: a dica fecha com a rolagem, e o hover rola até a barra)
+  const barraIdade = mt.locator(".os-host >> css=#frotas .cartao:nth-of-type(2) .graf svg g.col").first();
+  await barraIdade.scrollIntoViewIfNeeded();
+  await mt.waitForTimeout(400);
+  await barraIdade.hover();
+  await mt.waitForTimeout(300);
+  const dicaIdade = await mt.evaluate(() => { const d = document.querySelector(".os-host").shadowRoot.querySelector("#dica"); return d && !d.hidden ? d.textContent : ""; });
+  ok("a dica da barra: as faixas, a idade média e a mais antiga — e nada de \"null\" no fim", /Idade média/.test(dicaIdade) && /A mais antiga/.test(dicaIdade) && !/null|false|undefined/.test(dicaIdade), dicaIdade);
+  await mt.mouse.move(2, 2);
   // a OS abre numa caixa no meio da tela, com o essencial à vista e o resto em "Mais detalhes"
   await irAba(mt, "carteira");
   await mt.waitForSelector("#c-carteira tbody tr", { timeout: 10000 });
@@ -3116,6 +3148,14 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   });
   ok("no celular, cada OS da Carteira é um cartão (OS e frota na mesma linha), sem rolar para o lado",
     noCel.larga && noCel.cartao === "grid" && noCel.cab === "none" && noCel.mesmaLinha, JSON.stringify(noCel));
+  // (01/12/2026) o "Colunas" no celular: a lista abre colada à direita do botão, e com o botão à esquerda ela saía 170 px
+  // da tela pela esquerda
+  await cel.locator(".os-host >> css=#carteira summary:has-text('Colunas')").first().tap();
+  await cel.waitForTimeout(400);
+  const colsCel = await cel.evaluate(() => { const l = document.querySelector(".os-host").shadowRoot.querySelector("#carteira .colunas-lista"); const b = l.getBoundingClientRect();
+    return { esq: Math.round(b.left), dir: Math.round(b.right), tela: innerWidth, aberta: l.closest("details").open }; });
+  ok("no celular, a lista do Colunas abre inteira dentro da tela", colsCel.aberta && colsCel.esq >= 0 && colsCel.dir <= colsCel.tela, JSON.stringify(colsCel));
+  await cel.locator(".os-host >> css=#carteira summary:has-text('Colunas')").first().tap();
   await cel.context().close();
 }
 
@@ -3223,6 +3263,28 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   await mm.waitForTimeout(800);
   ok("reabrir volta o pedido para pendente", (await s(mm, "return s.querySelector('#n-tratativas').textContent")) === "1");
   await mm.context().close();
+
+  // (01/12/2026) no tablet o Mateus não conseguia atender: tocar em "Recusar" abre o teclado, a janela fica mais baixa, e o
+  // redesenho (a cada resize) fechava o formulário antes de dar para escrever. Aqui o teclado é a altura que diminui.
+  const mt2 = await (await nav.newContext({ viewport: { width: 820, height: 1180 }, isMobile: true, hasTouch: true })).newPage();
+  await abrirPainel(mt2, "Mateus", "tratativas");
+  await mt2.waitForSelector("#tratativas .trat.t-pendente", { timeout: 30000 });
+  await mt2.waitForTimeout(500);
+  const alvos = await s(mt2, "return [...s.querySelectorAll('#tratativas .trat.t-pendente .trat-acoes button')].map((b) => Math.round(b.getBoundingClientRect().height))");
+  await mt2.locator('#tratativas .trat.t-pendente >> nth=0 >> button:has-text("Recusar")').tap();
+  await mt2.waitForTimeout(300);
+  await mt2.setViewportSize({ width: 820, height: 680 });
+  await mt2.waitForTimeout(600);
+  const comTeclado = await s(mt2, "const t = s.querySelector('#tratativas .trat.t-pendente'); return !!(t && t.querySelector('.trat-form textarea'))");
+  if (comTeclado) {
+    await mt2.locator("#tratativas .trat.t-pendente >> nth=0 >> textarea").fill("Recusada no tablet");
+    await mt2.locator('#tratativas .trat.t-pendente >> nth=0 >> button:has-text("Recusar o pedido")').tap();
+    await mt2.waitForTimeout(1000);
+  }
+  const noTablet = await s(mt2, "return { pend: s.querySelector('#n-tratativas').textContent, erro: [...s.querySelectorAll('.trat-erro')].map((m) => m.textContent).join('') }");
+  ok("no tablet: os botões da resposta com 40 px, e com o teclado aberto o formulário fica — dá para escrever e recusar",
+    alvos.length === 2 && alvos.every((h) => h >= 40) && comTeclado && noTablet.pend === "" && !noTablet.erro, JSON.stringify({ alvos, comTeclado, noTablet }));
+  await mt2.context().close();
 
   // a consulta não vê as tratativas nem a caixinha (não lê a fita nem lança)
   const vc = await (await nav.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
@@ -3380,6 +3442,21 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   await pm.waitForTimeout(300);
   const deNovo = await medir();
   ok("e abre de novo, com os nomes", deNovo.menu === aberto.menu && deNovo.nomes === aberto.nomes && deNovo.rotulo === "Recolher o menu", JSON.stringify(deNovo));
+  // (01/12/2026) o painel de OS só se redesenha quando a largura dele muda (o teclado do tablet muda só a altura): recolher
+  // o menu não muda a largura da janela, mas muda a do painel — e os gráficos têm de ocupar a largura nova
+  await pm.evaluate(() => { location.hash = "#/os?aba=frotas"; });
+  await pm.waitForSelector(".os-host", { timeout: 30000 });
+  await pm.waitForSelector("#frotas .graf svg", { timeout: 30000 });
+  await pm.waitForTimeout(500);
+  const largGraf = () => pm.evaluate(() => Math.round(document.querySelector(".os-host").shadowRoot.querySelector("#frotas .graf svg").getBoundingClientRect().width));
+  const g0 = await largGraf();
+  await pm.click("#brecolher");
+  await pm.waitForTimeout(700);
+  const g1 = await largGraf();
+  await pm.click("#brecolher");
+  await pm.waitForTimeout(700);
+  const g2 = await largGraf();
+  ok("no painel de OS, recolher o menu redesenha os gráficos na largura nova (e abrir volta)", g1 > g0 + 100 && Math.abs(g2 - g0) <= 2, `${g0} → ${g1} → ${g2}`);
   await pm.context().close();
 }
 
