@@ -387,6 +387,14 @@ A oficina devolver a frota atrasada **não** conta: o que se avalia é a operaç
   **STL** — na lista da Programação, a do período escolhido. Antes ela mostrava
   só a da STJ, e a OS programada pela STL parecia sem data. Nos CSV, a P. In.
   Man. que não programa fica vazia (a folha de conferência em PDF não mudou).
+- **As fechadas depois da semana no gráfico** (02/12/2026, pedido do Mateus:
+  ter a noção do fechamento das OS dos executantes). No *Programadas ×
+  executadas* da Programação, a barra das executadas ganha em cima, em outro
+  verde, as programadas daquela semana que foram fechadas depois dela — o número
+  de cada parte vai dentro dela, e o de cima é a soma. A dica separa as
+  executadas no período, as fechadas depois e as que ainda não fecharam; o %
+  embaixo continua sendo o executado no período. No dia e no mês, a mesma conta
+  ("fechadas depois do dia", "do mês").
 - **A barra lateral recolhe** (24/11/2026): o botão no canto do logo deixa o
   menu só com os ícones, e a tela ganha a largura (no tablet deitado, o painel
   passa de 1.048 para 1.216 px). O mesmo botão abre de novo, e a escolha fica

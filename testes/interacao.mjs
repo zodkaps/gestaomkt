@@ -2819,6 +2819,16 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
     ((tr.querySelector('td[data-k="progEm"]') || {}).textContent || "").replace(/\s+/g, " ").trim()]));
   ok("a coluna Programada para mostra a data que programa a OS no período — a da previsão da STL vem marcada", progCel.length === 1 && /100001/.test(progCel[0][0]) &&
     progCel[0][1] === "04/11/2026 STL", JSON.stringify(progCel));
+  // (02/12/2026, pedido do Mateus) no gráfico, as programadas fechadas depois da semana vão em cima das executadas: a
+  // 100003, programada para 25/10 (semana 43), encerrou em 03/11
+  const legSeq = (await mt.textContent("#pg-seq .legenda")).replace(/\s+/g, " ");
+  await mt.hover('#pg-seq svg g.col:has-text("S43")');
+  await mt.waitForTimeout(300);
+  const dicaS43 = ((await mt.textContent("#dica")) || "").replace(/\s+/g, " ");
+  ok("no gráfico semana a semana, as programadas fechadas depois da semana ficam em cima das executadas: na S43, a 100003 (encerrada em 03/11)",
+    legSeq.includes("Fechadas depois da semana") && /Fechadas depois do período\s*1 · 100%/.test(dicaS43) && /Ainda não fechadas\s*0/.test(dicaS43),
+    legSeq + " · " + dicaS43.slice(0, 260));
+  await mt.mouse.move(2, 2);
   // os Indicadores somam as semanas já fechadas do período, cada uma pela conta da Programação
   await irAba(mt, "indicadores");
   await periodoPronto("Mês anterior");

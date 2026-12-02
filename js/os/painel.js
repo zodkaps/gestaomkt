@@ -1766,6 +1766,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
   const PF_DIR = [{ k: 'finProg', cor: COR.F, nome: 'Encerradas da programação', tinta: '#1f2937' }, { k: 'finFora', cor: COR.nprog, nome: 'Extra programação', tinta: '#ffffff' }];
   const N_JANELA = { dia: 14, semana: 12, mes: 12 };
   const ESC_ROT = { dia: 'dia a dia', semana: 'semana a semana', mes: 'mês a mês' };
+  const DEPOIS_ROT = { dia: 'Fechadas depois do dia', semana: 'Fechadas depois da semana', mes: 'Fechadas depois do mês' };
   const pctDe = (a, n) => (n ? pc.format(a / n) : '—');
   const dicaProg = (l) => [['Programadas', nf.format(l.n), COR.prog], ['· encerradas no período', `${nf.format(l.prazo)} · ${pctDe(l.prazo, l.n)}`],
     ['· encerradas depois', nf.format(l.depois)], [l.ate < D.base ? '· não encerradas' : '· ainda abertas', nf.format(l.ab)],
@@ -1773,9 +1774,12 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     ...(l.semExec ? [['Com data, sem executante (não contam)', nf.format(l.semExec), COR.alerta]] : []),
     ...(l.antes ? [['Já tinham terminado antes (fora da conta)', nf.format(l.antes)]] : [])];
   // (19/11/2026) executada é a que terminou dentro do período (IND.progFin)
+  // (02/12/2026, pedido do Mateus) as programadas fechadas depois do período, na barra das executadas: o fechamento dos
+  // executantes, mesmo fora da semana
   const dicaExec = (l) => [['Programadas', nf.format(l.n), COR.prog], ['Executadas no período', `${nf.format(l.exec)} · ${pctDe(l.exec, l.n)}`, COR.F],
     ['· encerradas', nf.format(l.prazo)], ['· sem encerrar no Protheus', nf.format(l.execAbertas)],
-    [l.ate < D.base ? 'Não executadas no período' : 'Pendentes', nf.format(l.n - l.exec)], ...(l.depois ? [['· encerradas depois', nf.format(l.depois)]] : []),
+    ...(l.depois ? [['Fechadas depois do período', `${nf.format(l.depois)} · ${pctDe(l.depois, l.n)}`, COR_DEPOIS]] : []),
+    [l.ate < D.base ? 'Ainda não fechadas' : 'Pendentes', nf.format(l.n - l.exec - l.depois)],
     ...(l.semExec ? [['Com data, sem executante (não contam)', nf.format(l.semExec), COR.alerta]] : []),
     ...(l.antes ? [['Já tinham terminado antes (fora da conta)', nf.format(l.antes)]] : [])];
   const itensPF = () => {
@@ -1992,8 +1996,9 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     const itemLeg = (nome, cor) => el('span', {}, el('i', { style: 'background:' + cor }), nome);
     const seq = el('article', { class: 'cartao c12', id: 'pg-seq', 'data-imagem': true },
       el('div', { class: 'cab' }, el('div', {}, el('h2', { text: 'Programadas × executadas · ' + ESC_ROT[esc] }),
-        el('p', { class: 'nota', text: 'embaixo, o % executado' })), el('div', { class: 'acoes' }, el('div', { class: 'ctl' }, segSerie(sel)))),
-      el('div', { class: 'legenda' }, itemLeg('Programadas', COR.prog), itemLeg('Executadas', COR.F)), gSeq);
+        el('p', { class: 'nota', text: 'em cima das executadas, as programadas fechadas depois do período · embaixo, o % executado no período' })),
+        el('div', { class: 'acoes' }, el('div', { class: 'ctl' }, segSerie(sel)))),
+      el('div', { class: 'legenda' }, itemLeg('Programadas', COR.prog), itemLeg('Executadas', COR.F), itemLeg(DEPOIS_ROT[esc], COR_DEPOIS)), gSeq);
     const seqFin = el('article', { class: 'cartao c12', id: 'pg-seq-fin', 'data-imagem': true },
       el('div', { class: 'cab' }, el('div', {}, el('h2', { text: 'Programadas e encerradas · ' + ESC_ROT[esc] }),
         el('p', { class: 'nota', text: 'À esquerda as programadas; à direita as encerradas no período (da programação e extra programação) · embaixo, % das programadas encerradas no período' })),
@@ -2049,7 +2054,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     const rotPct = (l) => (l.de > D.base ? 'a vir' : pctDe(l.prazo, l.n));
     colunasPar(gSeq, { linhas: janela, titulo: 'Programadas × executadas', H: 290, passoMin: 58, passoMax: 104, bwMax: 26, esq: PF_ESQ,
       // (19/11/2026) a semana em curso não tem % (no começo dela, o número sai ruim à toa): só depois de fechada
-      dir: [{ k: 'exec', cor: COR.F, nome: 'Executadas', tinta: '#1f2937' }], rotulo: (l) => [l.curto, l.de > D.base ? 'a vir' : l.ate >= D.base ? 'em curso' : pctDe(l.exec, l.n)],
+      dir: [{ k: 'exec', cor: COR.F, nome: 'Executadas', tinta: '#1f2937' }, { k: 'depois', cor: COR_DEPOIS, nome: DEPOIS_ROT[esc], tinta: 'var(--fech-depois-t)' }], rotulo: (l) => [l.curto, l.de > D.base ? 'a vir' : l.ate >= D.base ? 'em curso' : pctDe(l.exec, l.n)],
       marcado: (l) => toca(l, sel), aoClicar: (l) => irPeriodo(l), dica: dicaExec, quem: ['período', 'períodos'] });
     grafProgFin(gSeqFin, janela, { titulo: 'Programadas e encerradas', rotulo: (l) => [l.curto, rotPct(l)], marcado: (l) => toca(l, sel), aoClicar: (l) => irPeriodo(l) });
     if (det) grafProgFin(gDet, subs, { titulo: dp.tit, rotulo: (l) => (dp.esc === 'dia' ? [`${l.sub} ${l.curto}`, rotPct(l)] : [l.curto, rotPct(l)]), aoClicar: (l) => irPeriodo(l) });
