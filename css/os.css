@@ -460,6 +460,7 @@ td.obs { max-width: 26rem; }
 .lanc { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 999px; font-size: 10.5px; font-weight: 700; line-height: 17px;
   color: var(--pendente-t); background: var(--pendente-f); white-space: nowrap; }
 /* (02/12/2026) as reprogramações: o que mudou na data programada, na ficha da OS */
+.fonte-stl { font-size: 10.5px; font-weight: 700; letter-spacing: .02em; color: var(--fraco); }
 .rp-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 900px) { .rp-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .rp-kpis button.kpi { cursor: pointer; }

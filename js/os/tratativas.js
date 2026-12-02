@@ -4,6 +4,8 @@
 // pedido como alvo (sql/08_tratativas.sql: o banco confere quem pode o quê). Aqui só a conta — montar o estado de
 // cada pedido a partir dos lançamentos — e o formato deles. Quem grava é a tela (js/tela/os.js), direto no banco.
 
+import { progEmReal } from "./indicadores.js";
+
 export const ACOES = {
   reprogramar: { rot: 'Reprogramar', dica: 'mudar a data da programação' },
   finalizar: { rot: 'Finalizar a OS', dica: 'o serviço foi feito: encerrar no Protheus' },
@@ -96,7 +98,7 @@ export function noProtheus(t, o, cancelada = false) {
   if (o.sit === 'F') return { txt: 'encerrada no Protheus' + (o.fim ? ' em ' + dm(o.fim) : ''), feito: t.acao === 'finalizar' };
   if (t.acao === 'reprogramar' && t.para && (o.progEm === t.para || (o.prevs || []).includes(t.para)))
     return { txt: 'programada para ' + dm(t.para) + ' no Protheus', feito: true };
-  // (02/12/2026) a P. In. Man. no dia da abertura não é programação
-  return { txt: (o.sit === 'P' ? 'aberta, aguardando liberação' : 'aberta') + (o.progEm && o.progEm !== o.abertura ? ' · programada para ' + dm(o.progEm) : ''), feito: false };
+  // (02/12/2026) a P. In. Man. no dia da abertura não é programação (da semana de 23/11 em diante: IND.progEmReal)
+  return { txt: (o.sit === 'P' ? 'aberta, aguardando liberação' : 'aberta') + (progEmReal(o) ? ' · programada para ' + dm(o.progEm) : ''), feito: false };
 }
 const dm = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '');

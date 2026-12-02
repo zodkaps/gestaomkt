@@ -84,10 +84,17 @@ nem a equipe, e no site o menu só tem a OS Makro. Regras:
   obra na STL (`programadaEntre`, 19/11/2026, escolha do Mateus): na Makro a
   programação entra quase toda pela STL, durante a semana. Desde 02/12/2026
   (pedido do Mateus), a data no dia da abertura não programa — nem a P. In. Man.
-  nem a previsão da STL (`datasProgramadas`, `progEmReal`): é a que o Protheus
-  põe quando ninguém escolhe o dia. A OS aberta e feita sem data escolhida é extra
-  programação; a coluna, o filtro e a ficha "Programada para" e os CSV também a
-  deixam vazia. Conta nova de programação usa essas duas, nunca `o.progEm` cru.
+  nem a previsão da STL — da semana de 23/11/2026 em diante
+  (`ABERTURA_NAO_PROGRAMA_DESDE`, `dataProgramaOS`): é a que o Protheus põe
+  quando ninguém escolhe o dia. Antes dela, conta (a programação não marcava a
+  data no calendário; o Mateus pediu para as semanas antigas ficarem como eram).
+  A OS aberta e feita sem data escolhida é extra programação. A coluna, o filtro
+  e a ficha "Programada para" mostram a data que programa a OS
+  (`dataProgramadaDe`: a da STJ ou, sem ela, a da STL, marcada "STL"; na lista
+  da Programação, a do período). Conta nova de programação usa `datasProgramadas`
+  e `progEmReal`, nunca `o.progEm` cru. As reprogramações têm a regra delas: lá
+  a data no dia da abertura nunca é programação (senão toda primeira data
+  escolhida viraria reprogramação).
   Executada é a que terminou dentro do período (`terminouEm`, 19/11/2026); a que
   já tinha terminado antes fica fora da conta, à parte (`antes` no `progFin`).
 - A aderência semanal é semana a semana pela data de hoje (`progFin`: das

@@ -1858,19 +1858,30 @@ titulo("os/indicadores.js — entrada pela abertura, saída pelo fim, e a conta 
   ok("programadaEntre: pela P. In. Man. ou por uma previsão da STL; fora das duas, não",
     IND.programadaEntre(naSTL, "2026-11-09", "2026-11-15") && IND.programadaEntre({ progEm: "2026-11-10" }, "2026-11-09", "2026-11-15") &&
     !IND.programadaEntre({ progEm: "2026-11-02", prevs: ["2026-11-20"] }, "2026-11-09", "2026-11-15") && !IND.programadaEntre({}, "2026-11-09", "2026-11-15"));
-  // (02/12/2026, pedido do Mateus) a data no dia da abertura não é programação: é a que o Protheus põe sozinho quando
-  // ninguém escolhe o dia — na P. In. Man. e na previsão da STL
-  const naAbertura = { progEm: "2026-11-10", prevs: ["2026-11-10"], sit: "F", fim: "2026-11-11", abertura: "2026-11-10", grupo: "I" };
-  igual("a data no dia da abertura não programa: nem a P. In. Man. nem a previsão da STL; outra previsão, sim",
-    [IND.progEmReal(naAbertura), IND.datasProgramadas(naAbertura), IND.programadaEntre(naAbertura, "2026-11-09", "2026-11-15"), IND.contaComoProgramada(naAbertura),
-      IND.datasProgramadas({ ...naAbertura, prevs: ["2026-11-10", "2026-11-12"] }), IND.progEmReal({ progEm: "2026-11-12", abertura: "2026-11-10" })],
-    ["", [], false, false, ["2026-11-12"], "2026-11-12"]);
-  const pAb = IND.progFin([naAbertura, { ...naAbertura, progEm: "2026-11-11", prevs: [] }, { ...naAbertura, grupo: "S", sit: "A", fim: "" }], { de: "2026-11-09", ate: "2026-11-15" });
-  igual("na conta da semana: a aberta e feita sem data escolhida é extra programação; com a data no dia seguinte, programada e executada; sem executante e só com a data da abertura, nem entra como 'sem executante'",
+  // (02/12/2026, pedido do Mateus) a data no dia da abertura não é programação — é a que o Protheus põe sozinho quando
+  // ninguém escolhe o dia, na P. In. Man. e na previsão da STL —, da semana de 23/11/2026 em diante; antes dela, a
+  // programação não marcava a data no calendário, e a conta fica a de antes
+  const naAbertura = { progEm: "2026-11-24", prevs: ["2026-11-24"], sit: "F", fim: "2026-11-25", abertura: "2026-11-24", grupo: "I" };
+  igual("de 23/11 em diante, a data no dia da abertura não programa: nem a P. In. Man. nem a previsão da STL; outra previsão, sim",
+    [IND.progEmReal(naAbertura), IND.datasProgramadas(naAbertura), IND.programadaEntre(naAbertura, "2026-11-23", "2026-11-29"), IND.contaComoProgramada(naAbertura),
+      IND.datasProgramadas({ ...naAbertura, prevs: ["2026-11-24", "2026-11-26"] }), IND.progEmReal({ progEm: "2026-11-26", abertura: "2026-11-24" })],
+    ["", [], false, false, ["2026-11-26"], "2026-11-26"]);
+  const antesDoCorte = { ...naAbertura, progEm: "2026-11-10", prevs: ["2026-11-10"], fim: "2026-11-11", abertura: "2026-11-10" };
+  igual("antes de 23/11 a data no dia da abertura ainda programa (a conta de antes)",
+    [IND.ABERTURA_NAO_PROGRAMA_DESDE, IND.progEmReal(antesDoCorte), IND.programadaEntre(antesDoCorte, "2026-11-09", "2026-11-15"), IND.contaComoProgramada(antesDoCorte),
+      IND.dataProgramaOS("2026-11-22", "2026-11-22"), IND.dataProgramaOS("2026-11-23", "2026-11-23")],
+    ["2026-11-23", "2026-11-10", true, true, true, false]);
+  const pAb = IND.progFin([naAbertura, { ...naAbertura, progEm: "2026-11-25", prevs: [] }, { ...naAbertura, grupo: "S", sit: "A", fim: "" }], { de: "2026-11-23", ate: "2026-11-29" });
+  igual("na conta da semana de 23/11: a aberta e feita sem data escolhida é extra programação; com a data no dia seguinte, programada e executada; sem executante e só com a data da abertura, nem entra como 'sem executante'",
     [pAb.n, pAb.exec, pAb.fin, pAb.finProg, pAb.finFora, pAb.semExec], [1, 1, 2, 1, 1, 0]);
-  const Dab = { os: [["8", "010101", "F-TESTE", 0, "trocar", "2026-11-10", "A", "", "C", "N", 0, "", "", "", "", "", "", "N", "", "2026-11-10", "", "", ""]],
-    exec: { Ana: [[0, 0, 4, "2026-11-10", ""]] } };
-  igual("e no plano da cópia: a P. In. Man. e a previsão no dia da abertura não põem a OS no plano", IND.planoDaCopia(Dab, { de: "2026-11-09", ate: "2026-11-15" }), []);
+  const linhaAb = (dia) => ({ os: [["8", "010101", "F-TESTE", 0, "trocar", dia, "A", "", "C", "N", 0, "", "", "", "", "", "", "N", "", dia, "", "", ""]], exec: { Ana: [[0, 0, 4, dia, ""]] } });
+  igual("e no plano da cópia: a P. In. Man. e a previsão no dia da abertura não põem a OS no plano de 23/11 em diante; antes, põem",
+    [IND.planoDaCopia(linhaAb("2026-11-24"), { de: "2026-11-23", ate: "2026-11-29" }).length, IND.planoDaCopia(linhaAb("2026-11-10"), { de: "2026-11-09", ate: "2026-11-15" }).length], [0, 1]);
+  const prog3 = { progEm: "2026-11-24", prevs: ["2026-11-24", "2026-12-01", "2026-11-26"], abertura: "2026-11-24" };
+  igual("a data que a lista mostra: a da STJ ou, sem ela, a primeira previsão da STL (marcada); no período, a de dentro dele",
+    [IND.dataProgramadaDe(prog3), IND.dataProgramadaDe(prog3, { de: "2026-11-30", ate: "2026-12-06" }), IND.dataProgramadaDe({ ...prog3, progEm: "2026-11-27" }),
+      IND.dataProgramadaDe({ ...prog3, progEm: "2026-11-27" }, { de: "2026-11-30", ate: "2026-12-06" }), IND.dataProgramadaDe({ progEm: "2026-11-24", abertura: "2026-11-24" })],
+    [{ data: "2026-11-26", daSTL: true }, { data: "2026-12-01", daSTL: true }, { data: "2026-11-27", daSTL: false }, { data: "2026-12-01", daSTL: true }, { data: "", daSTL: false }]);
   const pSTL = IND.progFin([naSTL, { ...naSTL, prevs: [], grupo: "S" }, { progEm: "2026-11-02", prevs: ["2026-11-13"], sit: "F", fim: "2026-11-13", abertura: "2026-11-02", grupo: "T" }],
     { de: "2026-11-09", ate: "2026-11-15" });
   igual("a OS que só a STL põe na semana conta como programada (e a executada nela, como executada); sem data na semana, não entra",
@@ -1979,9 +1990,8 @@ titulo("os/indicadores.js — entrada pela abertura, saída pelo fim, e a conta 
     ["10101|8", { sit: "A", abertura: "2026-11-01", tipo: "Corretiva", progEm: "2026-11-16", grupo: "I" }],                       // não feita
     ["10101|9", { sit: "F", abertura: "2026-11-01", fim: "2026-11-12", tipo: "Corretiva", progEm: "2026-11-17", grupo: "I" }],      // o fim lançado depois, de antes da semana
     ["10101|10", { sit: "F", abertura: "2026-11-01", fim: "2026-11-21", tipo: "Preventiva", progEm: "2026-11-17", grupo: "I" }],    // preventiva cumprida
-    // (02/12/2026) a data no dia da abertura não é programação: aberta na semana e feita, sem data escolhida — nem incluída
+    // aberta na semana: incluída, feita (a data no dia da abertura, antes de 23/11/2026, ainda programa)
     ["10101|12", { sit: "F", abertura: "2026-11-18", fim: "2026-11-19", tipo: "Corretiva", progEm: "2026-11-18", grupo: "I" }],
-    ["10101|15", { sit: "F", abertura: "2026-11-18", fim: "2026-11-19", tipo: "Corretiva", progEm: "2026-11-19", grupo: "I" }],     // aberta na semana e programada: incluída, feita
     ["10101|13", { sit: "A", abertura: "2026-11-02", tipo: "Corretiva", progEm: "2026-11-20", grupo: "I" }],                      // ganhou a data na semana: incluída
     ["10101|14", { sit: "A", abertura: "2026-11-02", tipo: "Corretiva", progEm: "2026-11-20", grupo: "S" }],                      // sem executante: nem incluída
   ]);

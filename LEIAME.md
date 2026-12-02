@@ -372,17 +372,21 @@ A oficina devolver a frota atrasada **não** conta: o que se avalia é a operaç
   põe nela a data programada de antes. Essas OS aparecem no painel como abertas
   depois do que foram (a liberação fica antes da abertura, e a idade, menor). As
   contas da carteira não mudaram com isto.
-- **A data no dia da abertura não é programação** (02/12/2026, pedido do
-  Mateus). Na Programação — e na Visão geral, nos Indicadores e na próxima
-  semana, que usam a mesma conta — a OS só conta como programada com uma data
-  escolhida: a P. In. Man. diferente da abertura ou uma previsão da STL fora do
-  dia da abertura. Antes, a data que o Protheus põe sozinho quando ninguém
-  escolhe o dia (a da abertura) contava: a corretiva aberta e feita na mesma
-  semana, com alguém na STL, entrava como programada e executada; agora é extra
-  programação. Os números de programadas caem — nas semanas de novembro, boa
-  parte das programadas só tinha a data da abertura. A coluna e o filtro
-  *Programada para*, a ficha e os CSV mostram a data só quando ela não é a da
-  abertura (a folha de conferência em PDF já fazia assim).
+- **A data no dia da abertura não é programação, da semana de 23/11 em
+  diante** (02/12/2026, pedido do Mateus). Na Programação — e na Visão geral,
+  nos Indicadores e na próxima semana, que usam a mesma conta — a OS só conta
+  como programada com uma data escolhida: a P. In. Man. diferente da abertura ou
+  uma previsão da STL fora do dia da abertura. A data que o Protheus põe sozinho
+  quando ninguém escolhe o dia (a da abertura) deixou de contar: a corretiva
+  aberta e feita na mesma semana sem data escolhida é extra programação. Nas
+  semanas até 22/11 ela continua contando, como antes: nesse período a
+  programação não marcava a data no calendário (o Mateus viu as semanas antigas
+  caírem e pediu para a regra valer só da semana passada em diante). E a coluna
+  *Programada para* (o filtro e a ficha também) passou a mostrar a data que
+  programa a OS: a da STJ ou, sem ela, a previsão da mão de obra na STL, marcada
+  **STL** — na lista da Programação, a do período escolhido. Antes ela mostrava
+  só a da STJ, e a OS programada pela STL parecia sem data. Nos CSV, a P. In.
+  Man. que não programa fica vazia (a folha de conferência em PDF não mudou).
 - **A barra lateral recolhe** (24/11/2026): o botão no canto do logo deixa o
   menu só com os ícones, e a tela ganha a largura (no tablet deitado, o painel
   passa de 1.048 para 1.216 px). O mesmo botão abre de novo, e a escolha fica
