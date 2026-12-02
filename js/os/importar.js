@@ -18,6 +18,7 @@ import * as nuvem from "../nuvem.js";
 import * as M from "./montar.js";
 import * as P from "./publicar.js";
 import * as IND from "./indicadores.js";
+import * as RP from "./reprogramacoes.js";
 import { carregarXLSX } from "../planilha.js";
 
 const BUCKET = "painel-os";
@@ -82,6 +83,16 @@ export function lerImportacoes() {
   }
   return importacoesAntigas;
 }
+/** As cópias guardadas, uma por dia de export, em ordem (02/12/2026, o histórico das reprogramações): a última versão
+ *  publicada de cada dia (versoes/, sem as voltas) e, dos dias de antes de 12/11/2026, a de dias/. [{ base, id? }] */
+export async function copiasPorDia(mp) {
+  const [idx, dias] = await Promise.all([lerImportacoes().then((l) => P.mesclarIndice((mp && mp.importacoes) || [], l)), diasGuardados()]);
+  const por = new Map();
+  for (const x of idx) if (x && x.id && x.tipo !== "volta" && x.base) por.set(x.base, { base: x.base, id: x.id });
+  for (const d of dias) if (!por.has(d)) por.set(d, { base: d });
+  return [...por.values()].sort((a, b) => (a.base < b.base ? -1 : a.base > b.base ? 1 : 0));
+}
+
 /** A linha do índice de um pacote gravado. `c`: a comparação com o painel anterior (M.comparar). */
 export function linhaDaImportacao(p, c = null) {
   const n = { A: 0, P: 0, F: 0 };
@@ -170,6 +181,19 @@ export function abrirImportar({ atual, metaAtual = () => null, versaoAberta = ""
   const dlg = raiz.querySelector("#os-importar");
   const lidos = [];                 // { nome, tipo, tabela | semente, linhas, arquivo }
   let pacote = null, sementeGuardada = undefined;
+  let vezMontar = 0;                // cada montagem tem a sua vez: a que chega atrasada (outro arquivo no meio) não vale
+  // (02/12/2026) as reprogramações: sem o histórico na versão no ar, ele é refeito com as cópias guardadas — uma vez por
+  // versão no ar (montarAgora roda a cada arquivo solto); não deu, tenta de novo na próxima montagem
+  let rpRefeito = null;
+  const refazerReprog = (mp) => {
+    const id = (mp && mp.versao_id) || "";
+    if (!rpRefeito || rpRefeito.id !== id) {
+      const andar = (i, n) => { status.textContent = `Refazendo o histórico das reprogramações com as cópias guardadas (${i} de ${n})…`; };
+      const p = copiasPorDia(mp).then((copias) => RP.historicoDasCopias(copias, (c) => (c.id ? baixarJSON(P.arquivoDaVersao(c.id)) : baixarDia(c.base)), { aoAndar: andar }));
+      rpRefeito = { id, p: p.catch(() => { rpRefeito = null; return null; }) };
+    }
+    return rpRefeito.p;
+  };
   const status = el("div", { class: "imp-status", "aria-live": "polite" });
   const lista = el("ul", { class: "imp-arqs" });
   const resumo = el("div", { class: "imp-resumo" });
@@ -260,6 +284,7 @@ export function abrirImportar({ atual, metaAtual = () => null, versaoAberta = ""
   }
 
   async function montarAgora() {
+    const minha = ++vezMontar;
     pacote = null; gravar.disabled = true; resumo.replaceChildren(); aviso.textContent = "";
     const stj = lidos.filter((x) => x.tipo === "STJ"), stl = lidos.filter((x) => x.tipo === "STL");
     if (!stj.length || !stl.length) {
@@ -290,6 +315,13 @@ export function abrirImportar({ atual, metaAtual = () => null, versaoAberta = ""
     status.textContent = "";
     const antes = atual();
     const c = M.comparar(antes, D);
+    // (02/12/2026) as reprogramações: o histórico da data programada passa para a versão nova, com o que mudou da versão
+    // no ar para ela (js/os/reprogramacoes.js); vai dentro do D, então conta no "Nada a publicar"
+    const rp = await RP.paraAVersaoNova(antes, D, () => refazerReprog(metaAtual()));
+    status.textContent = "";
+    if (minha !== vezMontar) return;
+    D.reprog = rp.historico;
+    D.reprog_desde = rp.desde;
     if (antes && base < antes.base) avisos.push(`A data do export (${br(base)}) é anterior à do painel aberto (${br(antes.base)}).`);
     if (c.perdeuExecutante.length) avisos.push(`${plural(c.perdeuExecutante.length, "OS que tinha executante ficou", "OS que tinham executante ficaram")} sem ninguém (${nf.format(c.perdeuAbertas.length)} abertas) — sinal de que falta parte da STL. Confira as partes antes de gravar.`);
     // repetida entre as partes de hoje é aviso; a mesma OS na base histórica é o esperado (vale a de hoje)
@@ -325,6 +357,7 @@ export function abrirImportar({ atual, metaAtual = () => null, versaoAberta = ""
         el("summary", { text: `${plural(c.sumiram.length, "OS não veio", "OS não vieram")} no export de hoje (${nf.format(c.sumiramAbertas.length)} abertas) — podem ter sido excluídas ou canceladas no Protheus` }),
         el("ul", {}, ...c.sumiram.slice(0, 30).map(linhaOS)), c.sumiram.length > 30 ? el("p", { class: "nota", text: `e mais ${nf.format(c.sumiram.length - 30)}` }) : null) : null,
       antes && !(c.perdeuExecutante.length && c.sumiram.length) ? el("p", { class: "nota", text: [c.perdeuExecutante.length ? "" : "Nenhuma OS perdeu o executante.", c.sumiram.length ? "" : "Nenhuma OS sumiu do export."].filter(Boolean).join(" ") }) : null,
+      antes ? el("p", { class: (rp.refeito && rp.refeito.falhou ? "imp-cuidado" : "nota") + " imp-reprog", text: textoReprog(rp, antes) }) : null,
       ...bloqueios.map((t) => el("p", { class: "imp-alerta", text: t })),
       ...avisos.map((t) => el("p", { class: "imp-cuidado", text: t }))].filter(Boolean));
     if (bloqueios.length) return;
@@ -342,6 +375,20 @@ export function abrirImportar({ atual, metaAtual = () => null, versaoAberta = ""
     resumo.append(el("p", { class: "imp-versao" }, el("b", { text: "Ao publicar: " }),
       `o painel passa para os dados do Protheus de ${br(base)}` + (mp && mp.versao_id ? `; a versão no ar (${P.rotuloDaVersao(mp.versao_id)}) fica guardada e dá para voltar a ela pela Auditoria.` : ".")));
     gravar.disabled = false;
+  }
+
+  /** A linha das reprogramações no resumo: o que mudou na data programada desde a versão no ar e, na primeira vez, de
+   *  onde veio o histórico. */
+  function textoReprog(rp, antes) {
+    const n = { adiada: 0, antecipada: 0, tirada: 0, programada: 0 };
+    for (const [, de, para] of rp.novas) n[RP.tipoDa(de, para)]++;
+    const partes = [n.adiada ? plural(n.adiada, "OS reprogramada", "OS reprogramadas") : "", n.antecipada ? plural(n.antecipada, "antecipada", "antecipadas") : "",
+      n.tirada ? plural(n.tirada, "tirada da programação", "tiradas da programação") : "", n.programada ? plural(n.programada, "ganhou data", "ganharam data") : ""].filter(Boolean);
+    const r = rp.refeito;
+    const deOnde = !r ? "" : r.falhou ? " Não deu para refazer o histórico com as cópias guardadas: ele começa nesta atualização."
+      : r.lidas ? ` O histórico foi refeito com ${plural(r.lidas, "cópia guardada", "cópias guardadas")} do painel, desde ${br(rp.desde)}` + (r.falhas ? ` (${plural(r.falhas, "cópia não abriu", "cópias não abriram")})` : "") + "."
+        : " Não há cópias guardadas de antes: o histórico começa na versão no ar.";
+    return `Reprogramações desde ${br(antes.base)}: ${partes.length ? partes.join(" · ") : "nenhuma OS em aberto mudou a data programada"}.` + deOnde;
   }
 
   // publicar (12/11/2026): uma versão inteira, conferida antes e depois (js/os/publicar.js)

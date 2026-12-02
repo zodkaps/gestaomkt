@@ -459,6 +459,19 @@ td.obs { max-width: 26rem; }
 .detalhe dd { overflow-wrap: anywhere; }
 .lanc { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 999px; font-size: 10.5px; font-weight: 700; line-height: 17px;
   color: var(--pendente-t); background: var(--pendente-f); white-space: nowrap; }
+/* (02/12/2026) as reprogramações: o que mudou na data programada, na ficha da OS */
+.rp-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 900px) { .rp-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.rp-kpis button.kpi { cursor: pointer; }
+.rp-hist { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 13px; }
+.rp-hist li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.rp-hist small { color: var(--fraco); font-size: 11.5px; }
+.rp-de { font-variant-numeric: tabular-nums; }
+.rp-tag { display: inline-block; padding: 0 8px; border-radius: 999px; font-size: 11px; font-weight: 700; line-height: 18px; white-space: nowrap; }
+.rp-adiada { color: var(--pendente-t); background: var(--pendente-f); }
+.rp-antecipada { color: var(--liberada-t); background: var(--liberada-f); }
+.rp-tirada { color: var(--fraco); background: var(--papel2); }
+.rp-programada { color: var(--finalizada-t); background: var(--finalizada-f); }
 /* os filtros: os em uso (e Frota e Situação, sempre à mão) e o "+ Filtro" com todos os campos */
 .pill-g { display: inline-flex; align-items: stretch; max-width: 100%; }
 .pill-g .pill { border-top-right-radius: 0; border-bottom-right-radius: 0; border-right-width: 0; }
@@ -893,6 +906,8 @@ h2, h3, .aba, .kpi .val, .porta-caixa h2 { font-family: var(--fonte-marca, inher
   table.lista-os td[data-k="frota"] { grid-column: 2; grid-row: 1; align-self: center; }
   table.lista-os td[data-k="sit"] { grid-column: 3; grid-row: 1; justify-self: end; }
   table.lista-os td[data-k="servico"] { grid-column: 1 / -1; grid-row: 2; min-width: 0; }
+  /* (02/12/2026) o caminho da data (06/10 → 13/11 → 18/11) com duas colunas do cartão: numa só, o rótulo partia ao meio */
+  table.lista-os td[data-k="reprog"] { grid-column: span 2; }
   table.lista-os td:not([data-k="os"]):not([data-k="frota"]):not([data-k="sit"]):not([data-k="servico"]) { font-size: 12.5px; text-align: left; }
   table.lista-os td:not([data-k="os"]):not([data-k="frota"]):not([data-k="sit"]):not([data-k="servico"])::before {
     content: attr(data-rot); display: block; font-size: 10.5px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; color: var(--muito-fraco); }

@@ -7,7 +7,7 @@
 // A estratégia é rede primeiro, cache como rede reserva: assim uma versão nova
 // do site chega sem precisar de truque, e a falta de rede não trava nada.
 
-const VERSAO = "mkt-v85";
+const VERSAO = "mkt-v86";
 const ARQUIVOS = [
   "./",
   "./index.html",
@@ -82,6 +82,7 @@ const ARQUIVOS = [
   "./js/os/importar.js",
   "./js/os/publicar.js",
   "./js/os/tratativas.js",
+  "./js/os/reprogramacoes.js",
   "./js/os/montar.js",
   "./js/os/indicadores.js",
   "./vendor/d3.min.js",

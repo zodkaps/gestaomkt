@@ -422,8 +422,8 @@ export function comparar(antes, agora) {
 
 // ── a lista de frotas do PCM (11/11/2026) ────────────────────────────────────
 
-/** A lista de frotas colada pelo PCM: números separados por linha, espaço, vírgula ou ponto e vírgula ("F-972" vale
- *  972); sem os zeros da frente; a repetida conta uma vez; texto sem número (o cabeçalho "FROTA") fica de fora. */
+/** A lista de frotas colada pelo PCM: números separados por linha, espaço, vírgula ou ponto e vírgula ("F-9001" vale
+ *  9001); sem os zeros da frente; a repetida conta uma vez; texto sem número (o cabeçalho "FROTA") fica de fora. */
 export function lerFrotas(texto) {
   const vistos = new Set(), frotas = [], repetidas = [], ignorados = [];
   for (const p of String(texto || "").split(/[\s,;]+/).filter(Boolean)) {

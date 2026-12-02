@@ -2419,9 +2419,18 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   const preventiva = os("100007", "0342", "2026-10-05", "Não", "Liberado"); preventiva[2] = "000777";
   const linhasSTJ = [preventiva, os("100001", "0342", "2026-10-01", "Não", "Liberado"), os("100002", "0342", "2026-10-20", "Não", "Pendente"),
     os("100003", "0255", "2026-10-25", "Sim", "Liberado", "2026-11-03"), os("100004", "0999", "2026-10-25", "Não", "Liberado")];
+  // (02/12/2026, pedido do Mateus) a P. In. Man. no dia da abertura não é programação: a 100002, a 100003 e a 100007 têm
+  // uma data escolhida em outubro; a 100001 fica com a da abertura (é o que o Protheus põe quando ninguém escolhe)
+  for (const [l, pin] of [[linhasSTJ[2], "2026-10-22"], [linhasSTJ[3], "2026-10-27"], [preventiva, "2026-10-07"]]) l[10] = D(pin);
   // uma STJ que só começa em outubro deixaria de fora as OS de janeiro a setembro: o site não grava
   const fSTJout = excel("STJ_outubro.xlsx", [["STJ"], CAB_STJ, ...linhasSTJ]);
   const fSTJ = excel("STJ.xlsx", [["STJ"], CAB_STJ, os("100000", "0255", "2026-01-05", "Sim", "Liberado", "2026-02-01"), ...linhasSTJ]);
+  // (02/12/2026) a mesma STJ no export de 10/11, com a data programada mexida: a 100001 (que tinha só a previsão da STL,
+  // 04/11) vai para 12/11 na P. In. Man.; a 100002 (programada para 22/10) volta para o dia da abertura, que não é
+  // programação — o teste das reprogramações, lá no fim
+  const pinDe = { "100001": "2026-11-12", "100002": "2026-10-20" };
+  excel("STJ_10nov.xlsx", [["STJ"], CAB_STJ, os("100000", "0255", "2026-01-05", "Sim", "Liberado", "2026-02-01"),
+    ...linhasSTJ.map((l) => (pinDe[l[1]] ? Object.assign(l.slice(), { 10: D(pinDe[l[1]]) }) : l))]);
   const CAB_STL = ["Filial", "Ordem", "Tipo", "Tipo Insumo", "Código", "Nome Insumo", "Quantidade", "Data Início", "Unidade", "Numero da SA", "Destino"];
   // a STL de verdade traz também o insumo Produto (o material): o painel não o lê (saiu em 25/11/2026), e ele fica aqui
   // para provar que a linha de Produto não muda nada
@@ -2726,16 +2735,18 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   const kOutMov = await kpiDe("#programacao .pg-mov", "Encerradas no período");
   const notaSemExec = await mt.textContent("#programacao .pg-semexec").catch(() => "");
   // (19/11/2026) executada é a que terminou dentro do período: a 100003 só encerrou em novembro, não conta em outubro
-  ok("e em outubro: 2 programadas, nenhuma executada no mês (a 100003 encerrou depois, em novembro), 2 não executadas e 0% de execução; nenhuma encerrada no mês — a 100002, sem ninguém na STL, não conta",
-    kOut.join("|") === "2|0|2|0%" && kOutMov[0] === "0" && notaSemExec.startsWith("1 OS tem a data programada no período e ninguém na STL"),
+  // (02/12/2026) a 100001 só tem em outubro a data da abertura: não é programação
+  ok("e em outubro: 1 programada (a 100003; a 100001 só tem a data da abertura), nenhuma executada no mês (a 100003 encerrou depois, em novembro), 1 não executada e 0% de execução; nenhuma encerrada no mês — a 100002, sem ninguém na STL, não conta",
+    kOut.join("|") === "1|0|1|0%" && kOutMov[0] === "0" && notaSemExec.startsWith("1 OS tem a data programada no período e ninguém na STL"),
     kOut.join(" | ") + " · " + kOutMov.join(" | ") + " · " + notaSemExec);
   await mt.click("#programacao .pg-kpis .kpi >> nth=0");
   await mt.waitForTimeout(500);
   const listaOut = await mt.innerText("#pg-lista");
-  ok("Programadas: a lista traz quais são (a 100001 e a 100003, com executante)", listaOut.includes("100001") && listaOut.includes("100003") && !listaOut.includes("100002"), listaOut.slice(0, 160));
+  ok("Programadas: a lista traz quais são (a 100003, com executante; a 100001, só com a data da abertura, não)", !listaOut.includes("100001") && listaOut.includes("100003") && !listaOut.includes("100002"), listaOut.slice(0, 160));
   const botoesPg = await mt.$$eval("#pg-lista .segm button", (v) => v.map((x) => x.firstChild && x.textContent.replace(/\d+$/, "").trim()));
-  ok("a lista da Programação com 6 botões em dois blocos (o detalhe só quando um número o abre)",
-    /^Programadas\|(Pendentes|Não executadas)\|Encerradas\|Sem executante\|Abertas\|Encerradas$/.test(botoesPg.join("|")), botoesPg.join(" | "));
+  // (02/12/2026) e o bloco das reprogramações, com o pacote que traz o histórico (D.reprog)
+  ok("a lista da Programação com 7 botões em três blocos — as reprogramadas no terceiro (o detalhe só quando um número o abre)",
+    /^Programadas\|(Pendentes|Não executadas)\|Encerradas\|Sem executante\|Abertas\|Encerradas\|Reprogramadas$/.test(botoesPg.join("|")), botoesPg.join(" | "));
   await mt.click('#pg-lista .segm button:has-text("Sem executante")');
   await mt.waitForTimeout(400);
   ok("e a sem executante fica no grupo dela, à parte", (await mt.innerText("#pg-lista tbody")).includes("100002"), (await mt.innerText("#pg-lista tbody")).slice(0, 120));
@@ -2806,7 +2817,7 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   await periodoPronto("Mês anterior");
   await mt.waitForTimeout(400);
   const indAd = await mt.$eval('#c-ind-kpis .kpi:has(.rot:text-is("Aderência à programação"))', (k) => [k.querySelector(".val").textContent, k.querySelector(".regra").textContent]);
-  ok("Indicadores: a aderência de outubro semana a semana — a 100003 (programada para 25/10) terminou depois da semana dela",
+  ok("Indicadores: a aderência de outubro semana a semana — a 100003 (programada para 27/10) terminou depois da semana dela",
     indAd[0] === "0%" && indAd[1] === "da 1 programada (data na STJ ou previsão na STL, com executante) de 4 semanas já fechadas, 0 terminaram dentro da semana",
     indAd.join(" | "));
   // as cópias e o índice de mentira saem do bucket: a Auditoria (mais adiante) conta só as cópias desta atualização
@@ -2820,7 +2831,7 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   await mt.waitForSelector("#prev-topo .kpi", { timeout: 10000 });
   const kPrev = await mt.$$eval("#prev-topo .kpi .val", (v) => v.map((x) => x.textContent));
   ok("a aba OS preventivas: 1 em aberto, e a lista traz a 100007", kPrev[0] === "1" && (await mt.innerText("#prev-lista")).includes("100007"), kPrev.join(" | "));
-  // (19/11/2026) em outubro, a 100007 tem a data programada (05/10) e ninguém na STL: a linha diz, e o Ver quais deixa só ela na lista
+  // (19/11/2026) em outubro, a 100007 tem a data programada (07/10) e ninguém na STL: a linha diz, e o Ver quais deixa só ela na lista
   await periodoPronto("Mês anterior");
   const semPrev = await mt.textContent("#prev-topo .pg-semexec").catch(() => "");
   ok("preventivas: a com data no período e sem executante não conta, e a linha diz quantas", semPrev.startsWith("1 preventiva tem a data programada no período e ninguém na STL"), semPrev);
@@ -3458,6 +3469,82 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   const g2 = await largGraf();
   ok("no painel de OS, recolher o menu redesenha os gráficos na largura nova (e abrir volta)", g1 > g0 + 100 && Math.abs(g2 - g0) <= 2, `${g0} → ${g1} → ${g2}`);
   await pm.context().close();
+}
+
+// ── as reprogramações (02/12/2026, pedido do Mateus) ─────────────────────────
+// O Protheus não guarda a data programada de antes: o painel compara a de cada OS a cada atualização. Uma versão de
+// antes disso (sem o histórico) fica no ar; a atualização seguinte refaz o histórico com as cópias guardadas e mostra
+// a OS reprogramada (a 100001: de 04/11, a previsão da STL, para 12/11 na P. In. Man.) e a tirada da programação (a
+// 100002: de 22/10 para o dia da abertura, que não é programação) na Programação, na lista e na ficha. A mesma
+// atualização de novo: nada a publicar (o histórico não muda à toa).
+{
+  const PASTA = "/tmp/mkt-os-teste";
+  const rp = await (await nav.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+  vigiarCSP(rp);
+  rp.on("pageerror", e => console.log("  [erro na página (reprogramações)]", e.message));
+  await rp.goto(site.endereco, { waitUntil: "networkidle" });
+  await entrarComo(rp, "Mateus");
+  await rp.evaluate(() => { location.hash = "#/os?aba=programacao"; });
+  await rp.waitForSelector("#pg-reprog", { timeout: 30000 });
+  // a versão no ar publicada de novo sem o histórico: como as versões de antes das reprogramações
+  const semHist = await rp.evaluate(async () => {
+    const I = await import("/js/os/importar.js"), P = await import("/js/os/publicar.js");
+    const atual = await I.baixarJSON(P.ATUAL);
+    const D = { ...atual.D };
+    delete D.reprog;
+    delete D.reprog_desde;
+    const agora = new Date();
+    const p = { versao: atual.versao, D, meta: { ...atual.meta, versao_id: P.idDaVersao(atual.meta.base, agora), publicado_em: agora.toISOString(), publicado_por: "Teste",
+      anterior: { id: atual.meta.versao_id, base: atual.meta.base }, sha_dados: await P.shaDosDados(D) } };
+    p.meta.importacoes = [...(atual.meta.importacoes || []), { ...I.linhaDaImportacao(p), ...P.linhaDaVersao(p) }];
+    const r = await P.publicar({ io: I.ioDoBucket, pacote: p, quem: "Teste", versaoAberta: await I.ioDoBucket.versaoNoAr() });
+    return { id: r.id, tinha: Array.isArray(atual.D.reprog), base: atual.meta.base };
+  });
+  await rp.reload({ waitUntil: "networkidle" });
+  await rp.waitForSelector("#pg-reprog", { timeout: 30000 });
+  const semTxt = (await rp.textContent("#pg-reprog")).replace(/\s+/g, " ");
+  ok("reprogramações: as versões de agora levam o histórico; numa de antes, o cartão diz que ele começa na próxima atualização",
+    semHist.tinha && /A partir da próxima atualização com o Protheus/.test(semTxt) && !(await rp.$("#pg-reprog .kpi")), JSON.stringify(semHist) + " · " + semTxt.slice(0, 160));
+  await rp.click("#os-atualizar");
+  await rp.fill("#imp-data", "2026-11-10");
+  await rp.setInputFiles("#imp-arq", [`${PASTA}/STJ_10nov.xlsx`, `${PASTA}/STL_1.xlsx`]);
+  await rp.waitForFunction(() => !document.querySelector(".os-host").shadowRoot.querySelector("#os-importar .imp-acoes .botao.prim").disabled, null, { timeout: 30000 });
+  const resRp = (await rp.textContent("#os-importar .imp-reprog")).replace(/\s+/g, " ");
+  ok("na atualização: o que mudou na data programada desde a versão no ar, e o histórico refeito com as cópias guardadas",
+    /^Reprogramações desde 05\/11\/2026: 1 OS reprogramada · 1 tirada da programação\. O histórico foi refeito com \d+ cópias guardadas do painel, desde 05\/11\/2026\.$/.test(resRp), resRp);
+  await rp.click('button:has-text("Publicar no painel")');
+  await rp.waitForFunction(() => { const t = document.querySelector(".os-host").shadowRoot.querySelector("#sub"); return t && /10\/11\/2026/.test(t.textContent); }, null, { timeout: 30000 });
+  await irAba(rp, "programacao");
+  await rp.waitForSelector("#pg-reprog .kpi", { timeout: 15000 });
+  const kRp = await rp.$$eval("#pg-reprog .kpi", (v) => v.map((k) => [k.querySelector(".rot").textContent.trim(), k.querySelector(".val").textContent, k.querySelector(".pe").textContent]));
+  ok("a Programação (a semana de 09/11): 1 reprogramada (8 dias para depois), nenhuma antecipada, 1 tirada da programação, nenhuma que ganhou data",
+    JSON.stringify(kRp.map((k) => k.slice(0, 2))) === JSON.stringify([["Reprogramadas", "1"], ["Antecipadas", "0"], ["Tiradas da programação", "1"], ["Ganharam data", "0"]]) &&
+    /em média 8 dias para depois/.test(kRp[0][2]), JSON.stringify(kRp));
+  await rp.click('#pg-reprog .kpi:has-text("Reprogramadas")');
+  await rp.waitForTimeout(500);
+  const linhasRp = await rp.$$eval("#pg-lista tbody tr", (v) => v.map((tr) => [(tr.querySelector('td[data-k="os"]') || {}).textContent || "", (tr.querySelector('td[data-k="reprog"]') || {}).textContent || ""]));
+  ok("o número abre a lista das reprogramadas, com o caminho da data na coluna Reprogramada", linhasRp.length === 1 && /100001/.test(linhasRp[0][0]) && linhasRp[0][1] === "04/11 → 12/11",
+    JSON.stringify(linhasRp));
+  await rp.click('#pg-lista tbody tr:has-text("100001")');
+  await rp.waitForSelector(".detalhe", { timeout: 10000 });
+  const fichaRp = (await rp.$eval(".detalhe", (d) => d.textContent)).replace(/\s+/g, " ");
+  ok("a ficha da OS: reprogramada 1 vez, e o que mudou na data programada, em qual atualização",
+    /Reprogramada ?1 vez ?04\/11 → 12\/11/.test(fichaRp) && /Data programada ?Reprogramada 04\/11\/26 → 12\/11\/26 \(\+8 dias\) na atualização de 10\/11\/26/.test(fichaRp), fichaRp.slice(0, 500));
+  await rp.keyboard.press("Escape");
+  await rp.waitForTimeout(200);
+  await rp.click('#pg-reprog .kpi:has-text("Tiradas da programação")');
+  await rp.waitForTimeout(400);
+  const tirada = await rp.$$eval("#pg-lista tbody tr", (v) => v.map((tr) => [(tr.querySelector('td[data-k="os"]') || {}).textContent || "", (tr.querySelector('td[data-k="reprog"]') || {}).textContent || ""]));
+  ok("e o 'Tiradas da programação' abre a que ficou sem data (a P. In. Man. voltou para o dia da abertura)", tirada.length === 1 && /100002/.test(tirada[0][0]) && tirada[0][1] === "22/10 → sem data",
+    JSON.stringify(tirada));
+  await rp.click("#os-atualizar");
+  await rp.fill("#imp-data", "2026-11-10");
+  await rp.setInputFiles("#imp-arq", [`${PASTA}/STJ_10nov.xlsx`, `${PASTA}/STL_1.xlsx`]);
+  await rp.waitForSelector("#os-importar .imp-resumo .imp-cuidado, #os-importar .imp-versao", { timeout: 30000 });
+  const deNovoRp = (await rp.innerText(".imp-resumo")).replace(/\s+/g, " ");
+  ok("a mesma atualização de novo: nada a publicar (o histórico não muda à toa)", /Nada a publicar/.test(deNovoRp) &&
+    /Reprogramações desde 10\/11\/2026: nenhuma OS em aberto mudou a data programada\.$/.test((await rp.textContent("#os-importar .imp-reprog")).trim()), deNovoRp.slice(-300));
+  await rp.context().close();
 }
 
 // ── o site publicado com a página aberta (12/11/2026) ───────────────────────

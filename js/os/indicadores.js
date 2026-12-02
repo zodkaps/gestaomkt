@@ -140,8 +140,8 @@ export function indicadores(todas, { desde, ate, base }) {
   const diasA = abertas.map((o) => o.dias).filter((d) => d != null);
   const v90 = diasA.filter((d) => d > 90).length;
   // aderência: as programadas (com executante) para uma semana que já acabou, finalizadas até o domingo dela
-  const elegiveis = todas.filter((o) => no(o.progEm) && contaComoProgramada(o) && domingoDe(o.progEm) < base);
-  const cumpridas = elegiveis.filter((o) => o.sit === "F" && o.fim && o.fim <= domingoDe(o.progEm)).length;
+  const elegiveis = todas.filter((o) => no(progEmReal(o)) && contaComoProgramada(o) && domingoDe(progEmReal(o)) < base);
+  const cumpridas = elegiveis.filter((o) => o.sit === "F" && o.fim && o.fim <= domingoDe(progEmReal(o))).length;
   const equipe = abertas.filter((o) => o.grupo === "I");
   const vencidas = equipe.filter((o) => o.prevEstado === "vencida").length;
 
@@ -197,23 +197,31 @@ export function idadePorFrota(lista) {
 export function porBalde(todas, baldes, base) {
   return baldes.map((b) => {
     const fechou = todas.filter((o) => { const s = saidaDe(o); return s && s >= b.de && s <= b.ate; }).map((o) => o.dias).filter((d) => d != null);
-    const prog = todas.filter((o) => o.progEm && o.progEm >= b.de && o.progEm <= b.ate && contaComoProgramada(o) && domingoDe(o.progEm) < base);
-    const ok = prog.filter((o) => o.sit === "F" && o.fim && o.fim <= domingoDe(o.progEm)).length;
+    const prog = todas.filter((o) => { const p = progEmReal(o); return p && p >= b.de && p <= b.ate && contaComoProgramada(o) && domingoDe(p) < base; });
+    const ok = prog.filter((o) => o.sit === "F" && o.fim && o.fim <= domingoDe(progEmReal(o))).length;
     return { ...b, fechadas: fechou.length, tempo: mediana(fechou), programadas: prog.length, cumpridas: ok, aderencia: fracao(ok, prog.length) };
   });
 }
 
+/** A data programada da STJ (02/12/2026, pedido do Mateus: "a data de abertura não deve contar como programação"): a
+ *  P. In. Man. quando é diferente da abertura. Igual, é a que o Protheus põe quando ninguém escolhe o dia. */
+export const progEmReal = (o) => (o.progEm && o.progEm !== o.abertura ? o.progEm : "");
+
+/** As datas que programam a OS: a P. In. Man. (`progEmReal`) e as previsões (PLAN) de mão de obra da STL (`prevs`: as
+ *  datas previstas de cada pessoa na OS), menos as do dia da abertura (02/12/2026: a previsão também vem com o dia da
+ *  abertura quando ninguém escolhe — no pacote de 24/11/2026, a maior parte das previsões das corretivas abertas). */
+export const datasProgramadas = (o) => [progEmReal(o), ...(o.prevs || []).filter((d) => d !== o.abertura)].filter(Boolean);
+
 /** Programada (11/11/2026, pedido do Mateus): tem a data programada (P. In. Man. ou, desde 19/11/2026, uma
- *  previsão da STL: `programadaEntre`) e quem execute — alguém da equipe ou terceiro na STL. A OS sem executante
- *  (grupo "S") não conta como programada em conta nenhuma: é contada à parte (`semExec`) e, se for encerrada no
- *  período, é extra programação. */
-export const contaComoProgramada = (o) => (!!o.progEm || !!(o.prevs && o.prevs.length)) && o.grupo !== "S";
+ *  previsão da STL; desde 02/12/2026, nenhuma delas no dia da abertura: `datasProgramadas`) e quem execute — alguém
+ *  da equipe ou terceiro na STL. A OS sem executante (grupo "S") não conta como programada em conta nenhuma: é
+ *  contada à parte (`semExec`) e, se for encerrada no período, é extra programação. */
+export const contaComoProgramada = (o) => datasProgramadas(o).length > 0 && o.grupo !== "S";
 
 /** A OS tem data programada no período (19/11/2026, escolha do Mateus): a data programada da STJ (P. In. Man.) ou a
- *  de uma previsão (PLAN) de mão de obra na STL (`prevs`: as datas previstas de cada pessoa na OS). Na Makro a
- *  programação entra quase toda pela STL; a P. In. Man., quando ninguém mexe, é o dia da abertura. */
-export const programadaEntre = (o, de, ate) => (!!o.progEm && o.progEm >= de && o.progEm <= ate) ||
-  !!(o.prevs && o.prevs.some((d) => d >= de && d <= ate));
+ *  de uma previsão (PLAN) de mão de obra na STL. Na Makro a programação entra quase toda pela STL. A data no dia da
+ *  abertura não programa (02/12/2026, pedido do Mateus): `datasProgramadas`. */
+export const programadaEntre = (o, de, ate) => datasProgramadas(o).some((d) => d >= de && d <= ate);
 
 /** Programadas × finalizadas de um período (10/11/2026; 11/11/2026): `{ de, ate, fechAte? }`.
  *  Programadas: a data programada (P. In. Man. ou previsão da STL: `programadaEntre`) dentro do período e com
@@ -373,8 +381,10 @@ function programadasDaCopia(D, { de, ate }, comExecutante) {
   const lista = [];
   const na = (d) => !!d && d >= de && d <= ate;
   D.os.forEach((a, i) => {
-    // (19/11/2026) a data que põe a OS na semana: a P. In. Man. ou uma previsão da STL (programadaEntre)
-    const prog = na(a[19]) ? a[19] : (prevs.get(i) || []).filter(na).sort()[0] || "";
+    // (19/11/2026) a data que põe a OS na semana: a P. In. Man. ou uma previsão da STL (programadaEntre) — desde
+    // 02/12/2026, fora do dia da abertura (a[5])
+    const naSemAbertura = (d) => na(d) && d !== a[5];
+    const prog = naSemAbertura(a[19]) ? a[19] : (prevs.get(i) || []).filter(naSemAbertura).sort()[0] || "";
     if (!prog) return;
     if ((a[9] === "S" || a[17] === "S" || comGente.has(i)) !== comExecutante) return;
     const fim = a[6] === "F" ? saidaDe({ sit: "F", abertura: a[5], fim: a[7] }) : a[22] || "";

@@ -82,7 +82,12 @@ nem a equipe, e no site o menu só tem a OS Makro. Regras:
   período e alguém da equipe ou terceiro na STL. Sem executante não conta.
   A data programada é a P. In. Man. da STJ **ou** uma previsão (PLAN) de mão de
   obra na STL (`programadaEntre`, 19/11/2026, escolha do Mateus): na Makro a
-  programação entra quase toda pela STL, durante a semana.
+  programação entra quase toda pela STL, durante a semana. Desde 02/12/2026
+  (pedido do Mateus), a data no dia da abertura não programa — nem a P. In. Man.
+  nem a previsão da STL (`datasProgramadas`, `progEmReal`): é a que o Protheus
+  põe quando ninguém escolhe o dia. A OS aberta e feita sem data escolhida é extra
+  programação; a coluna, o filtro e a ficha "Programada para" e os CSV também a
+  deixam vazia. Conta nova de programação usa essas duas, nunca `o.progEm` cru.
   Executada é a que terminou dentro do período (`terminouEm`, 19/11/2026); a que
   já tinha terminado antes fica fora da conta, à parte (`antes` no `progFin`).
 - A aderência semanal é semana a semana pela data de hoje (`progFin`: das
@@ -156,6 +161,25 @@ nem a equipe, e no site o menu só tem a OS Makro. Regras:
   `BANCO_ACEITA_TRATATIVAS` no `js/config.js` (ligar só depois do 08 no
   projeto); a consulta não vê. A fita é lida pelo PCM e pela operação, então o
   pedido leva só a OS, a frota, o serviço e o que fazer — nunca CPF.
+- As **reprogramações** (02/12/2026, pedido do Mateus; `js/os/reprogramacoes.js`,
+  cartão Reprogramações da Programação): o Protheus não guarda a data programada
+  de antes (o *Motivo Repr.* vem vazio; a P. In. Man. e a previsão da STL são
+  trocadas no lugar). A data programada é a P. In. Man. quando ≠ abertura, senão
+  a primeira previsão da STL ≠ abertura (`dataProgramada`: a data no dia da
+  abertura é a que o Protheus põe sozinho, nas duas). A cada atualização, as
+  corretivas em aberto na versão no ar e na nova são comparadas (`mudancas`):
+  reprogramada (para depois), antecipada, tirada, ganhou data; a que encerrou no
+  intervalo fica fora. O histórico vai no pacote (`D.reprog`: [chave, de, para,
+  dia do export]; `D.reprog_desde`) e passa de versão em versão
+  (`paraAVersaoNova`, em `importar.js`); sem ele na versão no ar (a primeira
+  vez, ou uma volta a uma versão de antes), é refeito com as cópias guardadas
+  (`copiasPorDia` + `historicoDasCopias`). Ele conta no "Nada a publicar". No
+  período, pelo dia do export da mudança (`doPeriodo`). Nunca editar o histórico
+  à mão; conta nova de reprogramação usa o `doPeriodo`. Achado do estudo: a
+  Dt. Original (a "abertura" do painel) muda quando a OS programada é
+  reprogramada ou encerrada — o Protheus põe nela a P. In. Man. de antes, e a OS
+  parece mais nova (liberada antes da abertura). A regra da carteira não mudou:
+  mexer nela é decisão do Mateus.
 - Se ele mandar a STJ e a STL no chat, a resposta é: solte em *Atualizar com o
   Protheus* no site. A base histórica (`historico-os.json.gz`) é feita fora do
   repositório e mandada a ele em arquivo; nunca vai para o Git.

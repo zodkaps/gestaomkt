@@ -1858,6 +1858,19 @@ titulo("os/indicadores.js — entrada pela abertura, saída pelo fim, e a conta 
   ok("programadaEntre: pela P. In. Man. ou por uma previsão da STL; fora das duas, não",
     IND.programadaEntre(naSTL, "2026-11-09", "2026-11-15") && IND.programadaEntre({ progEm: "2026-11-10" }, "2026-11-09", "2026-11-15") &&
     !IND.programadaEntre({ progEm: "2026-11-02", prevs: ["2026-11-20"] }, "2026-11-09", "2026-11-15") && !IND.programadaEntre({}, "2026-11-09", "2026-11-15"));
+  // (02/12/2026, pedido do Mateus) a data no dia da abertura não é programação: é a que o Protheus põe sozinho quando
+  // ninguém escolhe o dia — na P. In. Man. e na previsão da STL
+  const naAbertura = { progEm: "2026-11-10", prevs: ["2026-11-10"], sit: "F", fim: "2026-11-11", abertura: "2026-11-10", grupo: "I" };
+  igual("a data no dia da abertura não programa: nem a P. In. Man. nem a previsão da STL; outra previsão, sim",
+    [IND.progEmReal(naAbertura), IND.datasProgramadas(naAbertura), IND.programadaEntre(naAbertura, "2026-11-09", "2026-11-15"), IND.contaComoProgramada(naAbertura),
+      IND.datasProgramadas({ ...naAbertura, prevs: ["2026-11-10", "2026-11-12"] }), IND.progEmReal({ progEm: "2026-11-12", abertura: "2026-11-10" })],
+    ["", [], false, false, ["2026-11-12"], "2026-11-12"]);
+  const pAb = IND.progFin([naAbertura, { ...naAbertura, progEm: "2026-11-11", prevs: [] }, { ...naAbertura, grupo: "S", sit: "A", fim: "" }], { de: "2026-11-09", ate: "2026-11-15" });
+  igual("na conta da semana: a aberta e feita sem data escolhida é extra programação; com a data no dia seguinte, programada e executada; sem executante e só com a data da abertura, nem entra como 'sem executante'",
+    [pAb.n, pAb.exec, pAb.fin, pAb.finProg, pAb.finFora, pAb.semExec], [1, 1, 2, 1, 1, 0]);
+  const Dab = { os: [["8", "010101", "F-TESTE", 0, "trocar", "2026-11-10", "A", "", "C", "N", 0, "", "", "", "", "", "", "N", "", "2026-11-10", "", "", ""]],
+    exec: { Ana: [[0, 0, 4, "2026-11-10", ""]] } };
+  igual("e no plano da cópia: a P. In. Man. e a previsão no dia da abertura não põem a OS no plano", IND.planoDaCopia(Dab, { de: "2026-11-09", ate: "2026-11-15" }), []);
   const pSTL = IND.progFin([naSTL, { ...naSTL, prevs: [], grupo: "S" }, { progEm: "2026-11-02", prevs: ["2026-11-13"], sit: "F", fim: "2026-11-13", abertura: "2026-11-02", grupo: "T" }],
     { de: "2026-11-09", ate: "2026-11-15" });
   igual("a OS que só a STL põe na semana conta como programada (e a executada nela, como executada); sem data na semana, não entra",
@@ -1966,7 +1979,9 @@ titulo("os/indicadores.js — entrada pela abertura, saída pelo fim, e a conta 
     ["10101|8", { sit: "A", abertura: "2026-11-01", tipo: "Corretiva", progEm: "2026-11-16", grupo: "I" }],                       // não feita
     ["10101|9", { sit: "F", abertura: "2026-11-01", fim: "2026-11-12", tipo: "Corretiva", progEm: "2026-11-17", grupo: "I" }],      // o fim lançado depois, de antes da semana
     ["10101|10", { sit: "F", abertura: "2026-11-01", fim: "2026-11-21", tipo: "Preventiva", progEm: "2026-11-17", grupo: "I" }],    // preventiva cumprida
-    ["10101|12", { sit: "F", abertura: "2026-11-18", fim: "2026-11-19", tipo: "Corretiva", progEm: "2026-11-18", grupo: "I" }],     // aberta na semana: incluída, feita
+    // (02/12/2026) a data no dia da abertura não é programação: aberta na semana e feita, sem data escolhida — nem incluída
+    ["10101|12", { sit: "F", abertura: "2026-11-18", fim: "2026-11-19", tipo: "Corretiva", progEm: "2026-11-18", grupo: "I" }],
+    ["10101|15", { sit: "F", abertura: "2026-11-18", fim: "2026-11-19", tipo: "Corretiva", progEm: "2026-11-19", grupo: "I" }],     // aberta na semana e programada: incluída, feita
     ["10101|13", { sit: "A", abertura: "2026-11-02", tipo: "Corretiva", progEm: "2026-11-20", grupo: "I" }],                      // ganhou a data na semana: incluída
     ["10101|14", { sit: "A", abertura: "2026-11-02", tipo: "Corretiva", progEm: "2026-11-20", grupo: "S" }],                      // sem executante: nem incluída
   ]);
@@ -2197,6 +2212,79 @@ titulo("os/tratativas.js — o supervisor pede, quem atualiza o painel trata (26
     /tipo in \('trat_pedida', 'trat_cancelada'\) and public\.ve_os\(\)/.test(sql08) && /tipo in \('trat_feita', 'trat_reaberta'\) and public\.atualiza_os\(\)/.test(sql08) &&
     /tipo = 'trat_recusada' and public\.atualiza_os\(\) and length\(btrim/.test(sql08) && /'semana', 'tratativa'\)/.test(sql08));
   ok("e a chave do config diz se o banco já aceita (sem ela, a aba não aparece)", typeof cfgT.BANCO_ACEITA_TRATATIVAS === "boolean");
+}
+
+titulo("os/reprogramacoes.js — a data programada comparada a cada atualização (02/12/2026)");
+{
+  const RP = await import("../js/os/reprogramacoes.js");
+  // a linha de uma OS no pacote: [os, filial, frota, equip, serviço, abertura (5), situação (6), fim, tipo (8), …, P. In. Man. (19), …]
+  const linha = (os, abertura, sit, tipo, progEm, { semProg = false } = {}) => {
+    const a = [os, "010101", "F-9001", 0, "Serviço inventado", abertura, sit, sit === "F" ? "2026-11-15" : "", tipo, "N", 0, "", "", "", "", "", "", "N", ""];
+    if (!semProg) a.push(progEm, "", "", "");
+    return a;
+  };
+  // três versões: 10/11, 16/11 e 24/11; a OS 000003 é programada pela STL (a previsão da mão de obra, D.exec); a 000001
+  // tem em 10/11 uma previsão no dia da abertura (a que o Protheus põe sozinho: não é data programada)
+  const v = (base, linhas, prev3, outras = {}) => ({ base, os: linhas, exec: { ...(prev3 === undefined ? {} : { "Pessoa Inventada": [[2, 0, 4, prev3, ""]] }), ...outras } });
+  const v1 = v("2026-11-10", [linha("000001", "2026-10-01", "A", "C", "2026-10-01"), linha("000002", "2026-10-02", "A", "C", "2026-10-06"),
+    linha("000003", "2026-10-03", "P", "C", "2026-10-03"), linha("000004", "2026-10-04", "A", "C", "2026-11-20"), linha("000005", "2026-10-05", "A", "P", "2026-11-01"),
+    linha("000006", "2026-10-06", "A", "C", "2026-11-02")], "2026-11-05", { "Outra Pessoa": [[0, 0, 2, "2026-10-01", ""]] });
+  const v2 = v("2026-11-16", [linha("000001", "2026-10-01", "A", "C", "2026-11-13"), linha("000002", "2026-10-02", "F", "C", "2026-11-13"),
+    linha("000003", "2026-10-03", "A", "C", "2026-10-03"), linha("000004", "2026-10-04", "A", "C", "2026-11-12"), linha("000005", "2026-10-05", "A", "P", "2026-11-30")], "2026-11-20");
+  const v3 = v("2026-11-24", [linha("000001", "2026-10-01", "A", "C", "2026-11-18"), linha("000002", "2026-10-02", "F", "C", "2026-11-13"),
+    linha("000003", "2026-10-03", "A", "C", "2026-10-03"), linha("000004", "2026-10-04", "A", "C", "2026-11-12"), linha("000005", "2026-10-05", "A", "P", "2026-12-10")]);
+  igual("a data programada: a P. In. Man. quando é diferente da abertura; se não, a previsão da STL fora do dia da abertura; se não, nenhuma",
+    [RP.dataProgramada("2026-10-01", "2026-10-01", ""), RP.dataProgramada("2026-10-01", "2026-10-01", "2026-11-05"), RP.dataProgramada("2026-10-01", "2026-11-13", "2026-11-05"),
+      RP.dataProgramada("2026-10-01", "", ""), RP.dataProgramada("2026-10-01", "2026-10-01", "2026-10-01")],
+    ["", "2026-11-05", "2026-11-13", "", ""]);
+  igual("os tipos: programada, adiada, antecipada, tirada",
+    [RP.tipoDa("", "2026-11-13"), RP.tipoDa("2026-11-13", "2026-11-18"), RP.tipoDa("2026-11-20", "2026-11-12"), RP.tipoDa("2026-11-20", "")], ["programada", "adiada", "antecipada", "tirada"]);
+  const r1 = RP.retrato(v1), r2 = RP.retrato(v2), r3 = RP.retrato(v3);
+  igual("o retrato: só as corretivas, com a data programada e se está aberta", [r1.m.size, r1.m.get("10101|3").data, r1.m.get("10101|1").data, r2.m.get("10101|2").aberta], [5, "2026-11-05", "", false]);
+  igual("de 10/11 para 16/11: a 1 ganhou data (a previsão no dia da abertura não contava), a 3 adiada pela STL, a 4 antecipada; a 2 fechou (fica de fora), a 5 é preventiva, a 6 sumiu",
+    RP.mudancas(r1, r2, "2026-11-16"), [["10101|1", "", "2026-11-13", "2026-11-16"], ["10101|3", "2026-11-05", "2026-11-20", "2026-11-16"], ["10101|4", "2026-11-20", "2026-11-12", "2026-11-16"]]);
+  igual("de 16/11 para 24/11: a 1 adiada 5 dias, a 3 tirada da programação (a previsão sumiu)",
+    RP.mudancas(r2, r3, "2026-11-24"), [["10101|1", "2026-11-13", "2026-11-18", "2026-11-24"], ["10101|3", "2026-11-20", "", "2026-11-24"]]);
+  // as cópias guardadas: uma antiga, sem a P. In. Man. (comparar com ela inventaria mudanças), uma que não baixa, e as três
+  const velha = v("2026-11-05", [linha("000001", "2026-10-01", "A", "C", "", { semProg: true })]);
+  const pacotes = { "2026-11-05": { D: velha }, "2026-11-10": { D: v1 }, "2026-11-16": { D: v2 }, "2026-11-24": v3 };
+  const andou = [];
+  const h = await RP.historicoDasCopias([{ base: "2026-11-05" }, { base: "2026-11-08" }, { base: "2026-11-10" }, { base: "2026-11-16" }, { base: "2026-11-24" }],
+    async (c) => { if (c.base === "2026-11-08") throw new Error("não baixou"); return pacotes[c.base]; }, { aoAndar: (i, n) => andou.push(`${i}/${n}`) });
+  igual("o histórico das cópias: a antiga (sem a P. In. Man.) e a que não baixou ficam de fora; 5 mudanças, vistas depois de 10/11",
+    [h.historico.length, h.desde, h.ate, h.lidas, h.falhas, h.semProg, andou.join(" "), h.ultimo.m.get("10101|1").data], [5, "2026-11-10", "2026-11-24", 3, 1, 1, "1/5 2/5 3/5 4/5 5/5", "2026-11-18"]);
+  igual("duas cópias sem a P. In. Man. não se comparam (a data programada não sai inteira)",
+    RP.mudancas(RP.retrato(velha), RP.retrato(v("2026-11-06", [linha("000001", "2026-10-01", "A", "C", "", { semProg: true })], "2026-11-09")), "2026-11-06"), []);
+  igual("juntar não repete a mesma mudança (a mesma atualização comparada duas vezes)", RP.juntar(h.historico, RP.mudancas(r2, r3, "2026-11-24")).length, 5);
+  const por = RP.porOS(h.historico), br2 = (d) => d.slice(8, 10) + "/" + d.slice(5, 7);
+  igual("o caminho da data de cada OS (só a que foi mexida depois de programada)",
+    [RP.trilha(por.get("10101|1"), br2), RP.trilha(por.get("10101|3"), br2), RP.trilha(por.get("10101|4"), br2), RP.trilha([{ de: "", para: "2026-11-13", tipo: "programada" }], br2)],
+    ["13/11 → 18/11", "05/11 → 20/11 → sem data", "20/11 → 12/11", ""]);
+  const p = RP.doPeriodo(h.historico, { de: "2026-11-16", ate: "2026-11-30" });
+  igual("o período 16 a 30/11: 2 reprogramadas (15 e 5 dias, média 10), 1 antecipada, 1 tirada, 1 programada pela 1ª vez",
+    [p.adiada.size, p.adiamentos, p.diasAdiados, p.mediaDias, p.antecipada.size, p.tirada.size, p.programada.size, p.maisDeUma], [2, 2, 20, 10, 1, 1, 1, 0]);
+  const so1 = RP.doPeriodo(h.historico, { de: "2026-11-20", ate: "2026-11-30", chaves: new Set(["10101|1"]) });
+  igual("com os filtros (só a OS 1) e de 20/11 em diante: só o adiamento de 24/11", [so1.adiada.size, so1.tirada.size, so1.mediaDias], [1, 0, 5]);
+  // a atualização: o histórico da versão no ar passa para a nova, com o que mudou de uma para a outra
+  const v4 = v("2026-12-01", [linha("000001", "2026-10-01", "A", "C", "2026-11-25"), linha("000004", "2026-10-04", "A", "C", "2026-11-12")]);
+  const comH = { ...v3, reprog: h.historico, reprog_desde: "2026-11-10" };
+  let refez = 0;
+  const conta = async () => { refez++; return null; };
+  const n1 = await RP.paraAVersaoNova(comH, v4, conta);
+  igual("com histórico na versão no ar: soma a mudança nova (a 1 de 18/11 para 25/11) e não refaz nada",
+    [n1.historico.length, n1.novas, n1.desde, refez, n1.refeito], [6, [["10101|1", "2026-11-18", "2026-11-25", "2026-12-01"]], "2026-11-10", 0, null]);
+  const n2 = await RP.paraAVersaoNova(comH, v4, conta);
+  igual("a mesma atualização duas vezes dá o mesmo histórico (o 'Nada a publicar' continua valendo)", JSON.stringify(n2.historico), JSON.stringify(n1.historico));
+  // a primeira atualização com isto: a versão no ar (v3) sem histórico; as cópias guardadas são a de 10/11 e a de 16/11
+  const refazer = async () => RP.historicoDasCopias([{ base: "2026-11-10" }, { base: "2026-11-16" }], async (c) => pacotes[c.base]);
+  const n3 = await RP.paraAVersaoNova(v3, v4, refazer);
+  igual("sem histórico na versão no ar: refaz com as cópias, liga a última delas à versão no ar e soma a de agora — o mesmo de sempre",
+    [JSON.stringify(n3.historico), n3.desde, n3.refeito.lidas], [JSON.stringify(n1.historico), "2026-11-10", 2]);
+  const n4 = await RP.paraAVersaoNova(v3, v4, async () => { throw new Error("sem rede"); });
+  igual("não deu para refazer: o histórico começa na versão no ar, e a falha fica dita", [n4.historico.length, n4.desde, n4.refeito.falhou], [1, "2026-11-24", true]);
+  const n5 = await RP.paraAVersaoNova(comH, { ...v1 }, conta);
+  igual("o export mais velho que o da versão no ar não compara (guarda o que havia)", [n5.historico.length, n5.novas.length], [5, 0]);
+  igual("a primeira carga do painel: histórico vazio, começando nela", await RP.paraAVersaoNova(null, v4), { historico: [], desde: "2026-12-01", novas: [], refeito: null });
 }
 
 titulo("sw.js e as páginas — o que funciona sem rede, e o que a página deixa rodar");

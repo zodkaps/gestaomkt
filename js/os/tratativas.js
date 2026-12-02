@@ -96,6 +96,7 @@ export function noProtheus(t, o, cancelada = false) {
   if (o.sit === 'F') return { txt: 'encerrada no Protheus' + (o.fim ? ' em ' + dm(o.fim) : ''), feito: t.acao === 'finalizar' };
   if (t.acao === 'reprogramar' && t.para && (o.progEm === t.para || (o.prevs || []).includes(t.para)))
     return { txt: 'programada para ' + dm(t.para) + ' no Protheus', feito: true };
-  return { txt: (o.sit === 'P' ? 'aberta, aguardando liberação' : 'aberta') + (o.progEm ? ' · programada para ' + dm(o.progEm) : ''), feito: false };
+  // (02/12/2026) a P. In. Man. no dia da abertura não é programação
+  return { txt: (o.sit === 'P' ? 'aberta, aguardando liberação' : 'aberta') + (o.progEm && o.progEm !== o.abertura ? ' · programada para ' + dm(o.progEm) : ''), feito: false };
 }
 const dm = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '');

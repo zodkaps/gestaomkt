@@ -338,6 +338,51 @@ A oficina devolver a frota atrasada **não** conta: o que se avalia é a operaç
   zoom ao tocar nelas. O resto passou: o *Mais* das abas, os *Filtros*, o
   período, a ficha, o pedido de tratativa com o teclado aberto e os dois toques
   dos gráficos, sem erro e sem a página rolar para o lado.
+- **As reprogramações** (02/12/2026, pedido do Mateus: "quero poder verificar
+  reprogramações no painel"). O estudo com os exports de novembro: o Protheus
+  não guarda a data programada de antes — o *Motivo Repr.* da STJ vem sempre
+  vazio, e a P. In. Man. e a previsão de mão de obra da STL são trocadas no
+  lugar, sem histórico. Então o painel guarda o histórico ele mesmo: a cada
+  atualização com o Protheus, a data programada de cada corretiva em aberto na
+  versão no ar é comparada com a da versão nova, e o que mudou vai junto com a
+  versão publicada, de versão em versão. Na primeira atualização com isto, o
+  histórico é refeito com as cópias do painel que já estão guardadas (uma por
+  dia de export) — a caixa de atualizar mostra o andamento e, no resumo, o que
+  mudou desde a versão no ar. A data programada é a P. In. Man. quando é
+  diferente da abertura; se não, a primeira previsão da STL fora do dia da
+  abertura. A data no dia da abertura não conta: é a que o Protheus põe sozinho
+  quando ninguém escolhe — na P. In. Man. e também na previsão da STL (no pacote
+  de 24/11, a maior parte das previsões das corretivas abertas caía no dia da
+  abertura: é a data que vem quando se põe a mão de obra sem escolher o dia).
+  De uma atualização para a
+  outra: **reprogramada** (a data foi para depois), **antecipada**, **tirada da
+  programação** (tinha data e ficou sem) e **ganhou data**. A OS que encerrou
+  entre uma atualização e a outra fica de fora: no estudo, a maior parte das
+  datas mexidas era isso — ao encerrar, a data vai para o dia do serviço, e
+  isso não é reprogramar. Na Programação, o cartão **Reprogramações** conta as
+  do período (pelo dia do export em que a mudança apareceu; os filtros da barra
+  valem), com a média de dias que a data andou e quantas foram reprogramadas
+  mais de uma vez; cada número abre a lista, com a coluna *Reprogramada* (o
+  caminho da data: 06/10 → 13/11 → 18/11). Na ficha da OS, *Reprogramada N
+  vezes* e o histórico da data, com a atualização em que cada mudança foi
+  vista. O que o painel não sabe: quem mudou e por quê (o Protheus não diz), e
+  o que mudou e voltou entre duas atualizações. E um achado do estudo, para
+  decidir depois: a **Dt. Original**, que o painel usa como a abertura da OS,
+  também muda — quando a OS programada é reprogramada ou encerrada, o Protheus
+  põe nela a data programada de antes. Essas OS aparecem no painel como abertas
+  depois do que foram (a liberação fica antes da abertura, e a idade, menor). As
+  contas da carteira não mudaram com isto.
+- **A data no dia da abertura não é programação** (02/12/2026, pedido do
+  Mateus). Na Programação — e na Visão geral, nos Indicadores e na próxima
+  semana, que usam a mesma conta — a OS só conta como programada com uma data
+  escolhida: a P. In. Man. diferente da abertura ou uma previsão da STL fora do
+  dia da abertura. Antes, a data que o Protheus põe sozinho quando ninguém
+  escolhe o dia (a da abertura) contava: a corretiva aberta e feita na mesma
+  semana, com alguém na STL, entrava como programada e executada; agora é extra
+  programação. Os números de programadas caem — nas semanas de novembro, boa
+  parte das programadas só tinha a data da abertura. A coluna e o filtro
+  *Programada para*, a ficha e os CSV mostram a data só quando ela não é a da
+  abertura (a folha de conferência em PDF já fazia assim).
 - **A barra lateral recolhe** (24/11/2026): o botão no canto do logo deixa o
   menu só com os ícones, e a tela ganha a largura (no tablet deitado, o painel
   passa de 1.048 para 1.216 px). O mesmo botão abre de novo, e a escolha fica
