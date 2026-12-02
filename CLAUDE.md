@@ -97,6 +97,18 @@ nem a equipe, e no site o menu só tem a OS Makro. Regras:
   escolhida viraria reprogramação).
   Executada é a que terminou dentro do período (`terminouEm`, 19/11/2026); a que
   já tinha terminado antes fica fora da conta, à parte (`antes` no `progFin`).
+- As **semanas congeladas** (02/12/2026, pedido do Mateus; em `js/os/indicadores.js`:
+  `congelarSemana`, `congeladasParaAVersaoNova`, `congeladasDasCopias`,
+  `indiceCongelado`, `noPeriodo`): semana fechada fica com as OS que estavam
+  programadas para ela (com executante e, à parte, com data e sem ninguém na
+  STL, cada uma com a data) na última atualização com o Protheus de dentro dela —
+  no pacote (`D.congeladas`: segunda → { base, c, s }), de versão em versão. A
+  atualização que começa a semana seguinte congela a da versão no ar; sem nada
+  na versão no ar, refaz com as cópias guardadas (a de export mais novo de cada
+  semana fechada). O que aconteceu com elas vem dos dados de hoje; semana sem
+  atualização dentro dela não congela. As contas de programação (`progFin`,
+  `doPeriodo`, as listas) passam o índice (`ic`; no painel, `IC`) — conta nova
+  também. Nunca editar `D.congeladas` à mão; conta no "Nada a publicar".
 - A aderência semanal é semana a semana pela data de hoje (`progFin`: das
   programadas para a semana, as que terminaram dentro dela) — no gráfico da
   Programação, na Visão geral e nos Indicadores (19/11/2026). O cartão do plano

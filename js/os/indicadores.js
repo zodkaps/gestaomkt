@@ -258,10 +258,11 @@ export const programadaEntre = (o, de, ate) => datasProgramadas(o).some((d) => d
  *  Finalizadas no período: todas as que saíram da carteira nele (`saidaDe`) — as da programação dele e as
  *  extra programação (programadas para outro período, ou sem data programada).
  */
-export function progFin(lista, { de, ate, fechAte = ate }) {
+export function progFin(lista, { de, ate, fechAte = ate, ic = null }) {
   const x = { n: 0, prazo: 0, depois: 0, ab: 0, exec: 0, execAbertas: 0, antes: 0, fin: 0, finProg: 0, finFora: 0, semExec: 0 };
   for (const o of lista) {
-    const naData = programadaEntre(o, de, ate), prog = naData && contaComoProgramada(o);
+    // (02/12/2026) nas semanas congeladas (`ic`), quem estava programado nelas; no resto, as datas de hoje (noPeriodo)
+    const r = noPeriodo(o, de, ate, ic), naData = r.prog || r.sem, prog = r.prog;
     if (naData && !prog) x.semExec++;
     const f = prog ? terminouEm(o) : "";
     if (prog && f && f < de) x.antes++;
@@ -420,6 +421,101 @@ export const planoDaCopia = (D, semana) => programadasDaCopia(D, semana, true);
 /** Na mesma cópia, as com a data programada na semana e ninguém na STL (19/11/2026): ficaram fora do plano por
  *  falta de executante — a mesma forma do plano. */
 export const semExecutanteDaCopia = (D, semana) => programadasDaCopia(D, semana, false);
+
+// ── as semanas congeladas (02/12/2026, pedido do Mateus) ──
+// A conta da Programação refaz cada semana com a data programada de hoje: a OS reprogramada some da semana antiga e
+// aparece na nova, e as semanas passadas mudam a cada atualização. Congelada, a semana fica com as OS que estavam
+// programadas para ela na última atualização com o Protheus de dentro dela (com executante, `c`; com data e sem ninguém
+// na STL, `s`; cada uma com a primeira data dela na semana). O que aconteceu com elas — executada, fechada depois, ainda
+// aberta — continua vindo dos dados de hoje. A semana fecha quando chega a atualização seguinte a ela; congelada, não
+// muda mais. Sem atualização dentro da semana, ela não congela e é contada com as datas de hoje.
+
+/** O plano de uma semana tirado de uma cópia (o pacote D de uma atualização): { base, c: [[chave, data]], s: [[chave,
+ *  data]] }, pela regra do programadasDaCopia (a data no dia da abertura só antes de 23/11/2026). */
+export function congelarSemana(D, segunda) {
+  const per = { de: segunda, ate: domingoDe(segunda) };
+  const par = (l) => l.map((p) => [p.k, p.progEm]);
+  return { base: (D && D.base) || "", c: par(programadasDaCopia(D, per, true)), s: par(programadasDaCopia(D, per, false)) };
+}
+
+const emOrdem = (o) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+
+/** As semanas fechadas congeladas com as cópias guardadas (a primeira atualização com isto): `copias` em ordem
+ *  ([{ base, … }]); `ate`, o dia do export novo — fecha a semana de toda cópia de antes do domingo anterior a ele. De
+ *  cada semana fechada vale a cópia de export mais novo de dentro dela. Devolve { congeladas, falhas }. */
+export async function congeladasDasCopias(copias, baixar, ate, { aoAndar = () => {} } = {}) {
+  const ultima = new Map();
+  for (const c of copias || []) {
+    if (!c || !c.base || domingoDe(c.base) >= ate) continue;
+    const s = segundaDe(c.base);
+    if (!ultima.has(s) || c.base >= ultima.get(s).base) ultima.set(s, c);
+  }
+  const congeladas = {}, semanas = [...ultima.keys()].sort();
+  let falhas = 0;
+  for (let i = 0; i < semanas.length; i++) {
+    aoAndar(i + 1, semanas.length);
+    let p = null;
+    try { p = await baixar(ultima.get(semanas[i])); } catch (e) { p = null; }
+    const D = p && (p.D || (Array.isArray(p.os) ? p : null));
+    if (!D || !Array.isArray(D.os)) { falhas++; continue; }
+    congeladas[semanas[i]] = congelarSemana(D, semanas[i]);
+  }
+  return { congeladas, falhas };
+}
+
+/**
+ * As semanas congeladas que vão na versão nova: as da versão no ar (`antes`) e, se esta atualização (`D`) fecha a
+ * semana da versão no ar — o export novo é depois do domingo dela —, essa semana, pela versão no ar, que é a última
+ * atualização de dentro dela. Sem nada na versão no ar (a primeira vez, ou uma volta a uma versão de antes disto),
+ * refaz com `refazer()` → congeladasDasCopias. Semana congelada não muda. Devolve { congeladas, novas, refeito }.
+ */
+export async function congeladasParaAVersaoNova(antes, D, refazer = async () => null) {
+  if (!antes || !Array.isArray(antes.os)) return { congeladas: {}, novas: [], refeito: null };
+  const temNoAr = antes.congeladas && typeof antes.congeladas === "object" && !Array.isArray(antes.congeladas);
+  let refeito = null;
+  const cong = temNoAr ? { ...antes.congeladas } : {};
+  const novas = [];
+  if (!temNoAr) {
+    try { refeito = await refazer(); } catch (e) { refeito = null; }
+    refeito = refeito || { congeladas: {}, falhas: 0, falhou: true };
+    for (const [s, w] of Object.entries(refeito.congeladas || {})) { cong[s] = w; novas.push(s); }
+  }
+  const s = antes.base ? segundaDe(antes.base) : "";
+  if (s && D && D.base > domingoDe(antes.base) && !cong[s]) { cong[s] = congelarSemana(antes, s); novas.push(s); }
+  return { congeladas: emOrdem(cong), novas: [...new Set(novas)].sort(), refeito };
+}
+
+/** O índice das semanas congeladas (`D.congeladas`), para as contas: { semanas: Map(segunda → { base, prog: Map(chave →
+ *  data), sem: Map(chave → data) }) }; null se não há nenhuma. */
+export function indiceCongelado(cong) {
+  if (!cong || typeof cong !== "object") return null;
+  const semanas = new Map();
+  for (const [s, w] of Object.entries(cong)) if (w && Array.isArray(w.c)) semanas.set(s, { base: w.base || "", prog: new Map(w.c), sem: new Map(w.s || []) });
+  return semanas.size ? { semanas } : null;
+}
+
+/** A OS no período (02/12/2026): `prog` (programada, com executante) e `sem` (com data e ninguém na STL). Nas semanas
+ *  congeladas (`ic`), pelo plano guardado e a data que ela tinha nele; no resto do período, pelas datas de hoje. */
+export function noPeriodo(o, de, ate, ic = null) {
+  if (!ic) { const na = programadaEntre(o, de, ate), p = na && contaComoProgramada(o); return { prog: p, sem: na && !p }; }
+  let prog = false, sem = false;
+  for (let s = segundaDe(de); s <= ate; s = iso(t(s) + 7 * DIA)) {
+    const w = ic.semanas.get(s);
+    if (!w) continue;
+    const d1 = w.prog.get(o.k), d2 = w.sem.get(o.k);
+    if (d1 && d1 >= de && d1 <= ate) prog = true;
+    else if (d2 && d2 >= de && d2 <= ate) sem = true;
+  }
+  if (datasProgramadas(o).some((d) => d >= de && d <= ate && !ic.semanas.has(segundaDe(d)))) { if (contaComoProgramada(o)) prog = true; else sem = true; }
+  return { prog, sem: sem && !prog };
+}
+
+/** A semana congelada de um período, se ele é uma semana inteira (de segunda a domingo) congelada: { base } ou null. */
+export function semanaCongelada(p, ic) {
+  if (!ic || !p || !p.de || segundaDe(p.de) !== p.de || p.ate !== domingoDe(p.de)) return null;
+  const w = ic.semanas.get(p.de);
+  return w ? { base: w.base } : null;
+}
 
 // ── o plano guardado na publicação (19/11/2026, pedido do Mateus) ──
 // Os Indicadores somam a aderência de várias semanas, e cada uma pedia baixar a cópia inteira do painel (~600 KB).

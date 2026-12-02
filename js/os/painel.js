@@ -137,6 +137,9 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
   // (02/12/2026, pedido do Mateus) as reprogramações: o histórico da data programada que vem no pacote (D.reprog,
   // gravado a cada atualização com o Protheus — js/os/reprogramacoes.js). Sem ele (o pacote de antes disso), nada.
   const HIST_RP = Array.isArray(D.reprog) ? D.reprog : null;
+  // (02/12/2026, pedido do Mateus) as semanas congeladas: quem estava programado em cada semana fechada, guardado na
+  // última atualização de dentro dela (IND.congeladasParaAVersaoNova, na publicação); as contas usam (IND.noPeriodo)
+  const IC = IND.indiceCongelado(D.congeladas);
   const RP_DESDE = HIST_RP ? D.reprog_desde || '' : '';
   const RP_OS = RPm.porOS(HIST_RP);
   for (const o of OS_TUDO) {
@@ -1560,7 +1563,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     for (let seg = segundaIso(de) < de ? iso(t(segundaIso(de)) + 7 * DIA) : de; seg <= ate; seg = iso(t(seg) + 7 * DIA)) {
       const dom = iso(t(seg) + 6 * DIA);
       if (dom >= D.base) break;          // só as semanas que já acabaram
-      const w = IND.progFin(lista, { de: seg, ate: dom });
+      const w = IND.progFin(lista, { de: seg, ate: dom, ic: IC });
       x.semanas++; x.cumpridas += w.exec; x.conta += w.n;
     }
     x.aderencia = x.conta ? x.cumpridas / x.conta : null;
@@ -1753,10 +1756,11 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
   /** As contas de um período: as programadas e o que foi delas, e todas as finalizadas nele (as contas
    *  estão em js/os/indicadores.js, com teste). `fechAte`: até quando a fechada conta "no período" (a
    *  semana cortada pelo mês conta até o domingo dela). */
-  const contaProg = (lista, p) => ({ ...p, ...IND.progFin(lista, p) });
+  const contaProg = (lista, p) => ({ ...p, ...IND.progFin(lista, { ...p, ic: IC }), congelada: IND.semanaCongelada(p, IC) });
   // programada (11/11/2026): com a data no período e com executante (IND.contaComoProgramada)
   // (19/11/2026) a data programada é a da STJ ou uma previsão da STL (IND.programadaEntre)
-  const doPeriodo = (lista, p) => lista.filter((o) => IND.programadaEntre(o, p.de, p.ate) && IND.contaComoProgramada(o));
+  // (02/12/2026) nas semanas congeladas, quem estava programado nelas (IND.noPeriodo)
+  const doPeriodo = (lista, p) => lista.filter((o) => IND.noPeriodo(o, p.de, p.ate, IC).prog);
   // programadas × finalizadas (10/11/2026): em cada período, à esquerda as programadas para ele (fechadas
   // no período, fechadas depois, abertas) e à direita todas as finalizadas nele (da programação e extra programação)
   const COR_DEPOIS = 'var(--fech-depois)';
@@ -1772,7 +1776,8 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     ['· encerradas depois', nf.format(l.depois)], [l.ate < D.base ? '· não encerradas' : '· ainda abertas', nf.format(l.ab)],
     ['Encerradas no período', nf.format(l.fin)], ['· da programação', nf.format(l.finProg), COR.F], ['· extra programação', nf.format(l.finFora), COR.nprog],
     ...(l.semExec ? [['Com data, sem executante (não contam)', nf.format(l.semExec), COR.alerta]] : []),
-    ...(l.antes ? [['Já tinham terminado antes (fora da conta)', nf.format(l.antes)]] : [])];
+    ...(l.antes ? [['Já tinham terminado antes (fora da conta)', nf.format(l.antes)]] : []),
+    ...(l.congelada ? [['Semana congelada', `programadas da atualização de ${dm(l.congelada.base)}`]] : [])];
   // (19/11/2026) executada é a que terminou dentro do período (IND.progFin)
   // (02/12/2026, pedido do Mateus) as programadas fechadas depois do período, na barra das executadas: o fechamento dos
   // executantes, mesmo fora da semana
@@ -1781,7 +1786,8 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     ...(l.depois ? [['Fechadas depois do período', `${nf.format(l.depois)} · ${pctDe(l.depois, l.n)}`, COR_DEPOIS]] : []),
     [l.ate < D.base ? 'Ainda não fechadas' : 'Pendentes', nf.format(l.n - l.exec - l.depois)],
     ...(l.semExec ? [['Com data, sem executante (não contam)', nf.format(l.semExec), COR.alerta]] : []),
-    ...(l.antes ? [['Já tinham terminado antes (fora da conta)', nf.format(l.antes)]] : [])];
+    ...(l.antes ? [['Já tinham terminado antes (fora da conta)', nf.format(l.antes)]] : []),
+    ...(l.congelada ? [['Semana congelada', `programadas da atualização de ${dm(l.congelada.base)}`]] : [])];
   const itensPF = () => {
     const item = (nome, cor) => el('span', {}, el('i', { style: 'background:' + cor }), nome);
     return [item('Programadas', COR.prog), item('Encerradas da programação', COR.F), item('Extra programação', COR.nprog)];
@@ -1970,6 +1976,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
       `${x.finFora === 1 ? 'programada' : 'programadas'} para ele (extra programação). `, el('button', { type: 'button', class: 'concil-ver', text: 'Ver quais', on: { click: () => irLista('extra') } })) : null;
     const limite = el('details', { class: 'regra-mais pg-regras' }, el('summary', { text: 'Como é contado' }), el('ul', { class: 'pg-limite' },
       el('li', { text: 'Programada: a data programada (P. In. Man. ou previsão da mão de obra na STL) cai no período e há quem execute — alguém da equipe ou terceiro na STL. Sem executante, a OS não conta como programada. A OS encerrada no período sem estar programada nele é extra programação.' }),
+      el('li', { text: 'Semana fechada fica congelada (02/12/2026): as programadas são as que estavam programadas para ela na última atualização com o Protheus de dentro dela — a OS reprogramada depois continua contando na semana em que estava. O que aconteceu com elas (executada, fechada depois, ainda aberta) vem dos dados de hoje. A semana sem atualização dentro dela é contada com as datas de hoje.' }),
       el('li', { text: 'Da semana de 23/11/2026 em diante, a data no dia da abertura não conta como programação: é a que o Protheus põe sozinho quando ninguém escolhe o dia, na P. In. Man. e na previsão da STL — a OS aberta e feita sem data escolhida é extra programação. Nas semanas de antes ela conta: a programação ainda não marcava a data no calendário.' }),
       el('li', { text: temFimReal ? 'Executada: terminou dentro do período — encerrada no Protheus com o fim nele, ou aberta com o fim real da manutenção (R. Fim Man.) lançado nele.'
         : 'Executada: por ora, só a encerrada no Protheus dentro do período. O fim real da manutenção das OS abertas (R. Fim Man.) passa a contar a partir da próxima atualização.' }),
@@ -1977,7 +1984,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
       el('li', { text: 'Abertas e encerradas no período: pela data de abertura e pela data de fim — a mesma conta do Avanço.' })));
     const topo = el('article', { class: 'cartao c12', id: 'pg-topo', 'data-imagem': true },
       el('div', { class: 'cab' }, el('div', {}, el('h2', { text: 'Programação' }),
-        el('p', { class: 'nota', text: `${sel.rot} · comparado com ${rotPP}`, title: 'A data programada é a previsão de início da manutenção no Protheus ou a previsão da mão de obra na STL; da semana de 23/11/2026 em diante, a do dia da abertura não conta (é a que o Protheus põe quando ninguém escolhe o dia).' })),
+        el('p', { class: 'nota', text: `${sel.rot} · comparado com ${rotPP}` + (x.congelada ? ` · semana congelada: programadas da atualização de ${dm(x.congelada.base)}` : ''), title: 'A data programada é a previsão de início da manutenção no Protheus ou a previsão da mão de obra na STL; da semana de 23/11/2026 em diante, a do dia da abertura não conta (é a que o Protheus põe quando ninguém escolhe o dia).' })),
         el('div', { class: 'acoes' }, el('div', { class: 'ctl' }, segQuaisDe(pg)))),
       kProg, avanco, semExecNota, antesNota, extraNota, limite);
     // (02/12/2026) as reprogramações do período, das OS da tela (os filtros valem), pelo dia do export
@@ -2063,9 +2070,9 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     const linhaDe = (c) => { if (!m.has(c)) m.set(c, { chave: c, nome: c, prazo: 0, depois: 0, execAb: 0, pend: 0, fin: 0 }); return m.get(c); };
     const chavesDe = (o) => (por === 'frota' ? [o.frota] : o.pessoas.length ? o.pessoas.map((q) => q.nome) : [GRUPO[o.grupo]]);
     for (const o of progs) for (const c of chavesDe(o)) { const y = linhaDe(c); if (o.sit === 'F') { if (execP(o)) y.prazo++; else y.depois++; } else if (execP(o)) y.execAb++; else y.pend++; }
-    const naProg = (o) => IND.programadaEntre(o, sel.de, sel.ate) && IND.contaComoProgramada(o);
+    const naProg = (o) => IND.noPeriodo(o, sel.de, sel.ate, IC).prog;
     const emProg = (o) => naProg(o) && !antesP(o), antesNoPer = (o) => naProg(o) && antesP(o);
-    const semExecP = (o) => IND.programadaEntre(o, sel.de, sel.ate) && !IND.contaComoProgramada(o);
+    const semExecP = (o) => IND.noPeriodo(o, sel.de, sel.ate, IC).sem;
     const finP = (o) => { const sd = IND.saidaDe(o); return !!sd && sd >= sel.de && sd <= sel.ate; };
     const novaP = (o) => !!o.abertura && o.abertura >= sel.de && o.abertura <= sel.ate;
     for (const o of todas) if (finP(o)) for (const c of chavesDe(o)) linhaDe(c).fin++;
@@ -2631,7 +2638,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     // (19/11/2026) as preventivas com a data programada no período e ninguém na STL: não contam como programadas, e o
     // "Ver quais" põe só elas na lista de baixo (o mesmo botão volta para todas)
     const estP = V.cart.prev || (V.cart.prev = { lim: 100 });
-    const semExecPv = (o) => IND.programadaEntre(o, sel.de, sel.ate) && !IND.contaComoProgramada(o);
+    const semExecPv = (o) => IND.noPeriodo(o, sel.de, sel.ate, IC).sem;
     const soSem = estP.so === 'semExec' && pg.semExec > 0;
     const notaSemPrev = pg.semExec ? el('p', { class: 'nota pg-semexec' }, `${plural(pg.semExec, 'preventiva tem', 'preventivas têm')} a data programada no período ` +
       `e ninguém na STL (nem da equipe, nem terceiro): ${pg.semExec === 1 ? 'não conta como programada' : 'não contam como programadas'}. `,

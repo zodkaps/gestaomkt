@@ -2437,6 +2437,10 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
     ["010101", "100003", "REAL", "Mão de Obra", "000111", "FULANO DE TESTE", 1.5, D("2026-11-03"), "H", "", ""],
     ["010101", "100001", "PLAN", "Produto", "PEC-TESTE-1", "PECA DE TESTE", 2, D("2026-11-04"), "UN", "000321", "Substituição"],
     ["010101", "100003", "REAL", "Produto", "OLEO-TESTE", "OLEO DE TESTE", 4, D("2026-11-03"), "L", "", "Apoio"]]);
+  // (02/12/2026) a STL de 10/11: a previsão da 100001 vai para 12/11 (com a P. In. Man. da STJ de 10/11) — a semana de
+  // 02/11, pelas datas de hoje, fica sem ela; congelada, continua com ela (o teste das semanas congeladas, lá no fim)
+  excel("STL_10nov.xlsx", [CAB_STL, ["010101", "100001", "PLAN", "Mão de Obra", "000111", "FULANO DE TESTE", 2, D("2026-11-12"), "H", "", ""],
+    ["010101", "100003", "REAL", "Mão de Obra", "000111", "FULANO DE TESTE", 1.5, D("2026-11-03"), "H", "", ""]]);
   const fHist = `${PASTA}/historico-os.json.gz`;
   writeFileSync(fHist, gzipSync(JSON.stringify({ versao: 1, feito_em: "2026-11-05", corte: "2026-01-01", ate: "2026-12-31", frotas: ["0342", "0255"],
     stj: { cab: CAB_STJ, linhas: [["010101", "090001", "000000", "01/03/2025", "0255", "CAVALO TRATOR", "MC", "TROCAR PNEU", "10001", "0", "01/03/2025", "", "10/03/2025", "Sim", "Liberado", "Não", "", "", ""]] },
@@ -3509,6 +3513,7 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
     const D = { ...atual.D };
     delete D.reprog;
     delete D.reprog_desde;
+    delete D.congeladas;
     const agora = new Date();
     const p = { versao: atual.versao, D, meta: { ...atual.meta, versao_id: P.idDaVersao(atual.meta.base, agora), publicado_em: agora.toISOString(), publicado_por: "Teste",
       anterior: { id: atual.meta.versao_id, base: atual.meta.base }, sha_dados: await P.shaDosDados(D) } };
@@ -3523,11 +3528,15 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
     semHist.tinha && /A partir da próxima atualização com o Protheus/.test(semTxt) && !(await rp.$("#pg-reprog .kpi")), JSON.stringify(semHist) + " · " + semTxt.slice(0, 160));
   await rp.click("#os-atualizar");
   await rp.fill("#imp-data", "2026-11-10");
-  await rp.setInputFiles("#imp-arq", [`${PASTA}/STJ_10nov.xlsx`, `${PASTA}/STL_1.xlsx`]);
+  await rp.setInputFiles("#imp-arq", [`${PASTA}/STJ_10nov.xlsx`, `${PASTA}/STL_10nov.xlsx`]);
   await rp.waitForFunction(() => !document.querySelector(".os-host").shadowRoot.querySelector("#os-importar .imp-acoes .botao.prim").disabled, null, { timeout: 30000 });
   const resRp = (await rp.textContent("#os-importar .imp-reprog")).replace(/\s+/g, " ");
   ok("na atualização: o que mudou na data programada desde a versão no ar, e o histórico refeito com as cópias guardadas",
     /^Reprogramações desde 05\/11\/2026: 1 OS reprogramada · 1 ganhou data\. O histórico foi refeito com \d+ cópias guardadas do painel, desde 05\/11\/2026\.$/.test(resRp), resRp);
+  // (02/12/2026) e as semanas fechadas, congeladas com as cópias guardadas: a de 02/11 pela última atualização dela (06/11)
+  const resCg = ((await rp.textContent("#os-importar .imp-congela").catch(() => "")) || "").replace(/\s+/g, " ").trim();
+  ok("e as semanas fechadas congeladas com as cópias guardadas: a de 02 a 08/11, pela última atualização dela",
+    /^Semanas fechadas congeladas com as cópias guardadas: 02\/11 a 08\/11 — as programadas de cada uma ficam como estavam na última atualização dela\.$/.test(resCg), resCg);
   await rp.click('button:has-text("Publicar no painel")');
   await rp.waitForFunction(() => { const t = document.querySelector(".os-host").shadowRoot.querySelector("#sub"); return t && /10\/11\/2026/.test(t.textContent); }, null, { timeout: 30000 });
   await irAba(rp, "programacao");
@@ -3536,6 +3545,14 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   ok("a Programação (a semana de 09/11): 1 reprogramada (8 dias para depois), nenhuma antecipada ou tirada, 1 que ganhou data",
     JSON.stringify(kRp.map((k) => k.slice(0, 2))) === JSON.stringify([["Reprogramadas", "1"], ["Antecipadas", "0"], ["Tiradas da programação", "0"], ["Ganharam data", "1"]]) &&
     /em média 8 dias para depois/.test(kRp[0][2]), JSON.stringify(kRp));
+  // (02/12/2026) a semana de 02/11 congelou com a 100001 programada (na cópia de 06/11, pela previsão de 04/11); hoje ela está
+  // para 12/11, e pelas datas de hoje a semana ficaria com nenhuma
+  await rp.hover('#pg-seq svg g.col:has-text("S45")');
+  await rp.waitForTimeout(300);
+  const dicaS45 = ((await rp.textContent("#dica")) || "").replace(/\s+/g, " ");
+  ok("a semana de 02/11 congelada: 1 programada (a 100001, que depois foi para 12/11), e de qual atualização ela veio",
+    /^S45.*Programadas\s*1Executadas/.test(dicaS45) && /Semana congelada\s*programadas da atualização de 06\/11/.test(dicaS45), dicaS45.slice(0, 320));
+  await rp.mouse.move(2, 2);
   await rp.click('#pg-reprog .kpi:has-text("Reprogramadas")');
   await rp.waitForTimeout(500);
   const linhasRp = await rp.$$eval("#pg-lista tbody tr", (v) => v.map((tr) => [(tr.querySelector('td[data-k="os"]') || {}).textContent || "", (tr.querySelector('td[data-k="reprog"]') || {}).textContent || ""]));
@@ -3554,7 +3571,7 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   ok("e o 'Ganharam data' abre a que passou a ter data programada", ganhou.length === 1 && /100002/.test(ganhou[0]), JSON.stringify(ganhou));
   await rp.click("#os-atualizar");
   await rp.fill("#imp-data", "2026-11-10");
-  await rp.setInputFiles("#imp-arq", [`${PASTA}/STJ_10nov.xlsx`, `${PASTA}/STL_1.xlsx`]);
+  await rp.setInputFiles("#imp-arq", [`${PASTA}/STJ_10nov.xlsx`, `${PASTA}/STL_10nov.xlsx`]);
   await rp.waitForSelector("#os-importar .imp-resumo .imp-cuidado, #os-importar .imp-versao", { timeout: 30000 });
   const deNovoRp = (await rp.innerText(".imp-resumo")).replace(/\s+/g, " ");
   ok("a mesma atualização de novo: nada a publicar (o histórico não muda à toa)", /Nada a publicar/.test(deNovoRp) &&

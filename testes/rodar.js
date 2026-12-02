@@ -2297,6 +2297,56 @@ titulo("os/reprogramacoes.js — a data programada comparada a cada atualizaçã
   igual("a primeira carga do painel: histórico vazio, começando nela", await RP.paraAVersaoNova(null, v4), { historico: [], desde: "2026-12-01", novas: [], refeito: null });
 }
 
+titulo("os/indicadores.js — as semanas congeladas (02/12/2026)");
+{
+  const IND = await import("../js/os/indicadores.js");
+  // uma cópia de sexta 20/11 (semana de 16/11): a 1 programada para 18/11 e a 4 para o dia da abertura (17/11, antes de
+  // 23/11: ainda programa), as duas com gente na STL; a 2 com data e ninguém na STL; a 3 para a semana seguinte
+  const lc = (os, ab, prog) => [os, "010101", "F-TESTE", 0, "trocar", ab, "A", "", "C", "N", 0, "", "", "", "", "", "", "N", "", prog, "", "", ""];
+  const D1 = { base: "2026-11-20", os: [lc("1", "2026-11-02", "2026-11-18"), lc("2", "2026-11-03", "2026-11-19"), lc("3", "2026-11-04", "2026-11-25"), lc("4", "2026-11-17", "2026-11-17")],
+    exec: { Ana: [[0, 0, 2, "", ""], [2, 0, 1, "", ""], [3, 0, 1, "", ""]] } };
+  const w47 = IND.congelarSemana(D1, "2026-11-16");
+  igual("congelar a semana de 16/11 pela cópia de 20/11: com executante a 1 (18/11) e a 4 (17/11, a abertura antes de 23/11); sem executante a 2",
+    w47, { base: "2026-11-20", c: [["10101|1", "2026-11-18"], ["10101|4", "2026-11-17"]], s: [["10101|2", "2026-11-19"]] });
+  // hoje (02/12): a 1 foi reprogramada para 26/11; a 3 ganhou 20/11 depois de a semana fechar; a 4 fechou em 24/11
+  const hoje = [
+    { k: "10101|1", abertura: "2026-11-02", sit: "A", progEm: "2026-11-26", prevs: [], grupo: "I" },
+    { k: "10101|2", abertura: "2026-11-03", sit: "A", progEm: "2026-11-19", prevs: [], grupo: "S" },
+    { k: "10101|3", abertura: "2026-11-04", sit: "A", progEm: "2026-11-20", prevs: [], grupo: "I" },
+    { k: "10101|4", abertura: "2026-11-17", sit: "F", fim: "2026-11-24", progEm: "2026-11-17", prevs: [], grupo: "I" }];
+  const ic = IND.indiceCongelado({ "2026-11-16": w47 });
+  const s47 = { de: "2026-11-16", ate: "2026-11-22" };
+  const cg = IND.progFin(hoje, { ...s47, ic }), vivo = IND.progFin(hoje, s47);
+  igual("a semana congelada: programadas a 1 (reprogramada depois, continua nela) e a 4 (fechada depois); a 3, que ganhou a data depois, não; a 2 sem executante",
+    [cg.n, cg.exec, cg.depois, cg.ab, cg.semExec], [2, 0, 1, 1, 1]);
+  igual("e pelas datas de hoje (sem congelar), a mesma semana teria a 3 e a 4, e não a 1", [vivo.n, IND.noPeriodo(hoje[0], s47.de, s47.ate).prog, IND.noPeriodo(hoje[2], s47.de, s47.ate).prog], [2, false, true]);
+  igual("a semana seguinte, que não congelou, vai pelas datas de hoje: a 1 (26/11)", IND.progFin(hoje, { de: "2026-11-23", ate: "2026-11-29", ic }).n, 1);
+  igual("no mês: a 1 conta pela semana congelada; a 3, só com a data numa semana congelada em que não estava, não",
+    [IND.noPeriodo(hoje[0], "2026-11-01", "2026-11-30", ic).prog, IND.noPeriodo(hoje[2], "2026-11-01", "2026-11-30", ic).prog, IND.noPeriodo(hoje[1], "2026-11-01", "2026-11-30", ic).sem], [true, false, true]);
+  igual("a semana inteira congelada diz de qual atualização; um pedaço dela ou outra semana, não",
+    [IND.semanaCongelada(s47, ic), IND.semanaCongelada({ de: "2026-11-16", ate: "2026-11-20" }, ic), IND.semanaCongelada({ de: "2026-11-23", ate: "2026-11-29" }, ic), IND.semanaCongelada(s47, null)],
+    [{ base: "2026-11-20" }, null, null, null]);
+  // a publicação: a atualização que fecha a semana da versão no ar congela essa semana pela versão no ar
+  const noAr = { ...D1, congeladas: {} };
+  const a1 = await IND.congeladasParaAVersaoNova(noAr, { base: "2026-11-24" });
+  const a2 = await IND.congeladasParaAVersaoNova({ ...noAr, congeladas: { "2026-11-16": { base: "2026-11-18", c: [], s: [] } } }, { base: "2026-11-24" });
+  const a3 = await IND.congeladasParaAVersaoNova(noAr, { base: "2026-11-21" });
+  igual("o export de 24/11 fecha a semana de 16/11: congela pela versão no ar (20/11); a semana já congelada não muda; o export de 21/11 não fecha nada",
+    [Object.keys(a1.congeladas), a1.novas, a1.congeladas["2026-11-16"].base, a2.congeladas["2026-11-16"].base, a2.novas, a3.novas, a3.congeladas], [["2026-11-16"], ["2026-11-16"], "2026-11-20", "2026-11-18", [], [], {}]);
+  let pediu = 0;
+  const a4 = await IND.congeladasParaAVersaoNova(D1, { base: "2026-11-24" }, async () => { pediu++; return { congeladas: { "2026-11-09": { base: "2026-11-13", c: [], s: [] } }, falhas: 0 }; });
+  const a5 = await IND.congeladasParaAVersaoNova(D1, { base: "2026-11-24" }, async () => { throw new Error("sem rede"); });
+  igual("sem nada na versão no ar: refaz com as cópias (a de 09/11) e congela a de 16/11 pela versão no ar; sem rede, diz e congela só a de 16/11",
+    [pediu, Object.keys(a4.congeladas), a4.novas, a5.refeito.falhou, Object.keys(a5.congeladas)], [1, ["2026-11-09", "2026-11-16"], ["2026-11-09", "2026-11-16"], true, ["2026-11-16"]]);
+  igual("e a primeira carga do painel, sem versão no ar: nada congelado", await IND.congeladasParaAVersaoNova(null, { base: "2026-11-24" }), { congeladas: {}, novas: [], refeito: null });
+  // o refazer: de cada semana fechada, a cópia de export mais novo de dentro dela
+  const baixadas = [];
+  const rf = await IND.congeladasDasCopias([{ base: "2026-11-10" }, { base: "2026-11-13" }, { base: "2026-11-20" }, { base: "2026-11-24" }],
+    async (c) => { baixadas.push(c.base); return { D: { ...D1, base: c.base } }; }, "2026-11-25");
+  igual("com as cópias de 10, 13, 20 e 24/11 e o export novo de 25/11: congela a semana de 09/11 pela de 13/11 e a de 16/11 pela de 20/11; a de 23/11 não fechou",
+    [baixadas, Object.keys(rf.congeladas), rf.congeladas["2026-11-09"].base, rf.falhas], [["2026-11-13", "2026-11-20"], ["2026-11-09", "2026-11-16"], "2026-11-13", 0]);
+}
+
 titulo("sw.js e as páginas — o que funciona sem rede, e o que a página deixa rodar");
 {
   const { readdir } = await import("node:fs/promises");

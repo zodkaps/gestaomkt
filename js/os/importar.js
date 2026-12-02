@@ -194,6 +194,18 @@ export function abrirImportar({ atual, metaAtual = () => null, versaoAberta = ""
     }
     return rpRefeito.p;
   };
+  // (02/12/2026) as semanas congeladas: sem elas na versão no ar, as fechadas são congeladas com as cópias guardadas (a
+  // última de cada semana) — uma vez por versão no ar e dia do export novo
+  let cgRefeito = null;
+  const refazerCongeladas = (mp, ate) => {
+    const id = ((mp && mp.versao_id) || "") + "|" + ate;
+    if (!cgRefeito || cgRefeito.id !== id) {
+      const andar = (i, n) => { status.textContent = `Congelando as semanas fechadas com as cópias guardadas (${i} de ${n})…`; };
+      const p = copiasPorDia(mp).then((copias) => IND.congeladasDasCopias(copias, (c) => (c.id ? baixarJSON(P.arquivoDaVersao(c.id)) : baixarDia(c.base)), ate, { aoAndar: andar }));
+      cgRefeito = { id, p: p.catch(() => { cgRefeito = null; return null; }) };
+    }
+    return cgRefeito.p;
+  };
   const status = el("div", { class: "imp-status", "aria-live": "polite" });
   const lista = el("ul", { class: "imp-arqs" });
   const resumo = el("div", { class: "imp-resumo" });
@@ -322,6 +334,11 @@ export function abrirImportar({ atual, metaAtual = () => null, versaoAberta = ""
     if (minha !== vezMontar) return;
     D.reprog = rp.historico;
     D.reprog_desde = rp.desde;
+    // (02/12/2026) as semanas congeladas: as da versão no ar e a que esta atualização fecha (IND.congeladasParaAVersaoNova)
+    const cg = await IND.congeladasParaAVersaoNova(antes, D, () => refazerCongeladas(metaAtual(), D.base));
+    status.textContent = "";
+    if (minha !== vezMontar) return;
+    D.congeladas = cg.congeladas;
     if (antes && base < antes.base) avisos.push(`A data do export (${br(base)}) é anterior à do painel aberto (${br(antes.base)}).`);
     if (c.perdeuExecutante.length) avisos.push(`${plural(c.perdeuExecutante.length, "OS que tinha executante ficou", "OS que tinham executante ficaram")} sem ninguém (${nf.format(c.perdeuAbertas.length)} abertas) — sinal de que falta parte da STL. Confira as partes antes de gravar.`);
     // repetida entre as partes de hoje é aviso; a mesma OS na base histórica é o esperado (vale a de hoje)
@@ -358,6 +375,7 @@ export function abrirImportar({ atual, metaAtual = () => null, versaoAberta = ""
         el("ul", {}, ...c.sumiram.slice(0, 30).map(linhaOS)), c.sumiram.length > 30 ? el("p", { class: "nota", text: `e mais ${nf.format(c.sumiram.length - 30)}` }) : null) : null,
       antes && !(c.perdeuExecutante.length && c.sumiram.length) ? el("p", { class: "nota", text: [c.perdeuExecutante.length ? "" : "Nenhuma OS perdeu o executante.", c.sumiram.length ? "" : "Nenhuma OS sumiu do export."].filter(Boolean).join(" ") }) : null,
       antes ? el("p", { class: (rp.refeito && rp.refeito.falhou ? "imp-cuidado" : "nota") + " imp-reprog", text: textoReprog(rp, antes) }) : null,
+      ...(antes && textoCongeladas(cg) ? [el("p", { class: textoCongeladas(cg).cls + " imp-congela", text: textoCongeladas(cg).txt })] : []),
       ...bloqueios.map((t) => el("p", { class: "imp-alerta", text: t })),
       ...avisos.map((t) => el("p", { class: "imp-cuidado", text: t }))].filter(Boolean));
     if (bloqueios.length) return;
@@ -375,6 +393,18 @@ export function abrirImportar({ atual, metaAtual = () => null, versaoAberta = ""
     resumo.append(el("p", { class: "imp-versao" }, el("b", { text: "Ao publicar: " }),
       `o painel passa para os dados do Protheus de ${br(base)}` + (mp && mp.versao_id ? `; a versão no ar (${P.rotuloDaVersao(mp.versao_id)}) fica guardada e dá para voltar a ela pela Auditoria.` : ".")));
     gravar.disabled = false;
+  }
+
+  /** A linha das semanas congeladas no resumo (02/12/2026): a que esta atualização fecha ou, na primeira vez, as
+   *  congeladas com as cópias guardadas. null: nada para dizer. */
+  function textoCongeladas(cg) {
+    const r = cg.refeito, sem = (s) => `${br(s).slice(0, 5)} a ${br(IND.domingoDe(s)).slice(0, 5)}`;
+    if (r && r.falhou) return { cls: "imp-cuidado", txt: "Não deu para congelar as semanas fechadas com as cópias guardadas: elas seguem contadas com as datas de hoje, e daqui para a frente cada semana congela quando a seguinte começa." };
+    if (!cg.novas.length) return null;
+    if (r) return { cls: "nota", txt: `Semanas fechadas congeladas com as cópias guardadas: ${cg.novas.map(sem).join(", ")} — as programadas de cada uma ficam como estavam na última atualização dela.` +
+      (r.falhas ? ` (${plural(r.falhas, "cópia não abriu", "cópias não abriram")}.)` : "") };
+    const s = cg.novas[0], w = cg.congeladas[s];
+    return { cls: "nota", txt: `Esta atualização fecha a semana de ${sem(s)}: as programadas dela ficam congeladas como estavam na atualização de ${br(w.base)}.` };
   }
 
   /** A linha das reprogramações no resumo: o que mudou na data programada desde a versão no ar e, na primeira vez, de

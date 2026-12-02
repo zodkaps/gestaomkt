@@ -395,6 +395,22 @@ A oficina devolver a frota atrasada **não** conta: o que se avalia é a operaç
   executadas no período, as fechadas depois e as que ainda não fecharam; o %
   embaixo continua sendo o executado no período. No dia e no mês, a mesma conta
   ("fechadas depois do dia", "do mês").
+- **As semanas fechadas congeladas** (02/12/2026, pedido do Mateus: ter os
+  dados de quantas foram programadas e quantas foram fechadas nas semanas
+  anteriores). Antes, cada semana era refeita com a data programada de hoje: a
+  OS reprogramada saía da semana antiga e ia para a nova, e as semanas passadas
+  mudavam a cada atualização. Agora, quando chega a atualização com o Protheus
+  da semana seguinte, a semana fecha e fica congelada com as OS que estavam
+  programadas para ela na última atualização de dentro dela (com executante e, à
+  parte, com data e sem ninguém na STL). O que aconteceu com elas — executada na
+  semana, fechada depois, ainda aberta — continua vindo dos dados de hoje. Na
+  primeira atualização com isto, as semanas fechadas desde 06/11 são congeladas
+  com as cópias guardadas (a última de cada semana). A OS que só ganhou a data
+  da semana depois da última atualização dela (muitas vezes ao encerrar, quando
+  o Protheus põe a data do serviço) não entra nas programadas congeladas: conta
+  como extra programação. A semana sem atualização dentro dela é contada com as
+  datas de hoje. Na dica do gráfico e no cartão da Programação, a semana
+  congelada diz de qual atualização vieram as programadas.
 - **A barra lateral recolhe** (24/11/2026): o botão no canto do logo deixa o
   menu só com os ícones, e a tela ganha a largura (no tablet deitado, o painel
   passa de 1.048 para 1.216 px). O mesmo botão abre de novo, e a escolha fica
