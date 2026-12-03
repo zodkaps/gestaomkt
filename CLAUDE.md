@@ -274,6 +274,13 @@ Mudou arquivo em `js/`? Acrescentar em `sw.js` (lista e versão) — o
   estiver lá, dá o nome ao botão. Aba nova entra no molde (`index.html`) na
   posição da prioridade; teste que clica numa aba usa o `irAba`. A barra de
   filtros: o período, a busca e "Filtros" (todos, os quatro de todo dia primeiro).
+  Desde 03/12/2026 (escolha do Mateus) são oito botões: o Avanço e os Indicadores
+  na **Desempenho** (`desenharDesempenho` desenha os dois e muda os cartões de
+  lugar), as Não liberadas e as OS preventivas como **visões da Carteira**
+  (`V.visao`, `desenharCarteiraVisoes`). As seções (`ABAS`) continuam as mesmas;
+  `abaNav` diz o botão aceso, `secoesDe` as seções à vista, `abaPedida` leva o
+  endereço antigo ao lugar novo. Cartão novo do Avanço ou dos Indicadores entra na
+  seção dele; se for para o alto da Desempenho, mexer no `desenharDesempenho`.
 - A barra lateral recolhe (`#brecolher` em `js/app.js`, 24/11/2026): o `html`
   ganha `data-menu="recolhido"`, o `--menu` vai a 64 px e a escolha fica em
   `menu_recolhido`. Quem depende da largura do menu usa `var(--menu)`.

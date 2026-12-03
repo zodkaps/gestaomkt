@@ -411,6 +411,20 @@ A oficina devolver a frota atrasada **não** conta: o que se avalia é a operaç
   como extra programação. A semana sem atualização dentro dela é contada com as
   datas de hoje. Na dica do gráfico e no cartão da Programação, a semana
   congelada diz de qual atualização vieram as programadas.
+- **Oito abas em vez de onze** (03/12/2026, escolha do Mateus no estudo das
+  abas: elas podiam ficar mais organizadas e simples). O **Avanço** e os
+  **Indicadores** viraram uma aba só, a **Desempenho**: os números no alto (o
+  avanço do backlog e os indicadores de PCM), a progressão da carteira, o tempo
+  para fechar e a aderência; a lista das OS e os detalhes da análise como antes;
+  o resto (o backlog ao fim de cada semana, as novas e encerradas, o saldo, o
+  comparativo...) num Mais análises só. As **Não liberadas** e as **OS
+  preventivas** viraram visões da **Carteira de OS** (a troca "Ver: Carteira de
+  OS · Não liberadas · OS preventivas", cada uma com a conta dela), com os
+  gráficos delas no Mais análises. Nenhum número, gráfico ou lista saiu: as
+  contas e os cartões são os de sempre, cada um na seção dele (o relatório
+  captura de cada uma, como antes) — mudou o botão que os abre. O endereço
+  antigo (`?aba=avanco`, `?aba=pendentes`...) leva ao lugar novo; a aba Carteira
+  lembra a última visão.
 - **Melhorias visuais e correções** (03/12/2026, pedido do Mateus). A aba
   **Tratativas** ficou em duas colunas: à esquerda o que foi pedido, quem pediu
   e há quanto tempo (em destaque o pendente de 3 dias ou mais) e o que o

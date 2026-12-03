@@ -148,7 +148,7 @@ button.rosca-item { cursor: pointer; }
 .kpi.ind { box-shadow: none; background: var(--papel2); gap: 4px; text-align: left; font: inherit; color: inherit; }
 .kpi.ind .val { font-size: 25px; }
 .kpi.ind .regra { font-size: 12px; color: var(--muito-fraco); line-height: 1.35; }
-#indicadores:not(.regras) .kpi.ind .regra { display: none; }
+#c-ind-kpis:not(.regras) .kpi.ind .regra { display: none; }
 .regra-mais summary { cursor: pointer; font-size: 12px; color: var(--muito-fraco); width: max-content; }
 .regra-mais[open] summary { margin-bottom: 6px; }
 .kpi.ind .comp { font-size: 12px; color: var(--fraco); }
@@ -793,6 +793,9 @@ button.aud-n:focus-visible { outline: 2px solid var(--marca); }
 .rel-info { margin: 0; padding-left: 18px; display: grid; gap: 3px; font-size: 13px; color: var(--fraco); }
 
 /* ── a lista em blocos (11/11/2026): as programadas e o período, cada um com o seu nome ── */
+/* (03/12/2026) a troca de visão da Carteira: a lista, as Não liberadas e as OS preventivas */
+.visoes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 14px; }
+.visoes-rot { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muito-fraco); }
 .segm-blocos { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; }
 .segm-bloco { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .segm-rot { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muito-fraco); }

@@ -57,15 +57,17 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
   const MAIS = {};
   function ligarMais(caixa) {
     const chave = caixa.dataset.mais, bt = caixa.querySelector(':scope > .mais-bt');
-    const n = caixa.querySelectorAll(':scope > .mais-corpo > .cartao').length;
     const pintarMais = () => {
+      // (03/12/2026) conta na hora: na aba Desempenho, os cartões dos indicadores entram no recolhido do avanço depois
+      const n = caixa.querySelectorAll(':scope > .mais-corpo > .cartao').length;
       const aberto = !!MAIS[chave];
       caixa.classList.toggle('aberto', aberto);
       bt.setAttribute('aria-expanded', String(aberto));
       bt.replaceChildren(el('span', { text: aberto ? caixa.dataset.fechar || 'Menos análises' : caixa.dataset.abrir || `Mais análises (${n})` }),
         el('span', { class: 'seta', 'aria-hidden': 'true', text: aberto ? '▲' : '▼' }));
     };
-    if (!caixa.dataset.ligado) { caixa.dataset.ligado = '1'; bt.addEventListener('click', () => { MAIS[chave] = !MAIS[chave]; pintarMais(); }); }
+    caixa.pintarMais = pintarMais;
+    if (!caixa.dataset.ligado) { caixa.dataset.ligado = '1'; bt.addEventListener('click', () => { MAIS[chave] = !MAIS[chave]; caixa.pintarMais(); }); }
     pintarMais();
   }
   // (13/11/2026) o mesmo recolhido serve para o que abre pelo clique: a lista das OS, os detalhes da análise
@@ -200,6 +202,15 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
   // Frota, Situação, Executante (com "Sem executante" no alto) e Programação; o resto em "Mais
   // filtros", à vista, em grupos (v6, 03/11/2026: o "+ Filtro" da v5 escondia os campos).
   const ABAS = ['geral', 'indicadores', 'programacao', 'avanco', 'pendentes', 'carteira', 'tratativas', 'preventivas', 'frotas', 'executantes', 'auditoria'];
+  // (03/12/2026, escolha do Mateus no estudo das abas) o Avanço e os Indicadores numa aba só, a Desempenho, e as Não
+  // liberadas e as OS preventivas como visões da Carteira. As seções (ABAS) continuam as mesmas, cada uma com a conta
+  // dela — o relatório captura de cada uma —; muda o botão que as abre. `abaNav`: o botão aceso; `secoesDe`: as à vista.
+  const VISOES = ['carteira', 'pendentes', 'preventivas'];
+  const abaNav = (a) => (a === 'avanco' || a === 'indicadores' ? 'desempenho' : VISOES.includes(a) ? 'carteira' : a);
+  const secoesDe = (a) => (a === 'desempenho' ? ['avanco', 'indicadores'] : a === 'carteira' ? [VISOES.includes(V.visao) ? V.visao : 'carteira'] : [a]);
+  /** A aba pedida (no endereço, num link): as antigas vão para onde estão agora. */
+  const abaPedida = (a) => (a === 'avanco' || a === 'indicadores' ? { aba: 'desempenho' } : a === 'pendentes' || a === 'preventivas' ? { aba: 'carteira', visao: a }
+    : [...ABAS, 'desempenho'].includes(a) ? { aba: a } : { aba: 'geral' });
   const MULTI = ['frota', 'sit', 'prog', 'exec', 'esp', 'equip', 'serv', 'ccusto', 'filial', 'idade', 'prev', 'mesAb', 'mesFim', 'lanc'];
   const PRINC = ['frota', 'sit', 'exec', 'prog'];
   const GUARDA_MAIS = 'painel-os-mais-filtros';
@@ -207,7 +218,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
   const guardarMais = () => { try { localStorage.setItem(GUARDA_MAIS, V.mais ? '1' : '0'); } catch (e) { /* sem armazenamento */ } };
   const F = { periodo: 'semana', per: null, q: '', neg: new Set(), r: {} };
   for (const k of MULTI) F[k] = new Set();
-  const V = { aba: ABAS.includes(aba) && (aba !== 'tratativas' || trat) ? aba : 'geral', trat: { sit: 'pendente' }, ord: {}, cart: {}, execQuem: 'aponta', mais: lerMais(), frotaOrd: 'ab', tudo: {}, regras: false, serie: '', pg: { por: 'exec' }, aud: { dias: null, imp: null, a: '', b: '', res: null, cat: '', erro: '' },
+  const V = { aba: ((x) => (x !== 'tratativas' || trat ? x : 'geral'))(abaPedida(aba).aba), visao: abaPedida(aba).visao || 'carteira', trat: { sit: 'pendente' }, ord: {}, cart: {}, execQuem: 'aponta', mais: lerMais(), frotaOrd: 'ab', tudo: {}, regras: false, serie: '', pg: { por: 'exec' }, aud: { dias: null, imp: null, a: '', b: '', res: null, cat: '', erro: '' },
     av: { por: 'exec', lista: 'saiu' } };
   // o período livre (09/11/2026): o começo e o fim escolhidos no calendário — ou andados pelas setas
   const periodo = () => (F.periodo === 'livre' && F.per
@@ -642,16 +653,21 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
   function sincronizarCampos() { if (focado() !== fQ) fQ.value = F.q; pintarPeriodo(); }
 
   // ── abas ──
-  function irPara(aba) {
-    V.aba = aba;
-    if (aoTrocarAba) aoTrocarAba(aba);
+  /** Abre uma aba. A antiga vai para onde está agora (o Avanço na Desempenho, as Não liberadas na Carteira). A Carteira
+   *  pedida por um link abre na lista dela; pelo botão do menu (`manter`), na visão em que estava. */
+  function irPara(aba, { manter = false } = {}) {
+    const p = abaPedida(aba);
+    if (p.visao) V.visao = p.visao;
+    else if (p.aba === 'carteira' && !manter) V.visao = 'carteira';
+    V.aba = p.aba;
+    if (aoTrocarAba) aoTrocarAba(V.aba === 'carteira' && V.visao !== 'carteira' ? V.visao : V.aba);
     desenhar();
     scrollTo({ top: 0 });
   }
   const nav = raiz.querySelector('.abas');
   const maisAba = $('#aba-mais'), menuAbas = $('#aba-menu'), maisC = raiz.querySelector('.aba-mais-c');
   const fecharMenuAbas = () => { if (!menuAbas || menuAbas.hidden) return; menuAbas.hidden = true; maisAba.setAttribute('aria-expanded', 'false'); };
-  raiz.querySelectorAll('.aba[data-aba]').forEach((b) => b.addEventListener('click', () => { const doMenu = !!b.closest('.aba-menu'); fecharMenuAbas(); irPara(b.dataset.aba); if (doMenu) maisAba.focus(); }));
+  raiz.querySelectorAll('.aba[data-aba]').forEach((b) => b.addEventListener('click', () => { const doMenu = !!b.closest('.aba-menu'); fecharMenuAbas(); irPara(b.dataset.aba, { manter: true }); if (doMenu) maisAba.focus(); }));
   // o teclado nas abas (12/11/2026), como manda o padrão das abas: a aba aberta é a única no Tab; as setas andam
   // entre elas (Home e End, a primeira e a última), e Enter ou espaço abre a que estiver com o foco. (26/11/2026) As da
   // linha e o "Mais"; no menu do "Mais", as setas para cima e para baixo, e o Esc fecha.
@@ -707,7 +723,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     pintarMaisAba();
   }
   function pintarMaisAba() {
-    const ativa = [...menuAbas.querySelectorAll('.aba[data-aba]')].find((b) => b.dataset.aba === V.aba);
+    const ativa = [...menuAbas.querySelectorAll('.aba[data-aba]')].find((b) => b.dataset.aba === abaNav(V.aba));
     maisAba.classList.toggle('on', !!ativa);
     maisAba.setAttribute('aria-label', ativa ? `Mais partes do painel (aberta: ${ativa.firstChild.textContent.trim()})` : 'Mais partes do painel');
     maisAba.querySelector('.aba-mais-rot').textContent = ativa ? ativa.firstChild.textContent.trim() : 'Mais';
@@ -1644,10 +1660,10 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
         el('div', { class: 'acoes' })), tComp);
     // a regra de cada conta fica recolhida: o botão mostra todas de uma vez
     const botaoRegras = () => el('button', { type: 'button', class: 'botao mini', 'aria-pressed': String(V.regras), text: 'Como é calculado',
-      on: { click: (e) => { V.regras = !V.regras; raiz.classList.toggle('regras', V.regras); e.currentTarget.setAttribute('aria-pressed', String(V.regras)); } } });
-    raiz.classList.toggle('regras', V.regras);
+      // (03/12/2026) a marca vai no próprio cartão: na aba Desempenho ele mora na seção do avanço
+      on: { click: (e) => { V.regras = !V.regras; e.currentTarget.closest('#c-ind-kpis').classList.toggle('regras', V.regras); e.currentTarget.setAttribute('aria-pressed', String(V.regras)); } } });
     raiz.replaceChildren(el('div', { class: 'grade' },
-      el('article', { class: 'cartao c12', id: 'c-ind-kpis', 'data-imagem': true },
+      el('article', { class: 'cartao c12' + (V.regras ? ' regras' : ''), id: 'c-ind-kpis', 'data-imagem': true },
         el('div', { class: 'cab' }, el('div', {}, el('h2', { text: 'Indicadores de PCM' }),
           el('p', { class: 'nota', text: `${R.p.rot} · comparado com ${nomeAnt}` })),
           el('div', { class: 'acoes' }, botaoRegras())),
@@ -1678,7 +1694,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
       maisAnalises('indicadores',
         el('article', { class: 'cartao c12', id: 'c-ind-outros', 'data-imagem': true },
           el('div', { class: 'cab' }, el('div', {}, el('h2', { text: 'Também em outras abas' }),
-            el('p', { class: 'nota', text: 'Os números da carteira e do movimento, pela conta destes indicadores: estão também na Visão geral, no Avanço e em Não liberadas' })),
+            el('p', { class: 'nota', text: 'Os números da carteira e do movimento, pela conta destes indicadores: estão também na Visão geral, no alto desta aba (o avanço do backlog) e em Não liberadas, na Carteira' })),
             el('div', { class: 'acoes' })),
           grupo('Carteira e movimento', 'no período',
             ind('Backlog no fim do período', nf.format(k.carteira), `em aberto em ${dm(k.periodo.ate)} · eram ${nf.format(k.noComeco)} no começo do período`,
@@ -2242,7 +2258,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
         });
       })
       .catch((e) => { x.estado = 'erro'; x.erro = (e && e.message) || String(e); COPIAS = null; })
-      .then(() => { if (['geral', 'programacao', 'indicadores'].includes(V.aba)) desenhar(); });
+      .then(() => { if (['geral', 'programacao', 'indicadores', 'desempenho'].includes(V.aba)) desenhar(); });
     return x;
   }
   const TODAS_K = new Set(OS_TUDO.map((o) => o.k)), CANC_K = new Set((D.canceladas || []).map((c) => IND.chaveOS(c[1], c[0])));
@@ -2543,7 +2559,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
         el('span', {}, el('i', { style: 'background:var(--nova-linha)' }), 'Novas OS'), el('span', {}, el('i', { style: 'background:' + COR.F }), 'Encerradas')),
       gProg);
     const gSeq = el('div', { class: 'graf rolar-x' });
-    const seq = el('article', { class: 'cartao c12', 'data-imagem': true },
+    const seq = el('article', { class: 'cartao c12', id: 'av-seq', 'data-imagem': true },
       el('div', { class: 'cab' }, el('div', {}, el('h2', { text: `Backlog ao fim de cada ${unid}` }),
         el('p', { class: 'nota', text: 'OS em aberto ao fim de cada período · embaixo, % do backlog inicial já encerrado' })), el('div', { class: 'acoes' }, el('div', { class: 'ctl' }, segSerie(sel)))),
       el('div', { class: 'legenda' }, ...PARTES_FIM.map((q) => el('span', {}, el('i', { style: 'background:' + q.cor }), q.nome)), el('span', { text: 'no topo, o backlog final' })),
@@ -2679,7 +2695,8 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
         el('p', { class: 'nota', text: `Em aberto hoje e encerradas no período (${sel.rot.toLowerCase()}) · ${plural(pf.length, 'frota', 'frotas')}` })), el('div', { class: 'acoes' })),
       el('div', { class: 'legenda' }, ...itensBK()), gF);
     const lista = el('article', { class: 'cartao c12', id: 'prev-lista' });
-    raiz.replaceChildren(el('div', { class: 'grade' }, topo, porFr, lista));
+    // (03/12/2026) visão da Carteira: à vista os números e a lista; o gráfico por frota no Mais análises
+    raiz.replaceChildren(el('div', { class: 'grade' }, topo, lista, maisAnalises('preventivas', porFr)));
     barrasBacklog(gF, { linhas: pf.map((l) => ({ ...l, rot: l.frota, baix: l.F, pend: l.A + l.P })), titulo: 'Preventivas por frota', limite: 15, chave: 'prev-frotas',
       sub: (l) => l.sub, dica: (l) => [['Em aberto', nf.format(l.A + l.P), COR.A], ['· liberadas', nf.format(l.A)], ['· aguardando liberação', nf.format(l.P)], ['Encerradas no período', nf.format(l.F), COR.F]],
       aoClicar: (l) => aplicar(() => so('frota', l.frota)) });
@@ -3018,7 +3035,8 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
         bloco('Quem fecha (mão de obra na STL)', ['I', 'T', 'S'].map((g) => [GRUPO[g], conta((o) => o.grupo === g), 'var(--pend2)', () => aplicar(() => escolhe('exec', 'g:' + g))]))) :
         el('div', { class: 'vazio', text: 'Nenhuma OS aguardando liberação com estes filtros.' }));
     const lista = el('article', { class: 'cartao c12' });
-    raiz.replaceChildren(el('div', { class: 'grade' }, topo, cF, cL, cFatos, lista));
+    // (03/12/2026) visão da Carteira: à vista os números e a lista; os gráficos no Mais análises
+    raiz.replaceChildren(el('div', { class: 'grade' }, topo, lista, maisAnalises('pendentes', cF, cL, cFatos)));
     prepararImagem(cF);
     prepararImagem(cL);
     const TINTA_P = { claro: '#ffffff', escuro: '#1f2937', tema: 'var(--texto)', inv: 'var(--papel)' };
@@ -4856,8 +4874,45 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
   }
 
   // ── o desenho ──
-  const DESENHO = { geral: desenharGeral, indicadores: desenharIndicadores, programacao: desenharProg, avanco: desenharAvanco, pendentes: desenharPendentes, carteira: desenharCarteira, frotas: desenharFrotas, executantes: desenharExecutantes,
-    preventivas: desenharPreventivas, auditoria: desenharAuditoria, tratativas: desenharTratativas };
+  // (03/12/2026) a Desempenho junta o Avanço e os Indicadores: as duas contas de sempre, cada uma na seção dela; aqui os
+  // cartões só mudam de lugar — os números no alto (o avanço do backlog e os indicadores de PCM), a progressão, o tempo
+  // para fechar e a aderência; o resto num Mais análises só.
+  function desenharDesempenho(R) {
+    desenharAvanco(R);
+    desenharIndicadores(R);
+    const ga = raiz.querySelector('#avanco > .grade'), gi = raiz.querySelector('#indicadores > .grade');
+    if (!ga || !gi) return;
+    const ac = (id) => raiz.querySelector('#' + id);
+    if (ac('av-topo') && ac('c-ind-kpis')) ac('av-topo').after(ac('c-ind-kpis'));
+    if (ac('av-progressao') && ac('c-tempo') && ac('c-ader')) ac('av-progressao').after(ac('c-tempo'), ac('c-ader'));
+    const maisA = ga.querySelector(':scope > .mais-analises[data-mais="avanco"]'), maisI = gi.querySelector(':scope > .mais-analises[data-mais="indicadores"]');
+    if (maisA) {
+      const corpo = maisA.querySelector(':scope > .mais-corpo');
+      if (ac('av-seq')) corpo.prepend(ac('av-seq'));
+      if (maisI) corpo.append(...maisI.querySelectorAll(':scope > .mais-corpo > .cartao'));
+      maisA.pintarMais();
+    }
+    $('#indicadores').hidden = true;
+  }
+  // (03/12/2026) as visões da Carteira: a lista (a Carteira de OS), as Não liberadas e as OS preventivas — cada uma a
+  // seção de sempre, com a troca no alto
+  function desenharCarteiraVisoes(R) {
+    const v = VISOES.includes(V.visao) ? V.visao : 'carteira';
+    ({ carteira: desenharCarteira, pendentes: desenharPendentes, preventivas: desenharPreventivas })[v](R);
+    raiz.querySelectorAll('.visoes').forEach((x) => x.remove());
+    const n = { carteira: recorte().base.length, pendentes: semSituacao().abertas.filter((o) => o.sit === 'P').length,
+      preventivas: recorte({ sem: 'sit', lista: OS_PREV }).abertas.length };
+    const rot = { carteira: 'Carteira de OS', pendentes: 'Não liberadas', preventivas: 'OS preventivas' };
+    const dica = { carteira: 'As corretivas abertas e as encerradas no período', pendentes: 'As abertas aguardando liberação no Protheus',
+      preventivas: 'As preventivas: fora da carteira, contadas à parte' };
+    $('#' + v).prepend(el('div', { class: 'visoes' }, el('span', { class: 'visoes-rot', text: 'Ver' }),
+      el('div', { class: 'segm', role: 'group', 'aria-label': 'Qual parte da carteira' }, ...VISOES.map((k) =>
+        el('button', { type: 'button', 'data-visao': k, 'aria-pressed': String(k === v), title: dica[k],
+          on: { click: () => { V.visao = k; if (aoTrocarAba) aoTrocarAba(k === 'carteira' ? 'carteira' : k); zerarPaginas(); desenhar(); } } },
+          rot[k], el('span', { class: 'n', text: nf.format(n[k]) }))))));
+  }
+  const DESENHO = { geral: desenharGeral, indicadores: desenharIndicadores, programacao: desenharProg, avanco: desenharAvanco, pendentes: desenharPendentes, carteira: desenharCarteiraVisoes, frotas: desenharFrotas, executantes: desenharExecutantes,
+    preventivas: desenharPreventivas, auditoria: desenharAuditoria, tratativas: desenharTratativas, desempenho: desenharDesempenho };
   function desenhar() {
     cacheSemSit = null;
     if (V.aba === 'tratativas' && !trat) V.aba = 'geral';
@@ -4865,8 +4920,10 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     sincronizarCampos();
     desenharPills();
     desenharChips();
-    for (const a of ABAS) { $('#' + a).hidden = a !== V.aba; const b = $('#aba-' + a); b.setAttribute('aria-selected', String(a === V.aba)); b.classList.toggle('on', a === V.aba);
-      b.tabIndex = a === V.aba ? 0 : -1; }
+    const vis = secoesDe(V.aba), acesa = abaNav(V.aba);
+    for (const a of ABAS) $('#' + a).hidden = !vis.includes(a);
+    raiz.querySelectorAll('.aba[data-aba]').forEach((b) => { const on = b.dataset.aba === acesa; b.setAttribute('aria-selected', String(on)); b.classList.toggle('on', on);
+      b.tabIndex = on ? 0 : -1; });
     // os números e os gráficos contam todas as situações; a Situação da barra vale para as listas (11/11/2026)
     const R = semSituacao(), Rl = recorte();
     // (12/11/2026) a versão publicada que o painel está mostrando (o nome dela está na Auditoria)
@@ -4876,8 +4933,6 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     $('#aviso').hidden = !D.aviso;
     $('#aviso').textContent = D.aviso || '';
     $('#n-carteira').textContent = nf.format(Rl.base.length);
-    $('#n-pendentes').textContent = nf.format(semSituacao().abertas.filter((o) => o.sit === 'P').length);
-    $('#n-preventivas').textContent = nf.format(recorte({ sem: 'sit', lista: OS_PREV }).abertas.length);
     const f1 = unicaFrota();
     $('#n-frotas').textContent = f1 || (F.frota.size ? (F.neg.has('frota') ? 'sem ' : '') + nf.format(F.frota.size) : '');
     $('#n-frotas').hidden = !F.frota.size;

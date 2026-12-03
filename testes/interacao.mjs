@@ -37,9 +37,13 @@ p.on("console", m => { if (m.type() === "error" && !/Failed to load resource/.te
 const recusasCSP = [];
 const vigiarCSP = pg => pg.on("console", m => { if (/Content Security Policy/i.test(m.text())) recusasCSP.push(m.text().slice(0, 200)); });
 // (26/11/2026) as abas do painel de OS numa linha só: a que não cabe na largura está no "Mais" — abre o menu antes
+// (03/12/2026) o Avanço e os Indicadores estão na aba Desempenho; as Não liberadas e as OS preventivas, nas visões da Carteira
+const VISAO_DE = { pendentes: true, preventivas: true };
 const irAba = async (pg, id) => {
-  if (await pg.$eval("#aba-" + id, b => !!b.closest(".aba-menu"))) { await pg.click("#aba-mais"); await pg.waitForTimeout(100); }
-  await pg.click("#aba-" + id);
+  const nav = id === "avanco" || id === "indicadores" ? "desempenho" : VISAO_DE[id] ? "carteira" : id;
+  if (await pg.$eval("#aba-" + nav, b => !!b.closest(".aba-menu"))) { await pg.click("#aba-mais"); await pg.waitForTimeout(100); }
+  await pg.click("#aba-" + nav);
+  if (VISAO_DE[id] || nav === "carteira") { await pg.waitForTimeout(150); await pg.click(`.visoes button[data-visao="${VISAO_DE[id] ? id : "carteira"}"]`); }
 };
 vigiarCSP(p);
 
@@ -2520,9 +2524,12 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   ok("o resumo responde se a carteira andou: caiu de 3 para 2", veredito.startsWith("✓ Evoluindo: a carteira caiu de 3 para 2 OS (−1 OS; −33%)"), veredito);
   ok("o período de partida é a semana atual, e a seta da próxima fica apagada", (await mt.textContent("#f-periodo-txt")).startsWith("Semana atual") && await mt.isDisabled("#f-per-prox"),
     await mt.textContent("#f-periodo-txt"));
-  ok("e a aba Não liberadas com 1", (await mt.textContent("#n-pendentes")) === "1");
-  ok("a preventiva fica fora da carteira: a aba OS preventivas com 1", (await mt.textContent("#n-preventivas")) === "1" && (await mt.textContent("#sub")).includes("1 preventiva (à parte)"),
+  // (03/12/2026) as Não liberadas e as OS preventivas são visões da Carteira: as contas na troca de visão
+  await irAba(mt, "carteira");
+  ok("e a visão Não liberadas da Carteira com 1", (await mt.textContent('.visoes button[data-visao="pendentes"] .n')) === "1");
+  ok("a preventiva fica fora da carteira: a visão OS preventivas com 1", (await mt.textContent('.visoes button[data-visao="preventivas"] .n')) === "1" && (await mt.textContent("#sub")).includes("1 preventiva (à parte)"),
     await mt.textContent("#sub"));
+  await irAba(mt, "geral");
   // (25/11/2026) o material saiu do painel, a pedido do Mateus: a STL de teste ainda traz o insumo Produto (como a de
   // verdade), e nada dele aparece: nem na ficha da OS, nem na busca, nem em Mais filtros, nem em Colunas
   {
@@ -2598,9 +2605,11 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   const periodoPronto = async (rot) => { await mt.click("#f-periodo"); await mt.click(`#pop .per-op:has-text("${rot}")`); await mt.waitForTimeout(300); };
   await irAba(mt, "indicadores");
   await periodoPronto("Últimas 12 semanas");
-  const ind = await mt.$$eval("#indicadores .kpi.ind", (v) => v.map((x) => x.querySelector(".rot").textContent + "=" + x.querySelector(".val").textContent));
+  // (03/12/2026) na Desempenho, os números dos indicadores estão no cartão deles e no "Também em outras abas" (no Mais análises)
+  const ind = await mt.$$eval("#c-ind-kpis .kpi.ind, #c-ind-outros .kpi.ind", (v) => v.map((x) => x.querySelector(".rot").textContent + "=" + x.querySelector(".val").textContent));
   ok("Indicadores: backlog no fim 2, taxa de atendimento 33% (1 de 3), saldo +2", ["Backlog no fim do período=2", "Taxa de atendimento=33%", "Saldo da carteira=+2"].every((x) => ind.includes(x)), ind.join(" | "));
-  ok("e a aba vai para o endereço", mt.url().endsWith("#/os?aba=indicadores"), mt.url());
+  // (03/12/2026) os Indicadores estão na aba Desempenho, junto com o Avanço
+  ok("e a aba vai para o endereço", mt.url().endsWith("#/os?aba=desempenho"), mt.url());
   const comp = await mt.$$eval("#c-ind-comp tbody tr", (v) => v.map((x) => [...x.children].map((c) => c.textContent).join("|")));
   ok("o comparativo com o período anterior: o backlog no fim, a diferença e a leitura", comp.some((x) => x.startsWith("Backlog no fim|2|")), comp.slice(0, 5).join(" ; "));
   // (25/11/2026, pedido do Mateus) as preventivas são sistemáticas: o índice de preventiva e a rosca corretiva × preventiva saíram
@@ -2608,14 +2617,14 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
     ind.length > 0 && !ind.some((x) => /preventiva/i.test(x)) && !comp.some((x) => /preventiva/i.test(x)) && !(await mt.$("#c-tipo")) && !!(await mt.$("#c-sit")), ind.join(" | "));
   const grafs = await Promise.all(["#g-ind-backlog svg", "#g-ind-ne svg", "#g-ind-saldo svg", "#g-ind-taxa svg"].map((x) => mt.$$(x).then((l) => l.length)));
   ok("e os gráficos da evolução: o backlog com a tendência, novas × encerradas, o saldo e encerradas ÷ novas", grafs.every((n) => n === 1), grafs.join(","));
-  const regraVisivel = () => mt.isVisible("#indicadores .kpi.ind .regra >> nth=0");
+  const regraVisivel = () => mt.isVisible("#c-ind-kpis .kpi.ind .regra >> nth=0");
   const semRegra = !(await regraVisivel());
-  await mt.click('#indicadores button:has-text("Como é calculado")');
+  await mt.click('#c-ind-kpis button:has-text("Como é calculado")');
   ok("a conta de cada indicador fica recolhida até pedir em \"Como é calculado\"", semRegra && await regraVisivel());
   // (01/12/2026) da planilha "Carteira dos equipamentos" dos colegas: a idade média ao lado da mediana; e a idade da
   // carteira por frota, na aba Frotas
   // a média à vista (a linha de baixo), não só na regra recolhida em "Como é calculado"
-  const idadeInd = await mt.$$eval("#indicadores .kpi.ind", (v) => {
+  const idadeInd = await mt.$$eval("#c-ind-kpis .kpi.ind", (v) => {
     const x = v.find((c) => c.querySelector(".rot").textContent === "Idade da carteira");
     const c = x && x.querySelector(".comp");
     return c ? { media: c.textContent, visivel: getComputedStyle(c).display !== "none" && c.offsetHeight > 0 } : null;
@@ -2690,7 +2699,8 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   const tudo = await mt.evaluate(() => { const s = document.querySelector(".os-host").shadowRoot, nav = s.querySelector(".abas");
     return { grupos: s.querySelectorAll(".aba-grupo-rot").length, total: s.querySelectorAll(".aba[data-aba]:not([hidden])").length,
       noMenu: s.querySelectorAll(".aba-menu .aba[data-aba]").length, altura: Math.round(nav.getBoundingClientRect().height) }; });
-  ok("as abas numa linha só, sem os grupos: as onze à vista ou no Mais (nenhuma sumiu)", tudo.grupos === 0 && tudo.total === 11 && tudo.altura < 60, JSON.stringify(tudo));
+  // (03/12/2026) oito: o Avanço e os Indicadores na Desempenho, as Não liberadas e as OS preventivas como visões da Carteira
+  ok("as abas numa linha só, sem os grupos: as oito à vista ou no Mais (nenhuma sumiu)", tudo.grupos === 0 && tudo.total === 8 && tudo.altura < 60, JSON.stringify(tudo));
   // o "Mais": abre pelo teclado, a seta anda, Enter abre a aba, e o botão leva o nome dela
   if (tudo.noMenu) {
     await mt.focus("#aba-mais");
@@ -2880,7 +2890,7 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
     for (const c of ["dias/2026-11-02.json.gz", "dias/2026-10-26.json.gz", "importacoes.json.gz"]) await mkt.nuvem.apagarArquivo("painel-os", c);
   });
   await mt.reload({ waitUntil: "networkidle" });
-  await mt.waitForSelector("#aba-preventivas", { state: "attached", timeout: 30000 });
+  await mt.waitForSelector("#aba-carteira", { state: "attached", timeout: 30000 });
   // a aba OS preventivas: a 100007, em aberto
   await irAba(mt, "preventivas");
   await mt.waitForSelector("#prev-topo .kpi", { timeout: 10000 });
@@ -3026,7 +3036,8 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   const bRel = await readFile(await dRel.path());
   const paginas = (bRel.toString("latin1").match(/\/Type\s*\/Page[^s]/g) || []).length;
   ok("o relatório em PDF: a capa e as abas em imagem, em várias páginas", bRel.subarray(0, 5).toString() === "%PDF-" && paginas >= 3, `${dRel.suggestedFilename()} · ${paginas} páginas`);
-  ok("e o painel volta para a aba em que estava", (await mt.textContent(".aba.on")).trim() === "Avanço", await mt.textContent(".aba.on"));
+  // (03/12/2026) o Avanço está na aba Desempenho
+  ok("e o painel volta para a aba em que estava", (await mt.textContent(".aba.on")).trim() === "Desempenho", await mt.textContent(".aba.on"));
   const [dCel] = await Promise.all([mt.waitForEvent("download", { timeout: 30000 }), mt.click('#detalhe button:has-text("Baixar a imagem (celular)")')]);
   const bCel = await readFile(await dCel.path());
   ok("a imagem para o celular (o resumo, a evolução, a programação e o avanço numa só)", bCel.subarray(1, 4).toString() === "PNG", dCel.suggestedFilename());
