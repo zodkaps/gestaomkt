@@ -1985,7 +1985,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     const topo = el('article', { class: 'cartao c12', id: 'pg-topo', 'data-imagem': true },
       el('div', { class: 'cab' }, el('div', {}, el('h2', { text: 'Programação' }),
         el('p', { class: 'nota', text: `${sel.rot} · comparado com ${rotPP}` + (x.congelada ? ` · semana congelada: programadas da atualização de ${dm(x.congelada.base)}` : ''), title: 'A data programada é a previsão de início da manutenção no Protheus ou a previsão da mão de obra na STL; da semana de 23/11/2026 em diante, a do dia da abertura não conta (é a que o Protheus põe quando ninguém escolhe o dia).' })),
-        el('div', { class: 'acoes' }, el('div', { class: 'ctl' }, segQuaisDe(pg)))),
+        el('div', { class: 'acoes' }, botaoProgSemana(), el('div', { class: 'ctl' }, segQuaisDe(pg)))),
       kProg, avanco, semExecNota, antesNota, extraNota, limite);
     // (02/12/2026) as reprogramações do período, das OS da tela (os filtros valem), pelo dia do export
     const kTela = new Set(todas.map((o) => o.k));
@@ -2032,7 +2032,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     const lista = el('article', { class: 'cartao c12', id: 'pg-lista' });
     // (19/11/2026, pedido do Mateus) o que está programado para a próxima semana — a do calendário, depois da de hoje:
     // dia a dia, as em aberto com data (P. In. Man. ou previsão da STL) e executante, e à parte as com data e sem ninguém
-    const hojeReal = (() => { const d = new Date(); return iso(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); })();
+    const hojeReal = hojeDeVerdade();
     const proxSeg = iso(segundaDe(t(hojeReal > D.base ? hojeReal : D.base)) + 7 * DIA), proxDom = iso(t(proxSeg) + 6 * DIA);
     const naProx = (o) => o.sit !== 'F' && IND.programadaEntre(o, proxSeg, proxDom);
     const proxProg = todas.filter((o) => naProx(o) && IND.contaComoProgramada(o)), proxSem = todas.filter((o) => naProx(o) && !IND.contaComoProgramada(o));
@@ -2043,7 +2043,8 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     const temProx = proxProg.length + proxSem.length > 0, gProx = el('div', { class: 'graf rolar-x' });
     const proxima = el('article', { class: 'cartao c12', id: 'pg-prox', 'data-imagem': true },
       el('div', { class: 'cab' }, el('div', {}, el('h2', { text: 'Programado para a próxima semana' }),
-        el('p', { class: 'nota', text: `${dm(proxSeg)} a ${dm(proxDom)} · data programada na STJ ou previsão na STL, das OS em aberto` })), el('div', { class: 'acoes' })),
+        el('p', { class: 'nota', text: `${dm(proxSeg)} a ${dm(proxDom)} · data programada na STJ ou previsão na STL, das OS em aberto` })),
+        el('div', { class: 'acoes' }, ...(temProx ? [botaoProgSemana('prox')] : []))),
       temProx ? el('p', { class: 'pg-prox-tit' }, el('b', { text: plural(proxProg.length, 'OS programada', 'OS programadas') }),
         ` em ${plural(new Set(proxProg.map((o) => o.frota)).size, 'frota', 'frotas')}` +
         (proxSem.length ? ` · ${plural(proxSem.length, 'com data e sem ninguém na STL', 'com data e sem ninguém na STL')}` : '') + ' ',
@@ -4247,6 +4248,303 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
       await d.save({ filename: `carteira-conferencia-${lista.length === 1 ? slug(lista[0].f) : lista.length + '-frotas'}-${D.base}.csv`, data: blob });
       const nC = d3.sum(lista, (x) => x.n.os);
       aviso.textContent = `Lista salva · ${plural(nC, 'OS', 'OS')}${maisPrev(linhas.length - 1 - nC)}.`;
+    } catch (e) { tratarErro(e, aviso); } finally { botao.disabled = false; }
+  }
+
+  // ── a programação da semana para imprimir (02/12/2026, pedido do Mateus: "quero poder imprimir a programação de OS da semana") ──
+  // As OS são as mesmas da conta da Programação (IND.programacaoDoPeriodo: com a data na semana e executante; à parte, as
+  // com data e ninguém na STL; na semana congelada, as guardadas nela), dia a dia ou por executante, com a caixa para
+  // marcar a feita e espaço para a observação. As preventivas vão à parte, sem contar nas OS. Valem os filtros da barra,
+  // menos situação e período; o "Todas / Com executante / Sem executante" da aba, não (a folha separa as duas).
+  const IMP_PROG = { por: 'dia', feitas: true, sem: true, prev: true, novaPag: true, resumo: true };
+  const hojeDeVerdade = () => { const d = new Date(); return iso(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); };
+  function botaoProgSemana(qual = '') {
+    const b = el('button', { type: 'button', class: 'botao mini imp-prog', hidden: true, title: 'A programação da semana em PDF para imprimir: dia a dia ou por executante, com a caixa para marcar a feita',
+      on: { click: () => abrirProgSemana(qual) } });
+    b.innerHTML = ICONE_IMPRIMIR + '<span>Imprimir a semana</span>';
+    downloadsP.then((d) => { if (d) b.hidden = false; });
+    return b;
+  }
+  /** As semanas que dá para imprimir: a passada, esta (a de hoje, ou a do export se ele for mais novo), a próxima e,
+   *  se for outra, a semana escolhida na barra. */
+  function semanasDaFolha() {
+    const hoje = hojeDeVerdade(), seg = segundaIso(hoje > D.base ? hoje : D.base);
+    const ops = [['passada', 'Semana passada', -7], ['atual', 'Esta semana', 0], ['prox', 'Próxima semana', 7]].map(([k, rot, n]) => ({ k, rot, de: iso(t(seg) + n * DIA) }));
+    const sel = periodoSel();
+    if (ehSemana(sel) && !ops.some((q) => q.de === sel.de)) ops.push({ k: 'barra', rot: 'A semana escolhida na barra', de: sel.de });
+    return ops.map((q) => ({ ...q, ate: iso(t(q.de) + 6 * DIA), sem: semanaISO(t(q.de)) }));
+  }
+  const folhaDaSemana = (w, corr, prev) => ({ ...w, congelada: IND.semanaCongelada(w, IC),
+    C: IND.programacaoDoPeriodo(corr, { de: w.de, ate: w.ate, ic: IC }), P: IND.programacaoDoPeriodo(prev, { de: w.de, ate: w.ate, ic: IC }) });
+  const ordemFolha = (a, b) => a.dia.localeCompare(b.dia) || (a.o.tipo === b.o.tipo ? 0 : a.o.tipo === 'Corretiva' ? -1 : 1) ||
+    a.o.frota.localeCompare(b.o.frota, 'pt', { numeric: true }) || a.o.os.localeCompare(b.o.os, 'pt', { numeric: true });
+  /** O que vai na folha, pelas opções: as programadas (corretivas), as preventivas à parte e as com data e sem executante. */
+  function conteudoFolha(f) {
+    const usar = (l) => (IMP_PROG.feitas ? l : l.filter((x) => x.estado === 'aberta'));
+    return { prog: usar(f.C.prog), prev: IMP_PROG.prev ? usar(f.P.prog) : [], sem: IMP_PROG.sem ? usar([...f.C.sem, ...(IMP_PROG.prev ? f.P.sem : [])]).sort(ordemFolha) : [] };
+  }
+  /** Quem faz cada OS da folha: as pessoas da equipe na STL, cada uma no dia dela (a previsão dela, se cai na semana e
+   *  programa — fora da semana congelada); sem ninguém da equipe, a terceirizada (a mesma regra do "Por executante"). */
+  const quemDaFolha = (x, f) => (x.o.pessoas.length ? x.o.pessoas.map((q) => ({ nome: q.nome, q,
+    dia: !f.congelada && q.prev >= f.de && q.prev <= f.ate && IND.dataProgramaOS(q.prev, x.o.abertura) ? q.prev : x.dia })) : [{ nome: GRUPO[x.o.grupo], q: null, dia: x.dia }]);
+  const txtProg = (l) => (l.length ? `${plural(l.length, 'OS programada', 'OS programadas')} em ${plural(new Set(l.map((x) => x.o.frota)).size, 'frota', 'frotas')}`
+    : 'nenhuma OS programada com executante');
+  /** "3 OS", "3 OS + 1 preventiva à parte" ou "1 preventiva": a preventiva não conta nas OS (25/11/2026). */
+  const contaFolha = (l) => { const p = l.filter((x) => x.o.tipo === 'Preventiva').length, c = l.length - p;
+    return !c && p ? plural(p, 'preventiva', 'preventivas') : plural(c, 'OS', 'OS') + maisPrev(p); };
+  const txtSem = (sem, depois) => (sem.length ? ` · com data e sem executante: ${contaFolha(sem)}${depois ? ', no fim' : ''}` : '');
+  const diaDaSemana = (d, nomes) => (d ? nomes[new Date(t(d)).getUTCDay()] || '' : '');
+  const diaCurto = (d) => (d ? `${diaDaSemana(d, DIAS_SEM)} ${dm(d)}` : 'sem dia');
+  const diaLongo = (d) => (d ? diaDaSemana(d, DIAS_LONGO).replace(/^./, (c) => c.toUpperCase()) + ', ' + dm(d) : 'Sem dia');
+  const sitFolha = (x) => (x.estado === 'aberta' ? (x.o.sit === 'A' ? 'Liberada' : x.o.sit === 'P' ? 'Aguardando liberação' : SIT[x.o.sit] || '')
+    : (x.o.sit === 'F' ? 'Encerrada ' : 'Feita ') + dm(x.fim) + (x.estado === 'depois' ? '\ndepois da semana' : x.o.sit === 'F' ? '' : '\nfalta encerrar'));
+  function abrirProgSemana(qual = '') {
+    voltaFoco = focado();
+    const corr = recorte({ sem: 'sit' }).todas, prevL = recorte({ sem: 'sit', lista: OS_PREV }).todas;
+    const semanas = semanasDaFolha().map((w) => folhaDaSemana(w, corr, prevL));
+    const sel = periodoSel(), daBarra = ehSemana(sel) ? semanas.find((w) => w.de === sel.de) : null;
+    let f = semanas.find((w) => w.k === qual) || daBarra || semanas.find((w) => w.k === 'atual');
+    const resumo = el('p', { class: 'folha-resumo' }), nota = el('p', { class: 'nota folha-cong' });
+    const aviso = el('span', { class: 'aviso-img', 'aria-live': 'polite' });
+    const baixar = el('button', { type: 'button', class: 'botao prim' });
+    baixar.innerHTML = ICONE_BAIXAR + '<span>Baixar o PDF</span>';
+    const baixarXls = el('button', { type: 'button', class: 'botao', title: 'A mesma lista para o Excel, uma linha por OS' });
+    baixarXls.innerHTML = ICONE_BAIXAR + '<span>Baixar a lista (Excel)</span>';
+    const conta = { feitas: el('span', { class: 'n' }), sem: el('span', { class: 'n' }), prev: el('span', { class: 'n' }) };
+    const marca = (k, rot, sub) => {
+      const cb = el('input', { type: 'checkbox' });
+      cb.checked = !!IMP_PROG[k];
+      cb.addEventListener('change', () => { IMP_PROG[k] = cb.checked; atualizar(); });
+      return el('label', { class: 'folha-op' }, cb, el('span', {}, rot, el('small', { text: sub })), conta[k] || null);
+    };
+    const radio = (nome, marcado, rot, sub, n, fazer) => {
+      const r = el('input', { type: 'radio', name: nome });
+      r.checked = marcado;
+      r.addEventListener('change', fazer);
+      return el('label', { class: 'folha-op' }, r, el('span', {}, rot, el('small', { text: sub })), n == null ? null : el('span', { class: 'n', text: nf.format(n) }));
+    };
+    const novaPag = marca('novaPag', 'Cada executante começa numa página nova', 'para entregar a folha de cada um');
+    const resumoExec = marca('resumo', 'Resumo por executante no fim', 'quantas OS e horas previstas de cada um, dia a dia');
+    const atualizar = () => {
+      novaPag.hidden = IMP_PROG.por !== 'exec';
+      resumoExec.hidden = IMP_PROG.por !== 'dia';
+      conta.feitas.textContent = nf.format(f.C.prog.filter((x) => x.estado !== 'aberta').length);
+      conta.sem.textContent = nf.format(f.C.sem.length);
+      conta.prev.textContent = nf.format(f.P.prog.length + (IMP_PROG.sem ? f.P.sem.length : 0));
+      nota.hidden = !f.congelada;
+      nota.textContent = f.congelada ? `Semana fechada e congelada: as programadas são as da atualização de ${br(f.congelada.base)}; a situação e o executante são os de hoje.` : '';
+      const { prog, prev, sem } = conteudoFolha(f);
+      const nFeitas = prog.filter((x) => x.estado === 'feita').length, foraFeitas = IMP_PROG.feitas ? 0 : f.C.prog.length - prog.length;
+      const tem = prog.length + prev.length + sem.length > 0;
+      resumo.replaceChildren(tem ? el('span', {}, 'Vai sair: ', el('b', { text: `semana ${f.sem} · ${dm(f.de)} a ${dm(f.ate)}` }),
+        ` · ${IMP_PROG.por === 'dia' ? 'dia a dia' : 'por executante'} · ${txtProg(prog)}` + (nFeitas ? ` (${nf.format(nFeitas)} já ${nFeitas === 1 ? 'executada' : 'executadas'})` : '') +
+        maisPrev(prev.length) + txtSem(sem, prog.length + prev.length > 0) +
+        (foraFeitas ? ` · ${plural(foraFeitas, 'já terminada fica', 'já terminadas ficam')} de fora` : '') + '.')
+        : `Nada programado na semana ${f.sem} (${dm(f.de)} a ${dm(f.ate)}) com estas opções e os filtros da barra.`);
+      baixar.disabled = baixarXls.disabled = !tem;
+    };
+    const filtros = filtrosTxt('sit');
+    mostrarDetalhe(
+      cabDetalhe(el('p', { class: 'det-id', text: 'PDF · A4 deitado' }), 'Imprimir a programação da semana'),
+      el('p', { class: 'nota', text: `Protheus de ${br(D.base)} · ${filtros ? 'com os filtros: ' + filtros : 'todas as frotas da lista do PCM'} (a situação e o período da barra não valem aqui)` }),
+      el('fieldset', { class: 'folha-grupo' }, el('legend', { text: 'Semana' }),
+        ...semanas.map((w) => radio('prog-semana', w === f, w.rot, `semana ${w.sem} · ${dm(w.de)} a ${dm(w.ate)}${w.congelada ? ' · congelada' : ''}`, w.C.prog.length,
+          () => { f = w; atualizar(); }))),
+      nota,
+      el('fieldset', { class: 'folha-grupo' }, el('legend', { text: 'Organizar' }),
+        radio('prog-por', IMP_PROG.por === 'dia', 'Dia a dia', 'cada dia com as OS dele e quem faz cada uma', null, () => { IMP_PROG.por = 'dia'; atualizar(); }),
+        radio('prog-por', IMP_PROG.por === 'exec', 'Por executante', 'as OS de cada um na semana, no dia dele (a previsão dele na STL)', null, () => { IMP_PROG.por = 'exec'; atualizar(); }),
+        novaPag),
+      el('fieldset', { class: 'folha-grupo' }, el('legend', { text: 'O que entra' }),
+        marca('feitas', 'As já executadas', 'com a caixa Feita marcada; desmarque para só as que faltam'),
+        marca('sem', 'Com data e sem executante', 'no fim, para escrever quem faz: não contam como programadas'),
+        marca('prev', 'Preventivas', 'à parte, marcadas, sem contar nas OS'),
+        resumoExec),
+      resumo,
+      el('div', { class: 'folha-acoes' }, baixar, baixarXls, aviso));
+    atualizar();
+    baixar.addEventListener('click', () => gerarPDFProg(f, baixar, aviso));
+    baixarXls.addEventListener('click', () => baixarCSVProg(f, baixarXls, aviso));
+  }
+  const nomeFolhaProg = (f, ext) => `programacao-semana-${f.sem}-${f.de}${IMP_PROG.por === 'exec' && ext === 'pdf' ? '-por-executante' : ''}.${ext}`;
+  async function gerarPDFProg(f, botao, aviso) {
+    botao.disabled = true;
+    aviso.textContent = 'Montando o PDF…';
+    try {
+      const JsPDF = await libPDF();
+      const doc = new JsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+      const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 10;
+      const agora = new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+      const TINTA = [17, 24, 39], FRACO = [75, 85, 99], LINHA = [205, 210, 220];
+      const SIT_COR = { A: [[231, 239, 255], [29, 78, 216]], P: [[255, 244, 214], [146, 64, 14]], feita: [[220, 252, 231], [22, 101, 52]], depois: [[241, 243, 247], [75, 85, 99]] };
+      const { prog, prev, sem } = conteudoFolha(f);
+      const porExec = IMP_PROG.por === 'exec', filtros = filtrosTxt('sit');
+      const titulo = `Programação da semana ${f.sem} · ${dm(f.de)} a ${br(f.ate)}`;
+      const nFeitas = prog.filter((x) => x.estado === 'feita').length;
+      const total = txtProg(prog).replace(/^./, (c) => c.toUpperCase()) +
+        (nFeitas ? ` · ${nf.format(nFeitas)} já ${nFeitas === 1 ? 'executada' : 'executadas'}` : '') + maisPrev(prev.length) + txtSem(sem, prog.length + prev.length > 0);
+      // o cabeçalho: na primeira página, inteiro (o que não cabe numa linha é cortado); nas outras, só o título
+      const umaLinha = (txt, larg) => { const l = doc.splitTextToSize(pdfTxt(txt), larg); return l.length > 1 ? l[0].replace(/\s*\S*$/, '') + '...' : l[0] || ''; };
+      let y0 = 23.5;
+      const cabeca = () => {
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.setTextColor(...TINTA);
+        doc.text(pdfTxt(titulo), M, 13);
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(...FRACO);
+        doc.text('Programado por: ______________________', W - M, 13, { align: 'right' });
+        doc.text('Conferido por: ______________________   Data: ____/____/______', W - M, 19.5, { align: 'right' });
+        doc.text(umaLinha(`Protheus de ${br(D.base)} · impressa em ${agora} · ${porExec ? 'por executante' : 'dia a dia'}`, W - 2 * M - 105), M, 18.5);
+        doc.setFontSize(9.5); doc.setTextColor(...TINTA);
+        doc.text(umaLinha(total, W - 2 * M), M, y0);
+        doc.setFontSize(8); doc.setTextColor(...FRACO);
+        if (filtros) { y0 += 4.5; doc.text(umaLinha('Filtros: ' + filtros, W - 2 * M), M, y0); }
+        if (f.congelada) { y0 += 4.5; doc.text(umaLinha(`Semana congelada: as programadas da atualização de ${br(f.congelada.base)}; a situação e o executante são os de hoje.`, W - 2 * M), M, y0); }
+        y0 += 4.5;
+      };
+      const cabCont = () => {
+        if (doc.getCurrentPageInfo().pageNumber === 1) return;
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5); doc.setTextColor(...TINTA);
+        doc.text(pdfTxt(`${titulo} · ${porExec ? 'por executante' : 'dia a dia'}`), M, 9);
+      };
+      cabeca();
+      const quemTxt = (x) => {
+        const o = x.o;
+        if (o.grupo === 'S' || (!o.pessoas.length && o.grupo !== 'T')) return o.espTxt ? 'Especialidade: ' + o.espTxt : '';
+        const gente = quemDaFolha(x, f).filter((p) => p.q).map((p) => nomePDF(p.nome) + (p.q.hp ? ` (${nh.format(p.q.hp)} h)` : '') +
+          (p.dia !== x.dia ? ' - ' + diaCurto(p.dia) : '') + (aponta(p.nome) ? '' : ' - não aponta'));
+        return [...(o.grupo === 'T' ? ['Terceirizada' + (o.espTxt ? ' (' + o.espTxt + ')' : '')] : []), ...gente].join('\n');
+      };
+      const osTxt = (o) => pdfTxt(o.os + '\n' + o.filial + (o.tipo === 'Preventiva' ? '\nPreventiva' : ''));
+      const servTxt = (o) => pdfTxt(`${o.servCod ? o.servCod + ' · ' : ''}${o.servico}` + (o.obs ? '\n' + o.obs.slice(0, 160) + (o.obs.length > 160 ? '...' : '') : ''));
+      const frotaTxt = (o) => pdfTxt(o.frota + (o.equip ? '\n' + o.equip.slice(0, 40) : ''));
+      const cols = porExec
+        ? [['dia', 'Dia', 17], ['os', 'OS', 16], ['frota', 'Frota', 28], ['serv', 'Serviço e observação', 88], ['sit', 'Situação hoje', 24], ['hp', 'Horas prev.', 13],
+          ['junto', 'Junto com', 31], ['ok', 'Feita', 11], ['p3', 'Observação', 49]]
+        : [['os', 'OS', 16], ['frota', 'Frota', 30], ['serv', 'Serviço e observação', 96], ['sit', 'Situação hoje', 24], ['quem', 'Quem faz (horas prev.)', 45],
+          ['ok', 'Feita', 11], ['p3', 'Observação', 55]];
+      // as com data e sem ninguém na STL vão numa tabela à parte, no fim: o dia de cada uma e a coluna para escrever quem faz
+      const COLS_SEM = [['dia', 'Dia', 17], ['os', 'OS', 16], ['frota', 'Frota', 28], ['serv', 'Serviço e observação', 88], ['sit', 'Situação hoje', 24],
+        ['quem', 'Quem faz (escreva)', 44], ['ok', 'Feita', 11], ['p3', 'Observação', 49]];
+      const ESCREVER = new Set(['ok', 'p3']), ESCREVER_SEM = new Set(['quem', 'ok', 'p3']);
+      const grupo = (rot, cor = [226, 232, 240], cs = cols) => ({ [cs[0][0]]: { content: pdfTxt(rot), colSpan: cs.length,
+        styles: { fillColor: cor, textColor: TINTA, fontStyle: 'bold', fontSize: 8.6, cellPadding: { top: 1.8, bottom: 1.8, left: 1.6, right: 1.6 } } } });
+      const GRUPO_SEM = [254, 226, 226];
+      const linhaDia = (x) => ({ _x: x, os: osTxt(x.o), frota: frotaTxt(x.o), serv: servTxt(x.o), sit: pdfTxt(sitFolha(x)), quem: pdfTxt(quemTxt(x)), ok: '', p3: '' });
+      const linhaExec = (x, p) => ({ _x: x, dia: pdfTxt(diaCurto(p.dia)), os: osTxt(x.o), frota: frotaTxt(x.o), serv: servTxt(x.o), sit: pdfTxt(sitFolha(x)),
+        hp: p.q && p.q.hp ? nh.format(p.q.hp) + ' h' : '', junto: pdfTxt([...(x.o.grupo === 'T' && p.q ? ['Terceirizada'] : []),
+          ...x.o.pessoas.filter((q) => !p.q || q.nome !== p.q.nome).map((q) => nomePDF(q.nome))].join('\n')), ok: '', p3: '' });
+      const tabela = (corpo, startY, cs = cols, escrever = ESCREVER) => doc.autoTable({ theme: 'grid', startY, margin: { top: 13, left: M, right: M, bottom: 11 },
+        columns: cs.map(([dataKey, header]) => ({ dataKey, header })), body: corpo, showHead: 'everyPage',
+        rowPageBreak: 'avoid', styles: { font: 'helvetica', fontSize: 7.6, cellPadding: 1.3, lineColor: LINHA, lineWidth: 0.1, textColor: TINTA, valign: 'top', overflow: 'linebreak' },
+        headStyles: { fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold', fontSize: 7.4, valign: 'middle' },
+        columnStyles: Object.fromEntries(cs.map(([k, , w]) => [k, { cellWidth: w, ...(k === 'ok' ? { halign: 'center' } : k === 'hp' ? { halign: 'right' } : {}),
+          ...(escrever.has(k) ? { minCellHeight: 9 } : {}) }])),
+        didParseCell: (d) => {
+          if (d.section === 'head' && escrever.has(d.column.dataKey)) d.cell.styles.fillColor = [100, 116, 139];
+          if (d.section !== 'body' || !d.row.raw || !d.row.raw._x) return;
+          const x = d.row.raw._x, k = d.column.dataKey;
+          const cor = x.estado === 'aberta' ? SIT_COR[x.o.sit] : SIT_COR[x.estado];
+          if (k === 'sit' && cor) { d.cell.styles.fillColor = cor[0]; d.cell.styles.textColor = cor[1]; d.cell.styles.fontStyle = 'bold'; }
+          if (k === 'os' && x.o.tipo === 'Preventiva') d.cell.styles.fontStyle = 'italic';
+        },
+        didDrawCell: (d) => {
+          if (d.section !== 'body' || !d.row.raw || !d.row.raw._x || d.column.dataKey !== 'ok') return;
+          const cx = d.cell.x + d.cell.width / 2, cy = d.cell.y + 1.8;
+          doc.setDrawColor(100, 116, 139); doc.setLineWidth(0.3);
+          doc.rect(cx - 1.9, cy, 3.8, 3.8);
+          // a executada dentro da semana (pelo Protheus) já vem marcada
+          if (d.row.raw._x.estado === 'feita') {
+            doc.setDrawColor(22, 101, 52); doc.setLineWidth(0.5);
+            doc.line(cx - 1.2, cy + 2, cx - 0.3, cy + 3); doc.line(cx - 0.3, cy + 3, cx + 1.3, cy + 0.7);
+          }
+        },
+        didDrawPage: cabCont });
+      const rotSem = (l) => `Com data na semana e sem ninguém na STL · ${contaFolha(l)} — não contam como programadas: escreva quem faz`;
+      const linhaSem = (x) => ({ _x: x, dia: pdfTxt(diaCurto(x.dia)), os: osTxt(x.o), frota: frotaTxt(x.o), serv: servTxt(x.o), sit: pdfTxt(sitFolha(x)),
+        quem: pdfTxt(x.o.espTxt ? 'Especialidade: ' + x.o.espTxt : ''), ok: '', p3: '' });
+      let fez = false;   // já há uma tabela das programadas
+      if (!porExec) {
+        const corpo = [];
+        for (const [dia, l] of d3.groups([...prog, ...prev].sort(ordemFolha), (x) => x.dia)) corpo.push(grupo(`${diaLongo(dia)} · ${contaFolha(l)}`), ...l.map(linhaDia));
+        if (corpo.length) { tabela(corpo, y0); fez = true; }
+      } else {
+        // por executante: cada um com as OS dele, no dia dele; a OS com duas pessoas aparece nas duas
+        const porQuem = new Map();
+        for (const x of [...prog, ...prev]) for (const p of quemDaFolha(x, f)) { if (!porQuem.has(p.nome)) porQuem.set(p.nome, []); porQuem.get(p.nome).push({ x, p }); }
+        const fim = new Set([GRUPO.T, GRUPO.S]);
+        const nomes = [...porQuem.keys()].sort((a, b) => (fim.has(a) - fim.has(b)) || a.localeCompare(b, 'pt'));
+        const blocos = nomes.map((nome) => {
+          const l = porQuem.get(nome).sort((a, b) => a.p.dia.localeCompare(b.p.dia) || ordemFolha(a.x, b.x));
+          const h = d3.sum(l, (y) => (y.p.q ? y.p.q.hp : 0));
+          return [grupo(`${nome} · ${contaFolha(l.map((y) => y.x))}${h ? ` · ${nh.format(h)} h previstas` : ''}`), ...l.map((y) => linhaExec(y.x, y.p))];
+        });
+        if (IMP_PROG.novaPag) blocos.forEach((b, i) => { if (i) doc.addPage(); tabela(b, i ? 13 : y0); });
+        else if (blocos.length) tabela(blocos.flat(), y0);
+        fez = blocos.length > 0;
+      }
+      if (sem.length) {
+        let y = fez ? doc.lastAutoTable.finalY + 6 : y0;
+        if (fez && (y > H - 35 || (porExec && IMP_PROG.novaPag))) { doc.addPage(); y = 13; }
+        tabela([grupo(rotSem(sem), GRUPO_SEM, COLS_SEM), ...sem.map(linhaSem)], y, COLS_SEM, ESCREVER_SEM);
+        fez = true;
+      }
+      // o resumo por executante: a carga da semana de cada um, dia a dia (as corretivas; as preventivas numa coluna à parte)
+      if (!porExec && IMP_PROG.resumo && prog.length + prev.length) {
+        const dias = Array.from({ length: 7 }, (_, i) => iso(t(f.de) + i * DIA));
+        const carga = new Map();
+        for (const x of [...prog, ...prev]) for (const p of quemDaFolha(x, f)) {
+          if (!carga.has(p.nome)) carga.set(p.nome, { nome: p.nome, n: 0, h: 0, prev: 0, d: dias.map(() => 0) });
+          const c = carga.get(p.nome);
+          if (x.o.tipo === 'Preventiva') { c.prev++; continue; }
+          c.n++; c.h += p.q ? p.q.hp : 0;
+          const i = dias.indexOf(p.dia); if (i >= 0) c.d[i]++;
+        }
+        const fim = new Set([GRUPO.T, GRUPO.S]);
+        const linhas = [...carga.values()].sort((a, b) => (fim.has(a.nome) - fim.has(b.nome)) || b.n - a.n || a.nome.localeCompare(b.nome, 'pt'));
+        let y = doc.lastAutoTable.finalY + 8;
+        if (y > H - 40) { doc.addPage(); y = 18; }
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(...TINTA);
+        doc.text('Resumo por executante', M, y);
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...FRACO);
+        doc.text(pdfTxt('as OS corretivas de cada um na semana, no dia dele; a OS com duas pessoas conta nas duas · as preventivas, à parte'), M + 42, y);
+        const vazio = (v) => (v ? nf.format(v) : '-');
+        doc.autoTable({ theme: 'grid', startY: y + 2.5, margin: { top: 13, left: M, right: M, bottom: 11 }, showHead: 'everyPage', rowPageBreak: 'avoid',
+          styles: { font: 'helvetica', fontSize: 7.6, cellPadding: 1.3, lineColor: LINHA, lineWidth: 0.1, textColor: TINTA, halign: 'center' },
+          headStyles: { fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold', fontSize: 7.4, halign: 'center' },
+          head: [['Executante', 'OS', 'Horas prev.', ...dias.map((d) => pdfTxt(diaCurto(d))), 'Preventivas', 'Feitas']],
+          body: linhas.map((c) => [{ content: pdfTxt(c.nome), styles: { halign: 'left' } }, nf.format(c.n), c.h ? nh.format(c.h) + ' h' : '-', ...c.d.map(vazio), vazio(c.prev), '']),
+          columnStyles: { 0: { cellWidth: 62 } }, didDrawPage: cabCont });
+      }
+      const n = doc.getNumberOfPages();
+      for (let p = 1; p <= n; p++) {
+        doc.setPage(p);
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(120, 128, 140);
+        doc.text(pdfTxt(`Painel de OS · Makro · programação do Protheus de ${br(D.base)} (STJ e STL): data programada na semana, com quem faz na STL`), M, H - 5.5);
+        doc.text(`página ${p} de ${n}`, W - M, H - 5.5, { align: 'right' });
+      }
+      const blob = doc.output('blob');
+      const d = await downloadsP;
+      if (!d) throw { code: 'unavailable' };
+      await d.save({ filename: nomeFolhaProg(f, 'pdf'), data: blob });
+      aviso.textContent = `PDF salvo · ${plural(n, 'página', 'páginas')} · ${txtProg(prog)}${maisPrev(prev.length)}${txtSem(sem, false)}.`;
+    } catch (e) { tratarErro(e, aviso); } finally { botao.disabled = false; }
+  }
+  /** A mesma folha em CSV (abre no Excel): uma linha por OS, as programadas e depois as com data e sem executante. */
+  async function baixarCSVProg(f, botao, aviso) {
+    botao.disabled = true;
+    try {
+      const { prog, prev, sem } = conteudoFolha(f);
+      const hv = (v) => (v ? String(v).replace('.', ',') : '');
+      const pela = (x) => (f.congelada ? `Semana congelada (atualização de ${br(f.congelada.base)})` : x.daSTL ? 'Previsão da mão de obra na STL' : 'P. In. Man. (STJ)');
+      const linha = (x, comExec) => [br(x.dia), diaDaSemana(x.dia, DIAS_LONGO), x.o.os, x.o.filial, x.o.tipo, x.o.frota, x.o.equip, x.o.servCod, x.o.servico, x.o.obs,
+        sitFolha(x).replace('\n', ' · '), pela(x), comExec ? 'Sim' : 'Não', x.o.quemTxt, hv(x.o.hPrev), x.o.espTxt, x.estado === 'feita' ? 'Sim' : '', ''];
+      const linhas = [['Dia', 'Dia da semana', 'OS', 'Filial', 'Tipo', 'Frota', 'Equipamento', 'Código do serviço', 'Serviço', 'Observação', 'Situação hoje', 'Data programada pela',
+        'Com executante', 'Executantes', 'Horas previstas', 'Especialidade prevista', 'Feita', 'Anotação'],
+        ...[...prog, ...prev].sort(ordemFolha).map((x) => linha(x, true)), ...sem.map((x) => linha(x, false))];
+      const blob = new Blob(['﻿' + linhas.map((l) => l.map(celulaCSV).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+      const d = await downloadsP;
+      if (!d) throw { code: 'unavailable' };
+      await d.save({ filename: nomeFolhaProg(f, 'csv'), data: blob });
+      aviso.textContent = `Lista salva · ${txtProg(prog)}${maisPrev(prev.length)}${txtSem(sem, false)}.`;
     } catch (e) { tratarErro(e, aviso); } finally { botao.disabled = false; }
   }
 

@@ -411,6 +411,24 @@ A oficina devolver a frota atrasada **não** conta: o que se avalia é a operaç
   como extra programação. A semana sem atualização dentro dela é contada com as
   datas de hoje. Na dica do gráfico e no cartão da Programação, a semana
   congelada diz de qual atualização vieram as programadas.
+- **Imprimir a programação da semana** (02/12/2026, pedido do Mateus). O botão
+  *Imprimir a semana*, no cartão da Programação (e no da próxima semana, quando
+  há algo programado nela), abre a caixa: a semana (a passada, esta, a próxima
+  ou a escolhida na barra, cada uma com quantas tem), dia a dia ou por
+  executante, e o que entra. As OS são as mesmas da conta da Programação
+  (`IND.programacaoDoPeriodo`, com teste): com a data na semana e executante —
+  na semana congelada, as guardadas nela — e a que já tinha terminado antes da
+  semana fica de fora. Dia a dia, cada OS no primeiro dia dela na semana (a
+  P. In. Man. ou a previsão da STL), com quem faz e as horas previstas de cada
+  um; por executante, cada pessoa com as OS dela no dia dela (a previsão dela na
+  STL, se cai na semana), e a OS com duas pessoas aparece nas duas (dá para pôr
+  cada pessoa numa página, para entregar). A executada dentro da semana vem com
+  a caixa *Feita* marcada (dá para deixá-las de fora); as com data e sem
+  ninguém na STL vão numa tabela à parte, no fim, com a coluna para escrever
+  quem faz; as preventivas vão marcadas, contadas à parte. No dia a dia, no fim,
+  o resumo por executante (OS e horas de cada um, dia a dia). A mesma lista sai
+  em CSV para o Excel. Valem os filtros da barra, menos situação e período; sem
+  o CPF de quem abriu.
 - **A barra lateral recolhe** (24/11/2026): o botão no canto do logo deixa o
   menu só com os ícones, e a tela ganha a largura (no tablet deitado, o painel
   passa de 1.048 para 1.216 px). O mesmo botão abre de novo, e a escolha fica

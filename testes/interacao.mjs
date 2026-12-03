@@ -2833,6 +2833,42 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
     legSeq.includes("Fechadas depois da semana") && /Fechadas depois do período\s*1 · 100%/.test(dicaS43) && /Ainda não fechadas\s*0/.test(dicaS43),
     legSeq + " · " + dicaS43.slice(0, 260));
   await mt.mouse.move(2, 2);
+  // (02/12/2026, pedido do Mateus) imprimir a programação da semana: a caixa abre na semana da barra (a 45), com as mesmas
+  // OS da conta — a 100001, pela previsão da STL (quarta, 04/11) —, dia a dia ou por executante, em PDF e na lista do Excel
+  ok("o cartão da Programação tem o Imprimir a semana; o da próxima semana, sem nada programado, não", await mt.isVisible("#pg-topo .imp-prog") && !(await mt.$("#pg-prox .imp-prog")));
+  await mt.click("#pg-topo .imp-prog");
+  await mt.waitForSelector("#detalhe .folha-resumo", { timeout: 5000 });
+  const semImp = await mt.$$eval('#detalhe input[name="prog-semana"]', (v) => v.map((r) => (r.checked ? "* " : "") + r.closest("label").textContent.replace(/\s+/g, " ").trim()));
+  const resImp = async () => (await mt.textContent("#detalhe .folha-resumo")).replace(/\s+/g, " ");
+  const resDia = await resImp();
+  ok("a caixa: a semana passada, esta, a próxima e a da barra (a 45, marcada, com 1 programada); vai sair a 100001 dia a dia",
+    semImp.length === 4 && /^Semana passada/.test(semImp[0]) && /^Esta semana/.test(semImp[1]) && /^Próxima semana/.test(semImp[2]) &&
+    semImp[3] === "* A semana escolhida na barrasemana 45 · 02/11 a 08/111" &&
+    resDia === "Vai sair: semana 45 · 02/11 a 08/11 · dia a dia · 1 OS programada em 1 frota.", semImp.join(" | ") + " · " + resDia);
+  const [dImp] = await Promise.all([mt.waitForEvent("download", { timeout: 20000 }), mt.click('#detalhe button:has-text("Baixar o PDF")')]);
+  const tImp = (await readFile(await dImp.path())).toString("latin1");
+  ok("a programação da semana sai em PDF, com o título, o dia da 100001 e o resumo por executante",
+    tImp.startsWith("%PDF-") && dImp.suggestedFilename() === "programacao-semana-45-2026-11-02.pdf" && tImp.includes("Programação da semana 45 · 02/11 a 08/11/2026") &&
+    tImp.includes("Quarta, 04/11 · 1 OS") && tImp.includes("100001") && tImp.includes("Resumo por executante") && !tImp.includes("00000000191"), dImp.suggestedFilename());
+  await mt.click('#detalhe label:has-text("Por executante")');
+  await mt.waitForTimeout(200);
+  const resExec = await resImp();
+  ok("por executante: o resumo diz, a opção de uma página por pessoa aparece e a do resumo no fim some",
+    resExec === "Vai sair: semana 45 · 02/11 a 08/11 · por executante · 1 OS programada em 1 frota." &&
+    await mt.isVisible('#detalhe label:has-text("Cada executante começa numa página nova")') && !(await mt.isVisible('#detalhe label:has-text("Resumo por executante no fim")')), resExec);
+  const [dImpE] = await Promise.all([mt.waitForEvent("download", { timeout: 20000 }), mt.click('#detalhe button:has-text("Baixar o PDF")')]);
+  const tImpE = (await readFile(await dImpE.path())).toString("latin1");
+  ok("e o PDF por executante: cada um com as OS dele, no dia dele", dImpE.suggestedFilename() === "programacao-semana-45-2026-11-02-por-executante.pdf" &&
+    tImpE.includes("qua 04/11") && tImpE.includes("100001") && !tImpE.includes("Resumo por executante"), dImpE.suggestedFilename());
+  const [dImpX] = await Promise.all([mt.waitForEvent("download", { timeout: 20000 }), mt.click('#detalhe button:has-text("Baixar a lista (Excel)")')]);
+  const lImpX = (await readFile(await dImpX.path())).toString("utf8").split("\r\n");
+  ok("e a lista para o Excel: uma linha por OS, com o dia, de onde veio a data e as colunas para marcar — sem o CPF de quem abriu",
+    dImpX.suggestedFilename() === "programacao-semana-45-2026-11-02.csv" && lImpX.length === 2 &&
+    lImpX[0] === "﻿Dia;Dia da semana;OS;Filial;Tipo;Frota;Equipamento;Código do serviço;Serviço;Observação;Situação hoje;Data programada pela;Com executante;Executantes;Horas previstas;Especialidade prevista;Feita;Anotação" &&
+    lImpX[1].startsWith("04/11/2026;quarta;100001;") && lImpX[1].includes(";Previsão da mão de obra na STL;Sim;") && !lImpX.join("").includes("00000000191"), lImpX.join(" ⏎ "));
+  await mt.click('#detalhe label:has-text("Dia a dia")');
+  await mt.keyboard.press("Escape");
+  await mt.waitForTimeout(200);
   // os Indicadores somam as semanas já fechadas do período, cada uma pela conta da Programação
   await irAba(mt, "indicadores");
   await periodoPronto("Mês anterior");

@@ -109,6 +109,12 @@ nem a equipe, e no site o menu só tem a OS Makro. Regras:
   atualização dentro dela não congela. As contas de programação (`progFin`,
   `doPeriodo`, as listas) passam o índice (`ic`; no painel, `IC`) — conta nova
   também. Nunca editar `D.congeladas` à mão; conta no "Nada a publicar".
+- **Imprimir a programação da semana** (02/12/2026, pedido do Mateus; botão
+  *Imprimir a semana* na Programação, `abrirProgSemana` e `gerarPDFProg` em
+  `painel.js`): as OS vêm de `IND.programacaoDoPeriodo` (as mesmas da conta,
+  com as congeladas; cada uma com o dia dela na semana). Folha nova de
+  programação usa ela, não refaz a escolha. Preventiva vai à parte, sem contar
+  nas OS (`contaFolha`); sem CPF.
 - A aderência semanal é semana a semana pela data de hoje (`progFin`: das
   programadas para a semana, as que terminaram dentro dela) — no gráfico da
   Programação, na Visão geral e nos Indicadores (19/11/2026). O cartão do plano

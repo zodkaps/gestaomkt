@@ -517,6 +517,41 @@ export function semanaCongelada(p, ic) {
   return w ? { base: w.base } : null;
 }
 
+/**
+ * A programação de um período para imprimir (02/12/2026, pedido do Mateus: "quero poder imprimir a programação de OS da
+ * semana"). As OS são as mesmas da conta da Programação (`noPeriodo`, com as semanas congeladas `ic`): `prog`, com a data
+ * no período e executante, e `sem`, com a data no período e ninguém na STL. A programada que já tinha terminado antes do
+ * período fica de fora, como no `progFin` (`antes`). Cada uma vem como { o, dia, daSTL, estado, fim }:
+ *   dia    — o dia dela no período: o guardado na semana congelada; senão a data programada da STJ no período ou a
+ *            primeira previsão da STL nele (`dataProgramadaDe`; `daSTL`: veio da STL);
+ *   estado — "feita": terminou dentro do período (até `fechAte`: encerrada, ou aberta com o fim real lançado);
+ *            "depois": terminou depois dele; "aberta": não terminou. `fim`: o dia em que terminou (`terminouEm`).
+ * Em ordem de dia, de frota (pelo número) e de OS.
+ */
+export function programacaoDoPeriodo(lista, { de, ate, fechAte = ate, ic = null }) {
+  const congelado = (o) => {
+    if (!ic) return "";
+    for (let s = segundaDe(de); s <= ate; s = iso(t(s) + 7 * DIA)) {
+      const w = ic.semanas.get(s), d = w && (w.prog.get(o.k) || w.sem.get(o.k));
+      if (d && d >= de && d <= ate) return d;
+    }
+    return "";
+  };
+  const prog = [], sem = [];
+  for (const o of lista) {
+    const r = noPeriodo(o, de, ate, ic);
+    if (!r.prog && !r.sem) continue;
+    const fim = terminouEm(o);
+    if (r.prog && fim && fim < de) continue;
+    const c = congelado(o), dp = c ? { data: c, daSTL: false } : dataProgramadaDe(o, { de, ate });
+    const estado = !fim ? "aberta" : fim > fechAte ? "depois" : "feita";
+    (r.prog ? prog : sem).push({ o, dia: dp.data, daSTL: dp.daSTL, estado, fim });
+  }
+  const ordem = (a, b) => (a.dia < b.dia ? -1 : a.dia > b.dia ? 1 : 0) || String(a.o.frota).localeCompare(String(b.o.frota), "pt", { numeric: true }) ||
+    String(a.o.os).localeCompare(String(b.o.os), "pt", { numeric: true });
+  return { prog: prog.sort(ordem), sem: sem.sort(ordem) };
+}
+
 // ── o plano guardado na publicação (19/11/2026, pedido do Mateus) ──
 // Os Indicadores somam a aderência de várias semanas, e cada uma pedia baixar a cópia inteira do painel (~600 KB).
 // Na publicação, a linha da versão no índice (meta.importacoes) leva, curto, o plano que ela pode ser chamada a dar:

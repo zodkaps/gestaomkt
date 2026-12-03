@@ -2345,6 +2345,27 @@ titulo("os/indicadores.js — as semanas congeladas (02/12/2026)");
     async (c) => { baixadas.push(c.base); return { D: { ...D1, base: c.base } }; }, "2026-11-25");
   igual("com as cópias de 10, 13, 20 e 24/11 e o export novo de 25/11: congela a semana de 09/11 pela de 13/11 e a de 16/11 pela de 20/11; a de 23/11 não fechou",
     [baixadas, Object.keys(rf.congeladas), rf.congeladas["2026-11-09"].base, rf.falhas], [["2026-11-13", "2026-11-20"], ["2026-11-09", "2026-11-16"], "2026-11-13", 0]);
+
+  // (02/12/2026, pedido do Mateus) a programação da semana para imprimir: as mesmas OS da conta, cada uma com o dia dela
+  const resumo = (r) => ({ prog: r.prog.map((x) => [x.o.k, x.dia, x.daSTL, x.estado, x.fim]), sem: r.sem.map((x) => [x.o.k, x.dia, x.daSTL, x.estado]) });
+  igual("na semana congelada, o dia guardado nela: a 4 (17/11, encerrada depois da semana) e a 1 (18/11, reprogramada depois, ainda aberta); a 2 sem executante; a 3 não",
+    resumo(IND.programacaoDoPeriodo(hoje.map((o, i) => ({ ...o, frota: "F-TESTE", os: String(i + 1) })), { ...s47, ic })),
+    { prog: [["10101|4", "2026-11-17", false, "depois", "2026-11-24"], ["10101|1", "2026-11-18", false, "aberta", ""]], sem: [["10101|2", "2026-11-19", false, "aberta"]] });
+  const sem49 = [
+    { k: "a", frota: "F-2", os: "10", abertura: "2026-11-20", sit: "A", progEm: "2026-12-02", prevs: [], grupo: "I" },
+    { k: "b", frota: "F-10", os: "11", abertura: "2026-11-20", sit: "A", progEm: "", prevs: ["2026-12-03", "2026-12-01"], grupo: "I" },
+    { k: "c", frota: "F-2", os: "9", abertura: "2026-11-25", sit: "A", progEm: "2026-12-02", prevs: [], grupo: "I", fimReal: "2026-12-01" },
+    { k: "d", frota: "F-3", os: "12", abertura: "2026-11-10", sit: "F", fim: "2026-11-27", progEm: "2026-12-01", prevs: [], grupo: "I" },
+    { k: "e", frota: "F-3", os: "13", abertura: "2026-12-01", sit: "A", progEm: "2026-12-01", prevs: ["2026-12-01"], grupo: "I" },
+    { k: "f", frota: "F-4", os: "14", abertura: "2026-11-20", sit: "A", progEm: "2026-12-04", prevs: [], grupo: "S" },
+    { k: "g", frota: "F-2", os: "15", abertura: "2026-11-20", sit: "F", fim: "2026-12-08", progEm: "2026-12-03", prevs: [], grupo: "T" }];
+  const r49 = IND.programacaoDoPeriodo(sem49, { de: "2026-11-30", ate: "2026-12-06", ic });
+  igual("a semana em curso, pelas datas de hoje: a b pela STL (01/12), a c feita (o fim real em 01/12) e a a no 02/12 (a frota pelo número, a OS pelo número), a g encerrada depois; a f sem executante; a d (terminou antes) e a e (só a data da abertura) fora",
+    resumo(r49), { prog: [["b", "2026-12-01", true, "aberta", ""], ["c", "2026-12-02", false, "feita", "2026-12-01"], ["a", "2026-12-02", false, "aberta", ""], ["g", "2026-12-03", false, "depois", "2026-12-08"]],
+      sem: [["f", "2026-12-04", false, "aberta"]] });
+  const x49 = IND.progFin(sem49, { de: "2026-11-30", ate: "2026-12-06", ic });
+  igual("e são as mesmas da conta da Programação: as programadas, as sem executante e as que já tinham terminado antes, de fora",
+    [r49.prog.length, r49.sem.length, x49.n, x49.semExec, x49.antes], [4, 1, 4, 1, 1]);
 }
 
 titulo("sw.js e as páginas — o que funciona sem rede, e o que a página deixa rodar");
