@@ -114,7 +114,10 @@ nem a equipe, e no site o menu só tem a OS Makro. Regras:
   `painel.js`): as OS vêm de `IND.programacaoDoPeriodo` (as mesmas da conta,
   com as congeladas; cada uma com o dia dela na semana). Folha nova de
   programação usa ela, não refaz a escolha. Preventiva vai à parte, sem contar
-  nas OS (`contaFolha`); sem CPF.
+  nas OS (`contaFolha`); sem CPF. A folha é para os funcionários (03/12/2026):
+  simples, a semana executante por executante, sem dividir por dia — o dia a
+  dia fica desligado (`FOLHA_DIA_A_DIA`); o detalhe (situação, horas, código,
+  observação da OS) vai só na lista do Excel.
 - A aderência semanal é semana a semana pela data de hoje (`progFin`: das
   programadas para a semana, as que terminaram dentro dela) — no gráfico da
   Programação, na Visão geral e nos Indicadores (19/11/2026). O cartão do plano
