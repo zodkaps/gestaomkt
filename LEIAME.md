@@ -411,6 +411,26 @@ A oficina devolver a frota atrasada **não** conta: o que se avalia é a operaç
   como extra programação. A semana sem atualização dentro dela é contada com as
   datas de hoje. Na dica do gráfico e no cartão da Programação, a semana
   congelada diz de qual atualização vieram as programadas.
+- **Melhorias visuais e correções** (03/12/2026, pedido do Mateus). A aba
+  **Tratativas** ficou em duas colunas: à esquerda o que foi pedido, quem pediu
+  e há quanto tempo (em destaque o pendente de 3 dias ou mais) e o que o
+  Protheus diz da OS (uma etiqueta, verde quando o Protheus já mostra o pedido
+  feito); à direita os botões — respondendo, o formulário toma a largura toda.
+  No alto, quantos pedidos esperam resposta e há quanto tempo o mais antigo; a
+  busca e o filtro de frota da barra passam a valer na aba (o período, não). As
+  correções: os títulos das tabelas de números (Frotas, Executantes, Avanço e o
+  por executante da Programação) se encavalavam no computador e no tablet — em
+  caixa normal agora, e a palavra que não cabe quebra com hífen; a aderência sem
+  semana fechada no período dizia "sem o período anterior para comparar" (agora
+  "sem número neste período ainda"); o "No Protheus" da tratativa mostrava só a
+  data da STJ (a OS programada pela STL aparecia sem data); a etiqueta da
+  tratativa na lista saía na letra de máquina da coluna OS; e o número dos
+  gráficos de linha ficava riscado pela linha (agora com um contorno da cor do
+  fundo). Os PDFs: a carteira para programar e a folha de conferência no visual
+  da folha da programação (o cabeçalho claro, a letra maior, as linhas
+  alternadas, as faixas de grupo e os quadrados maiores), e o Relatório sem a
+  data e a marca repetidas em cada gráfico (o cabeçalho e o rodapé da página já
+  dizem; a imagem avulsa, que vai para o grupo, continua com elas).
 - **Imprimir a programação da semana** (02/12/2026, pedido do Mateus). O botão
   *Imprimir a semana*, no cartão da Programação (e no da próxima semana, quando
   há algo programado nela), abre a caixa: a semana (a passada, esta, a próxima

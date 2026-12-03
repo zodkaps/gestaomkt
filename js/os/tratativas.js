@@ -4,7 +4,7 @@
 // pedido como alvo (sql/08_tratativas.sql: o banco confere quem pode o quê). Aqui só a conta — montar o estado de
 // cada pedido a partir dos lançamentos — e o formato deles. Quem grava é a tela (js/tela/os.js), direto no banco.
 
-import { progEmReal } from "./indicadores.js";
+import { dataProgramadaDe } from "./indicadores.js";
 
 export const ACOES = {
   reprogramar: { rot: 'Reprogramar', dica: 'mudar a data da programação' },
@@ -99,6 +99,9 @@ export function noProtheus(t, o, cancelada = false) {
   if (t.acao === 'reprogramar' && t.para && (o.progEm === t.para || (o.prevs || []).includes(t.para)))
     return { txt: 'programada para ' + dm(t.para) + ' no Protheus', feito: true };
   // (02/12/2026) a P. In. Man. no dia da abertura não é programação (da semana de 23/11 em diante: IND.progEmReal)
-  return { txt: (o.sit === 'P' ? 'aberta, aguardando liberação' : 'aberta') + (progEmReal(o) ? ' · programada para ' + dm(o.progEm) : ''), feito: false };
+  // (03/12/2026) a data que programa a OS, como a coluna e a ficha (IND.dataProgramadaDe): a da STJ ou, sem ela, a
+  // previsão da STL — antes a OS programada só pela STL aparecia "aberta", sem data
+  const dp = dataProgramadaDe(o);
+  return { txt: (o.sit === 'P' ? 'aberta, aguardando liberação' : 'aberta') + (dp.data ? ' · programada para ' + dm(dp.data) + (dp.daSTL ? ' (STL)' : '') : ''), feito: false };
 }
 const dm = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '');

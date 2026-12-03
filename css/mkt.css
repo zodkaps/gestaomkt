@@ -106,7 +106,8 @@
   --sombra: 0 1px 2px rgba(49, 58, 70, .05), 0 4px 18px rgba(49, 58, 70, .07);
   --sombra-cartao: 0 1px 2px rgba(49, 58, 70, .04), 0 2px 12px rgba(49, 58, 70, .06);
 }
-:root[data-tema="claro"] body { font-family: "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+:root[data-tema="claro"] body { font-family: "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --fonte-texto: "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 /* Cartões: a sombra macia separa do fundo. Em :where(), sem peso nenhum,
    para não passar por cima de quem já usa box-shadow (a faixa da preventiva,
    o cartão marcado). */
@@ -145,6 +146,9 @@ body {
   background: var(--fundo);
   color: var(--texto);
   font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* (03/12/2026) a fonte do texto, para quem está dentro de algo em outra fonte (a etiqueta da tratativa na coluna OS,
+     que é de máquina) voltar a ela — passa para dentro do painel de OS, que é uma área isolada */
+  --fonte-texto: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   -webkit-text-size-adjust: 100%;
 }
 

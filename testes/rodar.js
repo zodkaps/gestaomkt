@@ -2214,6 +2214,11 @@ titulo("os/tratativas.js — o supervisor pede, quem atualiza o painel trata (26
       TR.noProtheus({ acao: "trocar" }, { sit: "P", progEm: "" }), TR.noProtheus({ acao: "excluir" }, null, true), TR.noProtheus({ acao: "finalizar" }, null)],
     [{ txt: "encerrada no Protheus em 27/11", feito: true }, { txt: "programada para 28/11 no Protheus", feito: true }, { txt: "aberta, aguardando liberação", feito: false },
       { txt: "cancelada no Protheus", feito: true }, { txt: "não está no painel", feito: false }]);
+  // (03/12/2026) a OS programada só pela previsão da STL diz a data dela, marcada — antes saía "aberta", sem data
+  igual("e a OS programada só pela STL: aberta, programada para a data da previsão (STL)",
+    [TR.noProtheus({ acao: "trocar" }, { sit: "A", abertura: "2026-11-20", progEm: "", prevs: ["2026-12-04"] }),
+      TR.noProtheus({ acao: "trocar" }, { sit: "A", abertura: "2026-11-20", progEm: "2026-12-02", prevs: ["2026-12-04"] })],
+    [{ txt: "aberta · programada para 04/12 (STL)", feito: false }, { txt: "aberta · programada para 02/12", feito: false }]);
   igual("a fita do site ignora as tratativas: nenhuma atividade nasce delas", ev.reconstruir(fita).atividade.size, 0);
   // as duas cópias da política (o 08 e o servidor de mentira) e a chave do config
   const cfgT = await import("../js/config.js");

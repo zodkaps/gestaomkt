@@ -288,6 +288,11 @@ Mudou arquivo em `js/`? Acrescentar em `sw.js` (lista e versão) — o
   Indicadores, só o que nenhuma outra aba mostra. Número novo vai para a aba
   dele, não para três.
 - CSV sai por `celulaCSV` (`js/texto.js`), que não deixa célula virar fórmula.
+- Número escrito sobre o gráfico de linha leva `halo: true` no `txt` (o contorno da cor
+  do fundo; 03/12/2026): a linha não risca o texto. Título de coluna das tabelas de
+  números (`.bt-cab`) em caixa normal: em maiúsculas espaçadas ele vazava da coluna.
+  Texto que precisa da fonte do site dentro de algo em outra fonte usa
+  `var(--fonte-texto)` (definida no `body`, passa para a área isolada).
 - O `append`/`replaceChildren` do navegador escreve na tela o `null` (e o
   `false`) que recebe — a dica dos gráficos terminava em "null" (01/12/2026). O
   `el()` pula os nulos dos filhos; na chamada do navegador, o condicional vai

@@ -774,8 +774,14 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
   const maiusc = (x) => (x ? x[0].toUpperCase() + x.slice(1) : x);
 
   // ── os gráficos (d3) ──
-  const txt = (sel, x, y, s, o = {}) => sel.append('text').attr('x', x).attr('y', y).attr('dy', o.dy ?? '0.32em').attr('text-anchor', o.anchor || 'start')
-    .style('font-size', (o.tam || 11) + 'px').style('fill', o.cor || 'var(--fraco)').style('font-weight', o.peso || null).style('font-variant-numeric', 'tabular-nums').text(s);
+  // (03/12/2026) `halo`: um contorno da cor do fundo em volta do número que fica sobre o gráfico (o de linha): a linha que
+  // passa por ele (a tendência tracejada, a das novas e encerradas) não risca mais o texto
+  const txt = (sel, x, y, s, o = {}) => {
+    const t = sel.append('text').attr('x', x).attr('y', y).attr('dy', o.dy ?? '0.32em').attr('text-anchor', o.anchor || 'start')
+      .style('font-size', (o.tam || 11) + 'px').style('fill', o.cor || 'var(--fraco)').style('font-weight', o.peso || null).style('font-variant-numeric', 'tabular-nums').text(s);
+    if (o.halo) t.style('paint-order', 'stroke').style('stroke', 'var(--papel)').style('stroke-width', '3.5px').style('stroke-linejoin', 'round');
+    return t;
+  };
   const medidor = (svg, tam) => { const m = svg.append('text').style('font-size', tam + 'px'); return { w: (s) => (m.text(s), m.node().getComputedTextLength()), fim: () => m.remove() }; };
 
   // a barra (v8, 05/11/2026): a ponta, onde está o número, com 4px redondos; a base reta, no eixo
@@ -1609,7 +1615,10 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     const nomeAnt = pa.desde === pa.ate ? dma(pa.desde) : `${dma(pa.desde)} a ${dma(pa.ate)}`;
     // a comparação: a seta, "melhor" ou "pior" escrito (a cor nunca sozinha) e o número de antes
     const compara = (agora, antes, melhor, fmt) => {
-      if (agora == null || antes == null) return el('span', { class: 'comp', text: 'sem o período anterior para comparar' });
+      // (03/12/2026) sem o número de agora (a aderência sem semana fechada no período), não há o que comparar — e a culpa
+      // não é do período anterior
+      if (agora == null) return el('span', { class: 'comp', text: 'sem número neste período ainda' });
+      if (antes == null) return el('span', { class: 'comp', text: 'sem o período anterior para comparar' });
       const d = agora - antes;
       if (Math.abs(d) < 1e-9) return el('span', { class: 'comp', text: `igual ao período anterior (${fmt(antes)})` });
       const bom = melhor === 'mais' ? d > 0 : melhor === 'menos' ? d < 0 : null;
@@ -2256,7 +2265,8 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     el('button', { type: 'button', 'aria-pressed': String(escSerie(sel) === kk), text: rot, on: { click: () => { V.serie = kk; desenhar(); } } })));
   /** A comparação com o período anterior: a seta, "melhor" ou "pior" escrito (a cor nunca sozinha) e o número de antes. */
   function comparacao(agora, antes, melhor, fmt = (v) => nf.format(v), rotAnt = 'o período anterior') {
-    if (agora == null || antes == null) return el('span', { class: 'comp', text: 'sem o período anterior para comparar' });
+    if (agora == null) return el('span', { class: 'comp', text: 'sem número neste período ainda' });
+    if (antes == null) return el('span', { class: 'comp', text: 'sem o período anterior para comparar' });
     const d = agora - antes;
     if (Math.abs(d) < 1e-9) return el('span', { class: 'comp', text: `igual ao anterior (${fmt(antes)})`, title: rotAnt });
     const bom = melhor === 'mais' ? d > 0 : melhor === 'menos' ? d < 0 : null;
@@ -2379,7 +2389,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
         const y = sy(l[k]);
         g.append('rect').attr('x', cx(i) - 6.5).attr('y', y - 6.5).attr('width', 13).attr('height', 13).attr('rx', 6.5).style('fill', 'var(--papel)');
         g.append('rect').attr('x', cx(i) - 4.5).attr('y', y - 4.5).attr('width', 9).attr('height', 9).attr('rx', 4.5).style('fill', cor);
-        txt(g, cx(i), y - 15, fmt(l[k]), { anchor: 'middle', cor: 'var(--texto)', peso: 700, tam: 11.5 });
+        txt(g, cx(i), y - 15, fmt(l[k]), { anchor: 'middle', cor: 'var(--texto)', peso: 700, tam: 11.5, halo: true });
       }
       const [forte, fraco] = nomes(l);
       txt(g, cx(i), base + 15, forte, { anchor: 'middle', cor: 'var(--fraco)', peso: 650, tam: 11 });
@@ -2420,7 +2430,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
       g.append('rect').attr('x', x - 6.5).attr('y', y - 6.5).attr('width', 13).attr('height', 13).attr('rx', 6.5).style('fill', 'var(--papel)');
       g.append('rect').attr('x', x - 4.5).attr('y', y - 4.5).attr('width', 9).attr('height', 9).attr('rx', 4.5).style('fill', cor);
     };
-    const num = (g, x, y, v, cls) => txt(g, x, y, nf.format(v), { anchor: 'middle', cor: 'var(--texto)', peso: 700, tam: 11.5 }).attr('class', cls);
+    const num = (g, x, y, v, cls) => txt(g, x, y, nf.format(v), { anchor: 'middle', cor: 'var(--texto)', peso: 700, tam: 11.5, halo: true }).attr('class', cls);
     linhas.forEach((l, i) => {
       const g = svg.append('g').attr('class', 'col'), x = cx(i);
       g.append('rect').attr('x', passo * i).attr('y', 0).attr('width', passo).attr('height', H).style('fill', 'transparent');
@@ -3405,18 +3415,23 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     const [r, g, b] = m.slice(1).map((x) => parseInt(x, 16));
     return 0.299 * r + 0.587 * g + 0.114 * b < 128;
   }
-  function cabecalhoImg(c, cor, titulo, subL, pad, W, H, logo = null) {
+  // (03/12/2026) `marca`: a data de atualização e a marca do pé. A imagem avulsa (a que vai para o grupo) leva; a do
+  // Relatório em PDF não — o cabeçalho e o rodapé da página já dizem, e repetidas em cada gráfico pesavam a folha
+  function cabecalhoImg(c, cor, titulo, subL, pad, W, H, logo = null, marca = true) {
     const f = cor('--fonte');
-    c.fillStyle = cor('--texto'); c.font = `700 19px ${f}`; c.fillText(titulo, pad, pad + 16, W - pad * 2 - 160);
-    c.textAlign = 'right'; c.fillStyle = cor('--marca') || cor('--texto');
-    c.font = `700 12px ${f}`; c.fillText('Data de atualização', W - pad, pad + 6);
-    c.font = `800 15px ${f}`; c.fillText(br(D.base), W - pad, pad + 24);
-    c.textAlign = 'left';
+    c.fillStyle = cor('--texto'); c.font = `700 19px ${f}`; c.fillText(titulo, pad, pad + 16, W - pad * 2 - (marca ? 160 : 0));
+    if (marca) {
+      c.textAlign = 'right'; c.fillStyle = cor('--marca') || cor('--texto');
+      c.font = `700 12px ${f}`; c.fillText('Data de atualização', W - pad, pad + 6);
+      c.font = `800 15px ${f}`; c.fillText(br(D.base), W - pad, pad + 24);
+      c.textAlign = 'left';
+    }
     c.fillStyle = cor('--muito-fraco'); c.font = `12px ${f}`; subL.forEach((l, i) => c.fillText(l, pad, pad + 38 + i * 16));
+    if (!marca) return;
     c.font = `11px ${f}`; c.fillText('Painel de OS · Makro', pad, H - 14);
     if (logo) { const h = 14, w = (h * logo.width) / logo.height; c.drawImage(logo, W - pad - w, H - 14 - h + 3, w, h); }
   }
-  async function imagemDoCartao(card, { minW = 760 } = {}) {
+  async function imagemDoCartao(card, { minW = 760, marca = true } = {}) {
     const cor = corCss(), f = cor('--fonte');
     const svgs = [...card.querySelectorAll('.graf svg')].filter((x) => x.getClientRects().length);
     const blocos = kpisDoCartao(card);
@@ -3459,7 +3474,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     const yLeg = yQ + hQ + (blocos.length ? 4 : 0) + hConta + hTabs, y0 = yLeg + linhasLeg.length * 20 + (linhasLeg.length ? 12 : 0);
     const H = Math.ceil(y0 + partes.reduce((s2, p) => s2 + p.h + 12 + (p.rot ? 30 : 0), 0) + 36);
     const { tela, c } = novaTela(W, H, cor);
-    cabecalhoImg(c, cor, titulo, subL, pad, W, H, await logoMakro(fundoEscuro(cor)));
+    cabecalhoImg(c, cor, titulo, subL, pad, W, H, marca ? await logoMakro(fundoEscuro(cor)) : null, marca);
     if (verL.length) {
       const bom = verEl.classList.contains('bom'), ruim = verEl.classList.contains('ruim');
       c.fillStyle = cor(bom ? '--finalizada-f' : ruim ? '--alerta-f' : '--papel2'); retRedondo(c, pad, yV, W - pad * 2, hV - 10, 8);
@@ -3703,11 +3718,11 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     fr.readAsDataURL(blob);
   });
   /** Desenha cada aba na largura dada, no tema claro, e guarda a imagem de cada cartão; depois volta tudo como estava. */
-  async function capturar(lista, largura, aviso, minW = 760) {
+  async function capturar(lista, largura, aviso, minW = 760, marca = true) {
     // o tema claro é do site (as cores de base vêm dele): quem abre o painel empresta, só durante a captura
-    return temaClaro ? temaClaro(() => capturarJa(lista, largura, aviso, minW)) : capturarJa(lista, largura, aviso, minW);
+    return temaClaro ? temaClaro(() => capturarJa(lista, largura, aviso, minW, marca)) : capturarJa(lista, largura, aviso, minW, marca);
   }
-  async function capturarJa(lista, largura, aviso, minW) {
+  async function capturarJa(lista, largura, aviso, minW, marca) {
     const pg = raiz.querySelector('.pg'), abaAntes = V.aba, y = scrollY, larguraAntes = pg.style.maxWidth;
     const out = [];
     pg.style.maxWidth = largura + 'px';
@@ -3720,7 +3735,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
         for (const q of sels) {
           const card = raiz.querySelector(q);
           if (!card || !card.getClientRects().length) continue;
-          try { const r = await imagemDoCartao(card, { minW }); out.push({ secao, titulo: r.titulo, ...(await abrirImagem(r.blob)) }); }
+          try { const r = await imagemDoCartao(card, { minW, marca }); out.push({ secao, titulo: r.titulo, ...(await abrirImagem(r.blob)) }); }
           catch (e) { if (!(e && e.message === 'vazio')) throw e; }
         }
       }
@@ -3743,7 +3758,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     try {
       const JsPDF = await libPDF();
       const { sel, linhas } = rotRelatorio();
-      const imgs = await capturar(REL, 860, aviso);
+      const imgs = await capturar(REL, 860, aviso, 760, false);
       if (!imgs.length) throw new Error('nada para pôr no relatório com estes filtros');
       aviso.textContent = 'Montando o PDF…';
       const doc = new JsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
@@ -4070,7 +4085,8 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
         cab(false);
         const ganchos = (fixas) => ({
           didParseCell: (d) => {
-            if (d.section === 'head' && d.column.index >= fixas) d.cell.styles.fillColor = [100, 116, 139];
+            // (03/12/2026) as colunas para escrever num tom diferente do cabeçalho claro
+            if (d.section === 'head' && d.column.index >= fixas) d.cell.styles.fillColor = [226, 232, 240];
             if (d.section !== 'body' || !d.row.raw || !d.row.raw._o) return;
             const o = d.row.raw._o;
             if (d.column.dataKey === 'sit' && SIT_COR[o.sit]) { d.cell.styles.fillColor = SIT_COR[o.sit][0]; d.cell.styles.textColor = SIT_COR[o.sit][1]; d.cell.styles.fontStyle = 'bold'; }
@@ -4078,16 +4094,18 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
           },
           didDrawCell: (d) => {
             if (d.section === 'body' && d.row.raw && d.row.raw._o && d.column.dataKey === 'ok') {
-              doc.setDrawColor(100, 116, 139); doc.setLineWidth(0.3);
-              doc.rect(d.cell.x + d.cell.width / 2 - 1.9, d.cell.y + 1.8, 3.8, 3.8);
+              doc.setDrawColor(71, 85, 105); doc.setLineWidth(0.35);
+              doc.rect(d.cell.x + d.cell.width / 2 - 2.2, d.cell.y + (d.cell.height - 4.4) / 2, 4.4, 4.4);
             }
           },
           didDrawPage: () => { if (doc.getCurrentPageInfo().pageNumber > inicio) cab(true); },
         });
+        // (03/12/2026) o visual da folha da programação: o cabeçalho claro, a letra maior, as linhas alternadas
         const comum = { theme: 'grid', margin: { top: 14, left: M, right: M, bottom: 12 }, rowPageBreak: 'avoid',
-          styles: { font: 'helvetica', fontSize: 7.8, cellPadding: 1.3, lineColor: LINHA, lineWidth: 0.1, textColor: TINTA, valign: 'top', overflow: 'linebreak' },
-          headStyles: { fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold', fontSize: 7.5, valign: 'middle' } };
-        const grupo = (rot, n, cols) => ({ os: { content: pdfTxt(`${rot} · ${nf.format(n)}`), colSpan: cols.length, styles: { fillColor: [241, 243, 247], fontStyle: 'bold', fontSize: 8.2 } } });
+          styles: { font: 'helvetica', fontSize: 8.3, cellPadding: 1.7, lineColor: [215, 220, 228], lineWidth: 0.12, textColor: TINTA, valign: 'middle', overflow: 'linebreak' },
+          headStyles: { fillColor: [241, 243, 247], textColor: TINTA, fontStyle: 'bold', fontSize: 8, valign: 'middle' }, alternateRowStyles: { fillColor: [248, 249, 251] } };
+        const grupo = (rot, n, cols) => ({ os: { content: pdfTxt(`${rot} · ${nf.format(n)}`), colSpan: cols.length,
+          styles: { fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold', fontSize: 8.8, cellPadding: { top: 2, bottom: 2, left: 2.2, right: 2.2 } } } });
         let y = t + 15;
         // as para fechar
         if (fl.lib.length + fl.pend.length) {
@@ -4125,7 +4143,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
       for (let p = 1; p <= n; p++) {
         doc.setPage(p);
         doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(120, 128, 140);
-        doc.text(pdfTxt(`Painel de OS · Makro · dados do Protheus de ${br(D.base)} (STJ e STL) · confira no Protheus antes de fechar`), M, H - 6);
+        doc.text(pdfTxt(`Makro · Carteira de OS · Protheus de ${br(D.base)} (STJ e STL) · confira no Protheus antes de fechar`), M, H - 6);
         doc.text(`página ${p} de ${n}`, W - M, H - 6, { align: 'right' });
       }
       const blob = doc.output('blob');
@@ -4158,7 +4176,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
       const doc = new JsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
       const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 10;
       const agora = new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
-      const TINTA = [17, 24, 39], FRACO = [75, 85, 99], LINHA = [205, 210, 220];
+      const TINTA = [17, 24, 39], FRACO = [75, 85, 99];
       const SIT_COR = { A: [[231, 239, 255], [29, 78, 216]], P: [[255, 244, 214], [146, 64, 14]] };
       const nOS = d3.sum(lista, (x) => x.n.os), nPrev = d3.sum(lista, (x) => x.n.prev);
       const cabPag = () => {
@@ -4180,14 +4198,15 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
         { dataKey: 'nota', header: 'Anotação' }];
       const larg = { os: 14, serv: 62, sit: 18, ab: 16, datas: 27, quem: 36, outros: 18, sinais: 32, feita: 11, canc: 13, manter: 11, nota: 19 };
       const CAIXAS = new Set(['feita', 'canc', 'manter']);
+      // (03/12/2026) a frota numa faixa escura, como as faixas da folha da programação
       const cabFrota = (fl) => ({ os: { content: pdfTxt(`${fl.f}${fl.equip ? ' · ' + fl.equip : ''}   ${contaFrota(fl)}`), colSpan: cols.length,
-        styles: { fillColor: [226, 232, 240], textColor: TINTA, fontStyle: 'bold', fontSize: 8.4, cellPadding: { top: 1.8, bottom: 1.8, left: 1.6, right: 1.6 } } } });
+        styles: { fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold', fontSize: 8.6, cellPadding: { top: 2, bottom: 2, left: 2, right: 2 } } } });
       const tabela = (corpo, startY) => doc.autoTable({ theme: 'grid', startY, margin: { top: 13, left: M, right: M, bottom: 11 }, columns: cols, body: corpo, showHead: 'everyPage',
-        rowPageBreak: 'avoid', styles: { font: 'helvetica', fontSize: 6.9, cellPadding: 1.2, lineColor: LINHA, lineWidth: 0.1, textColor: TINTA, valign: 'top', overflow: 'linebreak' },
-        headStyles: { fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold', fontSize: 6.8, valign: 'middle' },
+        rowPageBreak: 'avoid', styles: { font: 'helvetica', fontSize: 7.1, cellPadding: 1.3, lineColor: [215, 220, 228], lineWidth: 0.12, textColor: TINTA, valign: 'top', overflow: 'linebreak' },
+        headStyles: { fillColor: [241, 243, 247], textColor: TINTA, fontStyle: 'bold', fontSize: 7, valign: 'middle' }, alternateRowStyles: { fillColor: [248, 249, 251] },
         columnStyles: Object.fromEntries(Object.entries(larg).map(([k, w]) => [k, { cellWidth: w, ...(CAIXAS.has(k) ? { halign: 'center' } : {}) }])),
         didParseCell: (d) => {
-          if (d.section === 'head' && CAIXAS.has(d.column.dataKey)) d.cell.styles.fillColor = [100, 116, 139];
+          if (d.section === 'head' && CAIXAS.has(d.column.dataKey)) d.cell.styles.fillColor = [226, 232, 240];
           if (d.section !== 'body' || !d.row.raw || !d.row.raw._o) return;
           const o = d.row.raw._o, k = d.column.dataKey;
           if (k === 'sit' && SIT_COR[o.sit]) { d.cell.styles.fillColor = SIT_COR[o.sit][0]; d.cell.styles.textColor = SIT_COR[o.sit][1]; d.cell.styles.fontStyle = 'bold'; }
@@ -4196,8 +4215,8 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
         },
         didDrawCell: (d) => {
           if (d.section === 'body' && d.row.raw && d.row.raw._o && CAIXAS.has(d.column.dataKey)) {
-            doc.setDrawColor(100, 116, 139); doc.setLineWidth(0.3);
-            doc.rect(d.cell.x + d.cell.width / 2 - 1.9, d.cell.y + 1.6, 3.8, 3.8);
+            doc.setDrawColor(71, 85, 105); doc.setLineWidth(0.35);
+            doc.rect(d.cell.x + d.cell.width / 2 - 2.1, d.cell.y + 1.6, 4.2, 4.2);
           }
         },
         didDrawPage: cabPag });
@@ -4210,8 +4229,8 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
       doc.text('Resumo por frota', M, y);
       const soma = (k) => d3.sum(lista, (x) => x.n[k]);
       doc.autoTable({ theme: 'grid', startY: y + 2.5, margin: { top: 13, left: M, right: M, bottom: 11 }, showHead: 'everyPage', rowPageBreak: 'avoid',
-        styles: { font: 'helvetica', fontSize: 7.4, cellPadding: 1.3, lineColor: LINHA, lineWidth: 0.1, textColor: TINTA },
-        headStyles: { fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold', fontSize: 7.2 },
+        styles: { font: 'helvetica', fontSize: 7.6, cellPadding: 1.4, lineColor: [215, 220, 228], lineWidth: 0.12, textColor: TINTA },
+        headStyles: { fillColor: [241, 243, 247], textColor: TINTA, fontStyle: 'bold', fontSize: 7.4 }, alternateRowStyles: { fillColor: [248, 249, 251] },
         head: [['Frota', 'Equipamento', 'OS na lista', 'Liberadas', 'Aguardando', 'Preventivas', 'Com sinal de feita', 'Repetidas', 'Mais de 90 dias', 'Encerradas', 'Canceladas', 'Mantidas']],
         body: [...lista.map((fl) => [fl.f, pdfTxt(fl.equip), fl.n.os, fl.n.lib, fl.n.pend, fl.n.prev, fl.n.forte, fl.n.rep, fl.n.v90, '', '', '']),
           [{ content: 'Total', styles: { fontStyle: 'bold' } }, '', nOS, soma('lib'), soma('pend'), soma('prev'), soma('forte'), soma('rep'), soma('v90'), '', '', '']],
@@ -4221,7 +4240,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
       for (let p = 1; p <= n; p++) {
         doc.setPage(p);
         doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(120, 128, 140);
-        doc.text(pdfTxt(`Painel de OS · Makro · dados do Protheus de ${br(D.base)} (STJ e STL) · confira no Protheus antes de encerrar ou cancelar`), M, H - 5.5);
+        doc.text(pdfTxt(`Makro · Carteira para conferência · Protheus de ${br(D.base)} (STJ e STL) · confira no Protheus antes de encerrar ou cancelar`), M, H - 5.5);
         doc.text(`página ${p} de ${n}`, W - M, H - 5.5, { align: 'right' });
       }
       const blob = doc.output('blob');
@@ -4728,6 +4747,10 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
       t.texto || t.para ? el('small', { text: (t.para ? 'para ' + br(t.para) + (t.texto ? ': ' : '') : '') + t.texto }) : null,
       t.resposta ? el('small', { text: (t.situacao === 'recusada' ? 'Justificativa: ' : '') + t.resposta }) : null))));
   }
+  // (03/12/2026, pedido do Mateus: melhorias visuais na aba) o pedido em duas colunas: à esquerda o que foi pedido, quem
+  // pediu e há quanto tempo, e o que o Protheus diz da OS; à direita os botões. Ao responder, o formulário toma a largura.
+  const idadeDe = (ts) => { const d = Math.floor((Date.now() - Date.parse(ts)) / DIA); return !Number.isFinite(d) ? '' : d <= 0 ? 'hoje' : d === 1 ? 'ontem' : `há ${nf.format(d)} dias`; };
+  const diasDesde = (ts) => { const d = (Date.now() - Date.parse(ts)) / DIA; return Number.isFinite(d) ? d : 0; };
   /** Um pedido na aba: a OS, o que foi pedido, o que o Protheus diz dela agora, a situação e o que dá para fazer. */
   function cartaoTrat(t) {
     const o = OS_POR_K.get(t.k) || null;
@@ -4737,16 +4760,17 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     const li = el('li', { class: 'trat t-' + t.situacao, 'data-id': t.id });
     const osBt = o ? el('button', { type: 'button', class: 'trat-os', text: 'OS ' + t.os, title: 'Abrir a ficha da OS', on: { click: () => abrirDetalhe(o) } })
       : el('b', { class: 'trat-os', text: 'OS ' + t.os });
-    const sitTxt = t.situacao === 'pendente' ? 'Pendente' : `${TR.SITUACOES[t.situacao]} por ${t.por} em ${dataHora(t.em)}`;
     // a resposta: um formulário no próprio cartão (confirmar com a nota, recusar com a justificativa, cancelar, reabrir)
     const form = (tipo) => {
       formTrat = true;
+      li.classList.add('respondendo');
       const obrig = tipo === 'trat_recusada', so = tipo === 'trat_cancelada' || tipo === 'trat_reaberta';
       const ta = so ? null : el('textarea', { rows: '2', maxlength: String(TR.MAX_TEXTO), 'aria-label': obrig ? 'Justificativa' : 'Observação',
         placeholder: obrig ? 'Por que não dá para fazer (obrigatório)' : 'O que foi feito, se quiser (opcional)' });
       const rotOk = { trat_feita: 'Confirmar: feita', trat_recusada: 'Recusar o pedido', trat_cancelada: 'Sim, cancelar o pedido', trat_reaberta: 'Sim, reabrir' }[tipo];
       const ok = el('button', { type: 'button', class: 'botao prim', text: rotOk });
-      const volta = el('button', { type: 'button', class: 'botao', text: 'Voltar', on: { click: () => { formTrat = false; msg.textContent = ''; pintarAcoes(); if (tratEsperando) { tratEsperando = false; desenhar(); } } } });
+      const volta = el('button', { type: 'button', class: 'botao', text: 'Voltar', on: { click: () => { formTrat = false; msg.textContent = ''; li.classList.remove('respondendo'); pintarAcoes();
+        if (tratEsperando) { tratEsperando = false; desenhar(); } } } });
       ok.addEventListener('click', async () => {
         if (obrig && !ta.value.trim()) { msg.textContent = 'Escreva a justificativa da recusa.'; ta.focus(); return; }
         const gravou = await gravarTrat([TR.resposta(t.id, tipo, ta ? ta.value : '')], msg, [ok, volta]);
@@ -4760,24 +4784,34 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     const pintarAcoes = () => acoes.replaceChildren(...[
       trat.podeTratar && t.situacao === 'pendente' ? bt('Confirmar: feita', () => form('trat_feita'), 'botao prim') : null,
       trat.podeTratar && t.situacao === 'pendente' ? bt('Recusar', () => form('trat_recusada')) : null,
-      t.pedidaPor === trat.quem && t.situacao === 'pendente' ? bt('Cancelar o pedido', () => form('trat_cancelada')) : null,
-      trat.podeTratar && (t.situacao === 'feita' || t.situacao === 'recusada') ? bt('Reabrir', () => form('trat_reaberta')) : null].filter(Boolean));
+      t.pedidaPor === trat.quem && t.situacao === 'pendente' ? bt('Cancelar o pedido', () => form('trat_cancelada'), 'botao leve') : null,
+      trat.podeTratar && (t.situacao === 'feita' || t.situacao === 'recusada') ? bt('Reabrir', () => form('trat_reaberta'), 'botao leve') : null].filter(Boolean));
     pintarAcoes();
+    // há quanto tempo: o pendente de 3 dias ou mais fica em destaque
+    const velho = t.situacao === 'pendente' && diasDesde(t.pedidaEm) >= 3;
+    const sit = t.situacao === 'pendente' ? null : el('p', { class: 'trat-sit s-' + t.situacao }, el('b', { text: `${TR.SITUACOES[t.situacao]} por ${t.por} em ${dataHora(t.em)}` }),
+      t.resposta ? el('span', { class: 'trat-resp', text: (t.situacao === 'recusada' ? ' · Justificativa: ' : ' · ') + t.resposta }) : null);
     li.append(
-      el('div', { class: 'trat-cab' }, el('span', { class: 'trat-acao a-' + t.acao, text: TR.ACOES[t.acao].rot }), osBt,
-        el('span', { class: 'trat-frota', text: [t.frota, t.servico].filter(Boolean).join(' · ') })),
-      ...(t.texto || t.para ? [el('p', { class: 'trat-texto' }, t.para ? el('b', { text: 'Para ' + br(t.para) + (t.texto ? ': ' : '') }) : null, t.texto || null)] : []),
-      el('p', { class: 'trat-linha' }, el('span', { text: `Pedida por ${t.pedidaPor} em ${dataHora(t.pedidaEm)}` }),
-        el('span', { class: 'trat-protheus' + (np.feito ? ' feito' : '') }, 'No Protheus: ' + np.txt)),
-      el('p', { class: 'trat-sit s-' + t.situacao }, el('b', { text: sitTxt }),
-        t.resposta ? el('span', { class: 'trat-resp', text: (t.situacao === 'recusada' ? ' · Justificativa: ' : ' · ') + t.resposta }) : null),
-      acoes, msg);
+      el('div', { class: 'trat-corpo' },
+        el('div', { class: 'trat-cab' }, el('span', { class: 'trat-acao a-' + t.acao, text: TR.ACOES[t.acao].rot }), osBt,
+          el('span', { class: 'trat-frota', text: [t.frota, t.servico].filter(Boolean).join(' · ') })),
+        ...(t.texto || t.para ? [el('p', { class: 'trat-texto' }, t.para ? el('b', { text: 'Para ' + br(t.para) + (t.texto ? ': ' : '') }) : null, t.texto || null)] : []),
+        el('p', { class: 'trat-linha' },
+          el('span', { class: 'trat-quem' + (velho ? ' velho' : ''), title: 'Pedida em ' + dataHora(t.pedidaEm) },
+            `Pedida por ${t.pedidaPor} ${idadeDe(t.pedidaEm)}`, el('small', { text: ` · ${dataHora(t.pedidaEm)}` })),
+          el('span', { class: 'trat-protheus' + (np.feito ? ' feito' : ''), title: 'O que a última atualização com o Protheus diz desta OS' }, 'No Protheus: ' + np.txt)),
+        ...(sit ? [sit] : [])),
+      el('div', { class: 'trat-lado' }, acoes, msg));
     return li;
   }
   function desenharTratativas() {
     const raizT = $('#tratativas');
     if (!trat) { raizT.replaceChildren(); return; }
-    const todas = TR.ordenar([...TRATS.values()]);
+    // (03/12/2026) a busca e o filtro de frota da barra valem aqui; o período não (o pedido espera até ser respondido)
+    const q = norm(F.q.trim());
+    const daFrota = F.frota.size ? (t) => F.frota.has(t.frota) !== F.neg.has('frota') : () => true;
+    const passa = (t) => daFrota(t) && (!q || norm([t.os, t.frota, t.servico, t.texto, t.pedidaPor, TR.ACOES[t.acao].rot].join(' ')).includes(q));
+    const tudo = TR.ordenar([...TRATS.values()]), todas = tudo.filter(passa);
     const conta = { pendente: 0, feita: 0, recusada: 0, cancelada: 0 };
     for (const t of todas) conta[t.situacao]++;
     const est = V.trat;
@@ -4786,12 +4820,22 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     const segm = el('div', { class: 'segm', role: 'group', 'aria-label': 'Quais pedidos' }, ...sits.map(([k, rot]) =>
       el('button', { type: 'button', 'aria-pressed': String(est.sit === k), on: { click: () => { est.sit = k; desenhar(); } } },
         rot, el('span', { class: 'n', text: nf.format(k ? conta[k] : todas.length) }))));
-    const nota = trat.podeTratar ? 'O que o supervisor pediu. Faça no Protheus e confirme aqui, ou recuse com a justificativa.'
-      : 'Marque as OS que precisam de tratativa (a caixinha de cada OS nas listas, ou "Pedir tratativa" na ficha). Quem atualiza o painel faz no Protheus e responde aqui.';
+    const nota = (trat.podeTratar ? 'O que o supervisor pediu. Faça no Protheus e confirme aqui, ou recuse com a justificativa.'
+      : 'Marque as OS que precisam de tratativa (a caixinha de cada OS nas listas, ou "Pedir tratativa" na ficha). Quem atualiza o painel faz no Protheus e responde aqui.') +
+      ' A busca e o filtro de frota da barra valem aqui; o período, não.';
     const vazio = { pendente: 'Nenhum pedido esperando. Os pedidos novos chegam sozinhos, em alguns segundos.', feita: 'Nenhum pedido feito ainda.', recusada: 'Nenhum pedido recusado.', cancelada: 'Nenhum pedido cancelado.', '': 'Nenhum pedido ainda.' }[est.sit];
+    // o resumo: quantos esperam resposta e há quanto tempo o mais antigo
+    const pend = todas.filter((t) => t.situacao === 'pendente');
+    const maisAntigo = pend.length ? pend.reduce((a, t) => (t.pedidaEm < a.pedidaEm ? t : a)) : null;
+    const resumo = el('p', { class: 'trat-resumo' + (maisAntigo && diasDesde(maisAntigo.pedidaEm) >= 3 ? ' velho' : '') },
+      ...(pend.length ? [el('b', { text: plural(pend.length, 'pedido esperando resposta', 'pedidos esperando resposta') }),
+        ` · o mais antigo ${((i) => (i === 'hoje' || i === 'ontem' ? 'é de ' + i : 'espera ' + i))(idadeDe(maisAntigo.pedidaEm))}`]
+        : [el('b', { text: 'Nenhum pedido esperando resposta' })]),
+      ...(todas.length < tudo.length ? [el('span', { class: 'trat-filtro', text: ` · com a busca ou a frota da barra: ${nf.format(todas.length)} de ${plural(tudo.length, 'pedido', 'pedidos')}` })] : []));
     raizT.replaceChildren(el('div', { class: 'grade' }, el('article', { class: 'cartao c12', id: 'c-trat' },
       el('div', { class: 'cab' }, el('div', {}, el('h2', { text: 'Tratativas de OS' }), el('p', { class: 'nota', text: nota })),
-        el('div', { class: 'acoes' }, trat.podePedir ? el('button', { type: 'button', class: 'botao prim', text: 'Nova tratativa', on: { click: () => abrirPedido([]) } }) : null)),
+        el('div', { class: 'acoes' }, ...(trat.podePedir ? [el('button', { type: 'button', class: 'botao prim', text: 'Nova tratativa', on: { click: () => abrirPedido([]) } })] : []))),
+      resumo,
       el('div', { class: 'cart-barra' }, segm),
       lista.length ? el('ul', { class: 'trat-lista' }, ...lista.map(cartaoTrat)) : el('div', { class: 'vazio', text: vazio }))));
   }

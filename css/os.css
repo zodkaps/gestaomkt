@@ -400,9 +400,12 @@ td.data { white-space: nowrap; }
 
 /* ── barras com os números ao lado: carteira por frota e OS por executante ── */
 .bt { display: grid; min-width: 0; }
-.bt-cab, .bt-lin { display: grid; grid-template-columns: var(--bt-cols); gap: 10px; align-items: center; }
+.bt-cab, .bt-lin { display: grid; grid-template-columns: var(--bt-cols); gap: 8px; align-items: center; }
 .bt-cab { padding: 0 10px 8px; border-bottom: 1px solid var(--borda); position: sticky; top: 0; z-index: 1; background: var(--papel); }
-.bt-cab button { all: unset; cursor: pointer; text-align: right; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muito-fraco); line-height: 1.25; }
+/* (03/12/2026) o título em maiúsculas espaçadas não cabia na coluna (Programadas, Remanescentes...) e se encavalava no
+   vizinho: em caixa normal, sem espaçar, e a palavra que ainda não couber quebra (com hífen, onde o navegador souber) */
+.bt-cab button { all: unset; cursor: pointer; text-align: right; font-size: 11.5px; font-weight: 700; color: var(--muito-fraco); line-height: 1.25;
+  overflow-wrap: anywhere; hyphens: auto; text-wrap: balance; }
 .bt-cab button.esq { text-align: left; }
 @media (hover: hover) { .bt-cab button:hover { color: var(--texto); } }
 .bt-cab button:focus-visible { outline: 2px solid var(--marca); }
@@ -545,7 +548,7 @@ select { color-scheme: inherit; }
 /* ── as tratativas de OS (26/11/2026): o pedido do supervisor e a resposta de quem atualiza o painel ── */
 .os-trat { display: inline-flex; flex-direction: column; gap: 2px; }
 .tag-trat { display: inline-block; width: max-content; padding: 1px 7px; border-radius: 999px; background: var(--pendente-f); color: var(--pendente-t);
-  font-size: 10.5px; font-weight: 700; letter-spacing: .01em; }
+  font-size: 10.5px; font-weight: 700; letter-spacing: .01em; font-family: var(--fonte-texto, sans-serif); }
 td.marca, th:first-child:has(.marca-l) { width: 34px; padding-right: 0; }
 .marca-l { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; min-height: 26px; cursor: pointer; }
 .marca-l input { width: 17px; height: 17px; accent-color: var(--marca); cursor: pointer; }
@@ -554,30 +557,49 @@ td.marca, th:first-child:has(.marca-l) { width: 34px; padding-right: 0; }
   max-width: calc(100vw - 24px); }
 .marca-n { font-weight: 700; font-size: 14px; }
 .trat-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-.trat { border: 1px solid var(--linha); border-radius: 12px; padding: 12px 14px; display: grid; gap: 6px; background: var(--papel); }
-.trat.t-pendente { border-left: 4px solid var(--pendente); }
-.trat.t-feita { border-left: 4px solid var(--finalizada); }
-.trat.t-recusada { border-left: 4px solid var(--alerta); }
-.trat.t-cancelada { border-left: 4px solid var(--ctx); opacity: .85; }
-.trat-cab { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; }
-.trat-acao { padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; background: var(--papel2); color: var(--texto); }
+/* (03/12/2026) o pedido em duas colunas: o que foi pedido à esquerda, os botões à direita; respondendo, o formulário
+   toma a largura toda. A cor da borda esquerda diz a situação. */
+.trat { border: 1px solid var(--linha); border-left-width: 4px; border-radius: 12px; padding: 12px 14px; background: var(--papel);
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 20px; align-items: center; }
+.trat.t-pendente { border-left-color: var(--pendente); }
+.trat.t-feita { border-left-color: var(--finalizada); }
+.trat.t-recusada { border-left-color: var(--alerta); }
+.trat.t-cancelada { border-left-color: var(--ctx); opacity: .85; }
+.trat-corpo { display: grid; gap: 7px; min-width: 0; }
+.trat-lado { display: grid; gap: 6px; justify-items: end; }
+.trat.respondendo .trat-lado { grid-column: 1 / -1; justify-items: stretch; }
+.trat-cab { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.trat-acao { padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: var(--papel2); color: var(--texto); }
 .trat-acao.a-reprogramar { background: var(--liberada-f); color: var(--liberada-t); }
 .trat-acao.a-finalizar { background: var(--finalizada-f); color: var(--finalizada-t); }
 .trat-acao.a-trocar { background: var(--pendente-f); color: var(--pendente-t); }
 .trat-acao.a-excluir { background: var(--alerta-f); color: var(--alerta-t); }
-.trat-os { font: inherit; font-weight: 700; font-size: 15px; color: var(--texto); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline;
+.trat-os { font: inherit; font-weight: 750; font-size: 15.5px; color: var(--texto); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline;
   text-decoration-color: var(--linha); text-underline-offset: 3px; }
-.trat-frota { color: var(--fraco); font-size: 13px; min-width: 0; }
-.trat-texto { margin: 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.trat-linha { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12.5px; color: var(--fraco); }
-.trat-protheus.feito { color: var(--finalizada-t); font-weight: 650; }
-.trat-sit { margin: 0; font-size: 13px; }
+.trat-frota { color: var(--fraco); font-size: 13px; min-width: 0; overflow-wrap: anywhere; }
+.trat-texto { margin: 0; font-size: 14.5px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.trat-linha { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 12.5px; color: var(--fraco); }
+.trat-quem small { font-size: inherit; color: var(--muito-fraco); }
+.trat-quem.velho { color: var(--pendente-t); font-weight: 700; }
+.trat-protheus { padding: 2px 9px; border-radius: 999px; background: var(--papel2); color: var(--fraco); }
+.trat-protheus.feito { background: var(--finalizada-f); color: var(--finalizada-t); font-weight: 650; }
+.trat-sit { margin: 0; padding: 7px 10px; border-radius: 9px; font-size: 13px; background: var(--papel2); overflow-wrap: anywhere; }
+.trat-sit.s-feita { background: var(--finalizada-f); }
+.trat-sit.s-recusada { background: var(--alerta-f); }
 .trat-sit.s-pendente b { color: var(--pendente-t); }
 .trat-sit.s-feita b { color: var(--finalizada-t); }
 .trat-sit.s-recusada b { color: var(--alerta-t); }
 .trat-resp { color: var(--texto); overflow-wrap: anywhere; }
-.trat-acoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.trat-acoes { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.trat.respondendo .trat-acoes { justify-content: flex-start; }
 .trat-acoes:empty { display: none; }
+.trat-resumo { margin: 2px 0 12px; font-size: 13.5px; color: var(--fraco); }
+.trat-resumo b { color: var(--texto); }
+.trat-resumo.velho b { color: var(--pendente-t); }
+/* o botão de menos peso (cancelar o próprio pedido, reabrir): sem fundo, só o texto */
+.botao.leve, :host([data-tema="claro"]) .botao.leve { background: transparent; border-color: transparent; color: var(--fraco); box-shadow: none; }
+@media (hover: hover) { .botao.leve:hover { color: var(--texto); background: var(--papel2); } }
+@media (max-width: 720px) { .trat { grid-template-columns: minmax(0, 1fr); } .trat-lado { justify-items: start; } .trat-acoes { justify-content: flex-start; } }
 .trat-form { display: grid; gap: 8px; width: 100%; }
 .trat-form p { margin: 0; font-weight: 650; }
 .trat-bts { display: flex; flex-wrap: wrap; gap: 8px; }
