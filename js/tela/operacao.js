@@ -28,7 +28,8 @@ export async function montar(raiz, ctx) {
     limpar(corpo);
     const hoje = M.hoje();
     const movs = ev.lista("movimentacao");
-    const prevs = ev.lista("preventiva");
+    // a inspeção do mês também espera a liberação da operação (07/12/2026)
+    const prevs = [...ev.lista("preventiva"), ...ev.lista("inspecao")];
 
     const peso = m => ({ Atrasada: 0, "Vence hoje": 1 })[M.situacaoMovimentacao(m, hoje)] ?? 2;
     const abertas = movs.filter(M.movimentacaoAberta)
@@ -44,7 +45,7 @@ export async function montar(raiz, ctx) {
       cartaoNumero(abertas.length, "movimentações em aberto", "", abertas.length ? "alerta" : ""),
       cartaoNumero(atrasadas.length, "atrasadas", "com prazo vencido", atrasadas.length ? "alerta" : ""),
       cartaoNumero(comPCM.length, "aguardando aprovação", "do PCM"),
-      cartaoNumero(semDisp.length, "aguardando sua liberação", "para preventiva")));
+      cartaoNumero(semDisp.length, "aguardando sua liberação", semDisp.some(M.ehInspecao) ? "para preventiva ou inspeção" : "para preventiva")));
 
     if (!abertas.length && !semDisp.length) {
       corpo.append(el("p", { class: "nada", style: "font-size:15px;padding:26px 0;text-align:center" },

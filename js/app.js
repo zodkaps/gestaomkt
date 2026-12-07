@@ -40,7 +40,8 @@ const TELAS = [
     carregar: () => import("./tela/resultados.js") },
   { id: "preventivas", icone: "escudo", nome: "Preventivas", grupo: "Frota", papeis: ["pcm", "operacao"], celular: true,
     carregar: () => import("./tela/preventivas.js"),
-    contar: () => ev.lista("preventiva").filter(M.preventivaAberta).length },
+    // as inspeções do mês moram na mesma aba (07/12/2026): o número conta as duas
+    contar: () => [...ev.lista("preventiva"), ...ev.lista("inspecao")].filter(M.preventivaAberta).length },
   { id: "movimentacoes", icone: "trocar", nome: "Movimentação", grupo: "Frota", papeis: ["pcm", "operacao"], celular: true,
     carregar: () => import("./tela/movimentacoes.js"),
     // Para o PCM, o que pede ação é a fila de aprovação; para a operação, o que
@@ -94,7 +95,7 @@ function contarPendencias() {
 
 function contagemOperacao() {
   return ev.lista("movimentacao").filter(M.movimentacaoAberta).length +
-    ev.lista("preventiva").filter(p => M.preventivaAberta(p) &&
+    [...ev.lista("preventiva"), ...ev.lista("inspecao")].filter(p => M.preventivaAberta(p) &&
       M.esperandoQuem(p) === "Operação").length;
 }
 

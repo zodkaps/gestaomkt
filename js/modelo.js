@@ -440,6 +440,8 @@ export function pontualidade(movs, ref) {
 export function moldePreventiva() {
   return {
     id: "", frota: "", equipamento: "", local: "", plano: "", qtd: 1,
+    // A inspeção do mês (07/12/2026) mora aqui também, com a marca: ver `ehInspecao`.
+    inspecao: false,
     vence: "", prazo_service: "", prazo_service_texto: "", mes: "",
     disponivel_agora: false, disponivel_em: "",
     dia_parada: "", onde_fazer: "", os: "", hh: 0,
@@ -462,6 +464,16 @@ export function moldePreventiva() {
   };
 }
 
+
+/** A inspeção do mês (07/12/2026, pedido do Mateus): anda como a preventiva —
+ *  liberação, parada, chegada e baixa —, no mesmo plano, mas à parte. A aba
+ *  Preventivas tem a troca Preventivas · Inspeções, cada uma com a sua conta;
+ *  as contas de preventiva (Avaliação, Painel, Indicadores, o % do plano) não
+ *  a veem: `ev.lista("preventiva")` deixa as inspeções de fora e
+ *  `ev.lista("inspecao")` traz só elas. */
+export const ehInspecao = p => !!(p && p.inspecao);
+/** O nome do item nas frases: "preventiva" ou "inspeção". */
+export const nomeDoPlano = p => ehInspecao(p) ? "inspeção" : "preventiva";
 
 /** "Vence efetivo" da planilha: o prazo do Service, quando há; senão o
  *  vencimento do mapa. */

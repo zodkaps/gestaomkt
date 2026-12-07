@@ -844,6 +844,58 @@ titulo("a preventiva do plano e a OS preventiva da Programação andam juntas");
   igual("e, conciliado, nada mais a fazer", vinc.conciliacao([p4(), p5()], undefined, "2026-10-14").length, 0);
 }
 
+titulo("as inspeções do mês: no mesmo plano, à parte das preventivas (07/12/2026)");
+{
+  await entrarComo("Mateus");
+  const dec = await import("../js/decisoes.js");
+  const xl = await import("../js/tela/prevexcel.js");
+  const mes = "Mar-27";   // um mês só deste teste
+  const doMes = t => ev.lista(t).filter(p => p.mes === mes);
+  const contaAntes = modelo.resumoPreventivas(doMes("preventiva"), "2027-03-10");
+  const [cp] = await ev.aplicar(ev.novaPreventiva({ ...modelo.moldePreventiva(), frota: "F-INSP1", mes, plano: "15 mil km" }), { silencioso: true });
+  const [ci] = await ev.aplicar(ev.novaPreventiva({ ...modelo.moldePreventiva(), frota: "F-INSP1", mes, plano: "semestral", inspecao: true, os: "000777" }), { silencioso: true });
+  await ev.aplicar(ev.novaPreventiva({ ...modelo.moldePreventiva(), frota: "F-INSP2", mes, inspecao: true }), { silencioso: true });
+  igual("a lista das preventivas não traz a inspeção; a das inspeções traz só elas",
+    [doMes("preventiva").map(p => p.frota), doMes("inspecao").map(p => p.frota).sort()], [["F-INSP1"], ["F-INSP1", "F-INSP2"]]);
+  ok("a ficha e os lançamentos acham a inspeção pelo id, como a preventiva",
+    modelo.ehInspecao(ev.porId(ci.alvo, "preventiva")) && !modelo.ehInspecao(ev.porId(cp.alvo, "preventiva")));
+  igual("a conta das preventivas do mês é a mesma com as inspeções lançadas",
+    modelo.resumoPreventivas(doMes("preventiva"), "2027-03-10").preventivas, contaAntes.preventivas + 1);
+  igual("e as inspeções têm a conta delas", modelo.resumoPreventivas(doMes("inspecao"), "2027-03-10").preventivas, 2);
+  igual("o nome nas frases", [modelo.nomeDoPlano(ev.porId(ci.alvo, "preventiva")), modelo.nomeDoPlano(ev.porId(cp.alvo, "preventiva"))],
+    ["inspeção", "preventiva"]);
+
+  // a parada da inspeção vira OS de inspeção na oficina, não de preventiva
+  const pi = () => ev.porId(ci.alvo, "preventiva");
+  await ev.aplicar(ev.informarDisponibilidade(pi(), "agora"), { silencioso: true });
+  await ev.aplicar(ev.marcarParada(pi(), "2027-03-15", "Interna"), { silencioso: true });
+  const a = ev.atividadeDaPreventiva(pi());
+  igual("marcar a parada da inspeção cria a OS de inspeção no dia",
+    a && [a.tipo, a.atividade, a.os, a.obs], ["Inspeção", "Inspeção semestral", "000777", `Plano de inspeções ${mes}`]);
+  await ev.aplicar(ev.preventivaFeita(pi(), modelo.hoje()), { silencioso: true });
+  ok("a baixa da inspeção vale igual (e baixa a OS da oficina)", modelo.preventivaFeita(pi()) && modelo.feita(ev.atividadeDaPreventiva(pi())));
+
+  // a planilha de preventivas não mexe na inspeção da mesma frota
+  const r = imp.lerPreventivas([{ nome: `Preventivas ${mes}`, linhas: [["Frota", "Preventivas"], ["F-INSP1", "15 mil km"]] }],
+    [...ev.estado.preventiva.values()]);
+  ok("reimportar a aba Preventivas casa a linha com a preventiva, não com a inspeção da frota",
+    r.preventivas.length === 1 && r.preventivas[0].id === cp.alvo, JSON.stringify(r.preventivas.map(x => x.id)));
+  ok("e não tira a inspeção do mês", !r.sairam.some(x => modelo.ehInspecao(x)));
+
+  // a cobrança, o Excel e as decisões falam de inspeção
+  const so = doMes("inspecao").filter(p => !modelo.preventivaFeita(p));
+  ok("a cobrança das inspeções diz inspeções", /^Inspeções aguardando a liberação/.test(dec.textoCobranca(so, "2027-03-10")));
+  ok("a das preventivas continua igual", /^Preventivas aguardando a liberação/.test(dec.textoCobranca(doMes("preventiva"), "2027-03-10")));
+  igual("o Excel das inspeções põe Inspeção no título da coluna", xl.linhasDaPlanilha(doMes("inspecao"), "2027-03-10", { inspecao: true }).cab1[3], "Inspeção");
+  igual("e o das preventivas continua Preventivas", xl.linhasDaPlanilha(doMes("preventiva"), "2027-03-10").cab1[3], "Preventivas");
+  const ds = dec.decisoesPreventivas(doMes("inspecao"), [], "2027-03-10");
+  ok("o Ver da cobrança das inspeções abre a troca nas inspeções",
+    ds.some(d => d.acoes && d.acoes.some(x => x.ir)) &&
+    ds.filter(d => d.acoes && d.acoes.some(x => x.ir)).every(d => d.acoes.find(x => x.ir).ir[1] === "tipo=inspecoes"),
+    JSON.stringify(ds.map(d => d.acoes)));
+  ok("a fita fecha com as inspeções", ev.conferir().ok);
+}
+
 titulo("modelo.js — a carteira por idade e prioridade");
 {
   const ref = "2026-10-14";

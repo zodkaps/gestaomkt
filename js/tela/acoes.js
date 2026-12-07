@@ -204,7 +204,7 @@ export async function menuPreventiva(p, ctx) {
   }
   if (!op.length) return;
 
-  const r = await escolher(`${p.frota || "Preventiva"} · ${p.plano || ""}`.trim(), op);
+  const r = await escolher(`${p.frota || "Preventiva"} · ${p.plano || M.nomeDoPlano(p)}`, op);
   if (r === "editar") return editarPreventiva(p);
   if (r === "disponivel") return informarDisponibilidade(p);
   if (r === "parada") return marcarParada(p);
@@ -216,7 +216,7 @@ export async function menuPreventiva(p, ctx) {
   if (r === "cancelar") return cancelarPrev(p);
   if (r === "reabrir") return reabrirPrev(p);
   if (r === "excluir") return gravarCom("Excluir do plano",
-    "A preventiva deixa de aparecer nas telas. O histórico é mantido, e a exclusão pode ser desfeita pela aba Registro.",
+    `A ${M.nomeDoPlano(p)} deixa de aparecer nas telas. O histórico é mantido, e a exclusão pode ser desfeita pela aba Registro.`,
     () => ev.excluir(p, "", "preventiva"), "Excluir", "Excluída.");
 }
 

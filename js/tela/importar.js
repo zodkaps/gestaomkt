@@ -26,7 +26,8 @@ export async function montar(raiz, ctx) {
     limpar(corpo);
     const conta = t => ev.lista(t).filter(x => !x.excluida).length;
     const partes = [OFICINA ? [conta("atividade"), "atividade", "atividades"] : null,
-      [conta("movimentacao"), "movimentação", "movimentações"], [conta("preventiva"), "preventiva", "preventivas"]]
+      [conta("movimentacao"), "movimentação", "movimentações"], [conta("preventiva"), "preventiva", "preventivas"],
+      [conta("inspecao"), "inspeção", "inspeções"]]
       .filter(x => x && x[0]).map(([n, um, varios]) => `${n} ${n === 1 ? um : varios}`);
 
     corpo.append(

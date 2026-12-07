@@ -92,7 +92,8 @@ export function sugestoesDeParada(prevs, ref) {
  *  primeiro para a última. */
 export function textoCobranca(semLiberacao, ref) {
   const ordem = semLiberacao.slice().sort((a, b) => String(M.venceEfetivo(a) || "9").localeCompare(String(M.venceEfetivo(b) || "9")));
-  return "Preventivas aguardando a liberação da frota:\n" +
+  const insp = ordem.length > 0 && ordem.every(M.ehInspecao);
+  return (insp ? "Inspeções" : "Preventivas") + " aguardando a liberação da frota:\n" +
     ordem.map(p => `• ${p.frota}${p.plano ? " (" + p.plano + ")" : ""} — ${prazoTexto(M.venceEfetivo(p), ref)}`).join("\n") +
     "\nPor favor, informem quando cada uma fica disponível.";
 }
@@ -100,6 +101,9 @@ export function textoCobranca(semLiberacao, ref) {
 export function decisoesPreventivas(prevs, ats, ref) {
   const r = [];
   const plano = prevs.filter(p => !p.excluida && !p.fora);
+  // as inspeções do mês (07/12/2026) têm a lista delas: os textos falam delas
+  const insp = plano.length > 0 && plano.every(M.ehInspecao);
+  const nome = insp ? "inspeção" : "preventiva";
   const abertas = plano.filter(M.preventivaAberta);
   const carteiraDa = frota => ats.filter(a => a.frota === frota && M.aberta(a) && !a.semana).length;
   const sugestao = sugestoesDeParada(plano, ref);
@@ -119,12 +123,12 @@ export function decisoesPreventivas(prevs, ats, ref) {
           { rotulo: "Reprogramar", prev: "parada", id: p.id }] });
     } else if (s.startsWith("Conflito")) {
       r.push({ ...base, nivel: 1, grupo: "conflito", titulo: `Liberação depois do prazo: ${p.frota}`,
-        detalhe: `A operação libera em ${br(p.disponivel_em)}, e a preventiva ${prazoTexto(lim, ref)}. ` +
+        detalhe: `A operação libera em ${br(p.disponivel_em)}, e a ${nome} ${prazoTexto(lim, ref)}. ` +
           "Negociar a liberação antes do prazo, ou adiar com o motivo.",
         acoes: [{ rotulo: "Programar a parada", prev: "parada", id: p.id }, { rotulo: "Adiar", prev: "adiar", id: p.id }] });
     } else if (s === "Programada depois do prazo") {
       r.push({ ...base, nivel: 1, grupo: "antecipar", titulo: `Antecipar a parada da ${p.frota}`,
-        detalhe: `Parada em ${br(p.dia_parada)}, mas a preventiva ${prazoTexto(lim, ref)}.`,
+        detalhe: `Parada em ${br(p.dia_parada)}, mas a ${nome} ${prazoTexto(lim, ref)}.`,
         acoes: [{ rotulo: "Reprogramar", prev: "parada", id: p.id }] });
     } else if (M.esperandoQuem(p, ref) === "PCM") {
       const sug = sugestao.get(p.id) || sugerirParada(p, plano, ref);
@@ -155,7 +159,7 @@ export function decisoesPreventivas(prevs, ats, ref) {
       titulo: `Cobrar a operação: ${plural(semLiberacao.length, "frota sem liberação", "frotas sem liberação")}`,
       detalhe: (urgentes.length ? `${plural(urgentes.length, "vence", "vencem")} em até 5 dias ou já ${urgentes.length === 1 ? "venceu" : "venceram"}: ` +
         urgentes.map(p => p.frota).join(", ") + ". " : "") + "Sem a liberação o PCM não consegue programar a parada.",
-      acoes: [{ rotulo: "Copiar a cobrança", copiar: texto }, { rotulo: "Ver", ir: ["preventivas", ""] }] });
+      acoes: [{ rotulo: "Copiar a cobrança", copiar: texto }, { rotulo: "Ver", ir: ["preventivas", insp ? "tipo=inspecoes" : ""] }] });
   }
 
   // Concentração: muitas paradas no mesmo dia.
@@ -185,7 +189,7 @@ export function decisoesPreventivas(prevs, ats, ref) {
     const pctFeito = feitas / total;
     if (passou - pctFeito >= 0.2) {
       r.push({ area: "Preventivas", nivel: 2, titulo: "O plano do mês está atrás do calendário",
-        detalhe: `${Math.round(pctFeito * 100)}% realizadas (${feitas} de ${total} preventivas) com ${Math.round(passou * 100)}% do mês passado. ` +
+        detalhe: `${Math.round(pctFeito * 100)}% realizadas (${feitas} de ${total} ${insp ? "inspeções" : "preventivas"}) com ${Math.round(passou * 100)}% do mês passado. ` +
           `Faltam ${total - feitas} em ${diasMes - Number(ref.slice(8, 10))} dias.`, acoes: [] });
     }
   }

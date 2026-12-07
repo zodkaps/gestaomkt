@@ -198,7 +198,7 @@ export function ligar(ctx, nav) {
         abrirMenu(x, y, `${m.frota} · ${tituloMov(m)}`, await itensMovimentacao(m, ctx));
       } else if (achado && achado.tipo === "preventiva") {
         const p = achado.item;
-        abrirMenu(x, y, `${p.frota} · ${p.plano || "preventiva"}`, await itensPreventiva(p, ctx));
+        abrirMenu(x, y, `${p.frota} · ${p.plano || M.nomeDoPlano(p)}`, await itensPreventiva(p, ctx));
       } else {
         abrirMenu(x, y, "", itensDaTela(ctx, nav));
       }

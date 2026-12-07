@@ -34,12 +34,15 @@ import { baixarPlanilha, registroDe } from "./prevexcel.js";
 import { LOTES, abrirLote, podeMarcar } from "./prevlote.js";
 import { icone } from "../icones.js";
 
+const maiusc = s => s.charAt(0).toUpperCase() + s.slice(1);
+
 // ── o cartão (celular, e a tela Para você) ──────────────────────────────────
 
 export function cartaoPrev(p, ctx, { acoes = [] } = {}) {
   const s = M.situacaoPreventiva(p);
   const esperando = M.esperandoQuem(p);
   const tags = [chip(M.rotulo(s), M.corDe(s))];
+  if (M.ehInspecao(p)) tags.push(chip("inspeção", "insp"));
   if (esperando) tags.push(chip(esperando === "Operação" ? "aguardando a operação" : "aguardando o PCM", esperando === "Operação" ? "hoje" : "andando"));
   if (M.preventivaVencida(p)) tags.push(chip("vencida", "vencida"));
   if (p.os) tags.push(chip("OS " + p.os, "os"));
@@ -262,16 +265,19 @@ export async function ligarAProgramacao(prevs) {
 // ── incluir uma frota no plano, e editar ────────────────────────────────────
 
 const PLANOS_COMUNS = ["1 ano", "15 mil km", "30 mil km", "500 h"];
+const PLANOS_INSPECAO = ["semestral"];
 
-function formularioPreventiva(p, mesPadrao, frotaPadrao = "") {
-  const todas = ev.lista("preventiva");
+function formularioPreventiva(p, mesPadrao, frotaPadrao = "", inspPadrao = false) {
+  // a inspeção do mês (07/12/2026) usa o mesmo formulário: mudam o nome do plano e as sugestões
+  const insp = p ? M.ehInspecao(p) : !!inspPadrao;
+  const todas = ev.lista(insp ? "inspecao" : "preventiva");
   const unicos = f => [...new Set(todas.map(f).filter(Boolean))].sort(natural);
   const frotasConhecidas = [...new Set([...frotasDasAtividades(), ...unicos(x => x.frota)])].sort(natural);
   // Qualquer mês: o plano de novembro se monta em outubro.
   const c = {
     frota: el("input", { value: p ? p.frota : frotaPadrao, placeholder: "ex.: F-745", autocomplete: "off" }),
     mes: el("input", { type: "month", value: mesDoPlano(p ? p.mes : mesPadrao) || M.hoje().slice(0, 7), required: true }),
-    plano: el("input", { value: p ? p.plano : "", placeholder: "ex.: 15 mil km, 1 ano" }),
+    plano: el("input", { value: p ? p.plano : "", placeholder: insp ? "ex.: semestral" : "ex.: 15 mil km, 1 ano" }),
     qtd: el("input", { type: "number", min: 1, value: p ? p.qtd || 1 : 1 }),
     vence: el("input", { type: "date", value: p ? p.vence : "" }),
     prazo_service: el("input", { type: "date", value: p ? p.prazo_service : "" }),
@@ -287,7 +293,7 @@ function formularioPreventiva(p, mesPadrao, frotaPadrao = "") {
       campo("Frota", comSugestoes(c.frota, frotasConhecidas, "dl-prev-frotas")),
       campo("Mês do plano", c.mes)),
     el("div", { class: "dupla" },
-      campo("Preventivas", comSugestoes(c.plano, [...new Set([...unicos(x => x.plano), ...PLANOS_COMUNS])], "dl-prev-planos")),
+      campo(insp ? "Inspeção" : "Preventivas", comSugestoes(c.plano, [...new Set([...unicos(x => x.plano), ...(insp ? PLANOS_INSPECAO : PLANOS_COMUNS)])], "dl-prev-planos")),
       campo("Quantidade", c.qtd)),
     el("div", { class: "dupla" },
       campo("Vencimento", c.vence), campo("Prazo do Service", c.prazo_service, "se houver — passa a valer no lugar do vencimento")),
@@ -299,6 +305,7 @@ function formularioPreventiva(p, mesPadrao, frotaPadrao = "") {
   const valores = () => {
     const os = c.os.value.replace(/\D+/g, "");
     return {
+      inspecao: insp,
       frota: c.frota.value.trim(), mes: c.mes.value ? mesDeISO(c.mes.value) : "", plano: c.plano.value.trim(),
       qtd: Math.max(1, Number(c.qtd.value) || 1), vence: c.vence.value, prazo_service: c.prazo_service.value,
       equipamento: c.equipamento.value.trim(), local: c.local.value.trim(), onde_fazer: c.onde_fazer.value,
@@ -318,23 +325,24 @@ export function somaMes(mes, n) {
   if (!a) return mes;
   return mesDaData(new Date(Date.UTC(a, m - 1 + n, 1)).toISOString().slice(0, 10));
 }
-const mesesComPlano = () => [...new Set(ev.lista("preventiva").filter(p => !p.excluida).map(p => p.mes).filter(Boolean))]
+const mesesComPlano = (insp = false) => [...new Set(ev.lista(insp ? "inspecao" : "preventiva").filter(p => !p.excluida).map(p => p.mes).filter(Boolean))]
   .sort((a, b) => ordemMes(b) - ordemMes(a));
 
 /** Trazer frotas de um mês que já tem plano para outro: a lista do mês de
  *  origem, cada frota com o plano para conferir e o vencimento em branco. Só
  *  entra o que a pessoa marca; parada, liberação e OS começam do zero. */
-export async function trazerDeOutroMes(destino) {
-  const meses = mesesComPlano().filter(m => m !== destino);
-  if (!meses.length) { avisar("Nenhum outro mês tem plano ainda."); return 0; }
+export async function trazerDeOutroMes(destino, { inspecao = false } = {}) {
+  const tipoLista = inspecao ? "inspecao" : "preventiva";
+  const meses = mesesComPlano(inspecao).filter(m => m !== destino);
+  if (!meses.length) { avisar(inspecao ? "Nenhum outro mês tem inspeções ainda." : "Nenhum outro mês tem plano ainda."); return 0; }
   const anterior = somaMes(destino, -1);
   const fOrigem = selecao(meses.map(m => ({ v: m, t: rotuloMes(m) })), meses.includes(anterior) ? anterior : meses[0]);
   const lista = el("div", { class: "trazer-lista" });
   const chaveF = f => String(f || "").replace(/\W/g, "").toLowerCase();
   let linhas = [];
   const pintarLista = () => {
-    const jaNoDestino = new Set(ev.lista("preventiva").filter(x => x.mes === destino && !x.excluida && !x.fora).map(x => chaveF(x.frota)));
-    const daOrigem = ev.lista("preventiva").filter(x => x.mes === fOrigem.value && !x.excluida && !x.fora)
+    const jaNoDestino = new Set(ev.lista(tipoLista).filter(x => x.mes === destino && !x.excluida && !x.fora).map(x => chaveF(x.frota)));
+    const daOrigem = ev.lista(tipoLista).filter(x => x.mes === fOrigem.value && !x.excluida && !x.fora)
       .sort((a, b) => natural(a.frota, b.frota));
     linhas = daOrigem.map(x => {
       const ja = jaNoDestino.has(chaveF(x.frota));
@@ -350,7 +358,7 @@ export async function trazerDeOutroMes(destino) {
   fOrigem.addEventListener("change", pintarLista);
   pintarLista();
   const marcarTodas = v => linhas.forEach(l => { if (!l.ja) l.marca.checked = v; });
-  const r = await caixa({ titulo: `Montar o plano de ${rotuloMes(destino)}`, largura: "680px",
+  const r = await caixa({ titulo: inspecao ? `Montar as inspeções de ${rotuloMes(destino)}` : `Montar o plano de ${rotuloMes(destino)}`, largura: "680px",
     corpo: el("div", {},
       el("p", { class: "nada", style: "margin-top:0" },
         "Marque as frotas que entram. Vem a frota, o equipamento e o local; o plano vem do mês de origem para você conferir. " +
@@ -362,24 +370,25 @@ export async function trazerDeOutroMes(destino) {
     acoes: [{ rotulo: "Cancelar", valor: false }, { rotulo: "Incluir as marcadas", classe: "primario", acao: () => {
       const escolhidas = linhas.filter(l => l.marca.checked);
       if (!escolhidas.length) throw new Error("Marque ao menos uma frota.");
-      return escolhidas.map(({ x, plano, vence }) => ev.novaPreventiva({ ...M.moldePreventiva(), id: undefined, mes: destino,
+      return escolhidas.map(({ x, plano, vence }) => ev.novaPreventiva({ ...M.moldePreventiva(), id: undefined, mes: destino, inspecao,
         frota: x.frota, equipamento: x.equipamento || "", local: x.local || "", plano: plano.value.trim(),
         qtd: plano.value.trim() === (x.plano || "") ? x.qtd || 1 : 1, vence: vence.value }));
     } }] });
   if (!r) return 0;
   try {
     await ev.aplicar(r);
-    avisar(`${r.length} frota${r.length === 1 ? "" : "s"} no plano de ${rotuloMes(destino)}.`);
+    avisar(`${r.length} frota${r.length === 1 ? "" : "s"} ${inspecao ? "nas inspeções" : "no plano"} de ${rotuloMes(destino)}.`);
     return r.length;
   } catch (x) { erro(x.message); return 0; }
 }
 
 /** "+ Incluir frota": uma preventiva nova no plano do mês, lançada no site. */
-export async function incluirPreventiva(mesPadrao, { frota = "" } = {}) {
-  const f = formularioPreventiva(null, mesPadrao || mesDaData(M.hoje()), frota);
-  const r = await caixa({ titulo: "Incluir frota no plano de preventivas", largura: "620px",
+export async function incluirPreventiva(mesPadrao, { frota = "", inspecao = false } = {}) {
+  const f = formularioPreventiva(null, mesPadrao || mesDaData(M.hoje()), frota, inspecao);
+  const r = await caixa({ titulo: inspecao ? "Incluir frota nas inspeções" : "Incluir frota no plano de preventivas", largura: "620px",
     corpo: el("div", {}, el("p", { class: "nada", style: "margin-top:0" },
-      "A frota entra no plano do mês escolhido — qualquer mês —, aguardando a liberação da operação. " +
+      (inspecao ? "A inspeção entra no mês escolhido" : "A frota entra no plano do mês escolhido") +
+      " — qualquer mês —, aguardando a liberação da operação. " +
       "Fica no registro como incluída no site — e uma reimportação da planilha não a tira."), f.no),
     acoes: [{ rotulo: "Cancelar", valor: false }, { rotulo: "Incluir", classe: "primario", acao: () => {
       const v = f.valores();
@@ -387,21 +396,21 @@ export async function incluirPreventiva(mesPadrao, { frota = "" } = {}) {
     } }] });
   if (!r) return null;
   const { v } = r;
-  const ja = ev.lista("preventiva").filter(x => x.mes === v.mes && !x.fora &&
+  const ja = ev.lista(inspecao ? "inspecao" : "preventiva").filter(x => x.mes === v.mes && !x.fora &&
     x.frota.replace(/\W/g, "").toLowerCase() === v.frota.replace(/\W/g, "").toLowerCase());
-  if (ja.length && !await confirmar("Esta frota já está no plano",
-    `${v.frota} já tem ${ja.length === 1 ? "uma preventiva" : ja.length + " preventivas"} em ${v.mes} ` +
+  if (ja.length && !await confirmar(inspecao ? "Esta frota já tem inspeção no mês" : "Esta frota já está no plano",
+    `${v.frota} já tem ${ja.length === 1 ? (inspecao ? "uma inspeção" : "uma preventiva") : ja.length + (inspecao ? " inspeções" : " preventivas")} em ${v.mes} ` +
     `(${ja.map(x => x.plano || "sem plano").join(", ")}). Incluir outra mesmo assim?`, "Incluir mesmo assim")) return null;
   try {
     const [e] = await ev.aplicar(r.e);
-    avisar(`${v.frota} incluída no plano de ${v.mes}.`);
+    avisar(`${v.frota} incluída ${inspecao ? "nas inspeções" : "no plano"} de ${v.mes}.`);
     return e.alvo;
   } catch (x) { erro(x.message); return null; }
 }
 
 export async function editarPreventiva(p) {
   const f = formularioPreventiva(p, p.mes);
-  const r = await caixa({ titulo: `Editar a preventiva · ${p.frota}`, largura: "620px",
+  const r = await caixa({ titulo: `Editar a ${M.nomeDoPlano(p)} · ${p.frota}`, largura: "620px",
     corpo: el("div", {}, el("p", { class: "nada", style: "margin-top:0" },
       "Parada, liberação e realização têm botão próprio — é por eles que a reprogramação se conta."), f.no),
     acoes: [{ rotulo: "Cancelar", valor: false }, { rotulo: "Salvar", classe: "primario", acao: () => {
@@ -414,7 +423,7 @@ export async function editarPreventiva(p) {
   if (!e) { avisar("Nada mudou."); return false; }
   try {
     await ev.aplicar(e);
-    avisar(`${v.frota}: preventiva atualizada.`);
+    avisar(`${v.frota}: ${M.nomeDoPlano(p)} atualizada.`);
     return true;
   } catch (x) { erro(x.message); return false; }
 }
@@ -491,7 +500,7 @@ export async function darPorFeita(p) {
   const i = M.PASSOS_PREV.findIndex(x => x.id === passo);
   const pula = i >= 0 && i < 3 ? M.PASSOS_PREV.slice(i, 3).map(x => x.nome.toLowerCase()) : [];
   const r = await caixa({
-    titulo: pula.length ? "Preventiva já realizada" : "Preventiva realizada",
+    titulo: `${maiusc(M.nomeDoPlano(p))} ${pula.length ? "já realizada" : "realizada"}`,
     corpo: el("div", {},
       el("p", {}, el("b", {}, p.frota), p.plano ? ` · ${p.plano}` : ""),
       pula.length ? el("p", { class: "nada" }, `Vai direto para Realizadas. ${pula.length === 1 ? "O passo" : "Os passos"} que ` +
@@ -506,7 +515,7 @@ export async function darPorFeita(p) {
   if (!r) return;
   try {
     await ev.aplicar(r);
-    avisar(`${p.frota}: preventiva realizada.`);
+    avisar(`${p.frota}: ${M.nomeDoPlano(p)} realizada.`);
   } catch (e) { erro(e.message); }
 }
 
@@ -516,11 +525,11 @@ export async function fecharOSPrev(p) {
   const eData = el("input", { type: "date", value: p.fechada_em || M.hoje(), max: M.hoje(), min: p.realizada_em || "" });
   const eOS = el("input", { value: p.os, inputmode: "numeric", placeholder: "OS no Protheus" });
   const r = await caixa({
-    titulo: p.fechada_em ? "Corrigir o fechamento da OS" : "Fechar a OS da preventiva",
+    titulo: p.fechada_em ? "Corrigir o fechamento da OS" : `Fechar a OS da ${M.nomeDoPlano(p)}`,
     corpo: el("div", {},
       el("p", {}, el("b", {}, p.frota), p.plano ? ` · ${p.plano}` : "",
         p.realizada_em ? ` · realizada em ${br(p.realizada_em)}` : ""),
-      el("p", { class: "nada" }, "O dia em que a OS foi encerrada no Protheus. Fica no registro da preventiva."),
+      el("p", { class: "nada" }, `O dia em que a OS foi encerrada no Protheus. Fica no registro da ${M.nomeDoPlano(p)}.`),
       campo("OS fechada em", eData), campo("OS", eOS)),
     acoes: [{ rotulo: "Cancelar", valor: false },
       { rotulo: "Gravar", classe: "primario", acao: () => {
@@ -557,11 +566,11 @@ export async function passarParaOMesSeguinte(p) {
 export async function cancelarPrev(p) {
   const motivo = el("input", { placeholder: "motivo da não execução" });
   const r = await caixa({
-    titulo: "Cancelar a preventiva",
+    titulo: `Cancelar a ${M.nomeDoPlano(p)}`,
     corpo: el("div", {}, el("p", {}, el("b", {}, p.frota), " sai da contagem do mês."),
       campo("Motivo", motivo)),
     acoes: [{ rotulo: "Voltar", valor: false },
-      { rotulo: "Cancelar a preventiva", classe: "perigo", acao: () => ev.cancelarPreventiva(p, motivo.value.trim()) }],
+      { rotulo: `Cancelar a ${M.nomeDoPlano(p)}`, classe: "perigo", acao: () => ev.cancelarPreventiva(p, motivo.value.trim()) }],
   });
   if (!r) return;
   try {
@@ -625,11 +634,12 @@ export async function abrirFichaPrev(id, ctx) {
       el("p", { class: "fp-falta" }, el("b", {}, M.preventivaAberta(p) ? "O que falta: " : ""), t.texto)),
     el("table", { class: "tabela" },
       linha("Situação", el("span", {}, chip(M.rotulo(s), M.corDe(s)),
+        M.ehInspecao(p) ? chip("inspeção", "insp") : null,
         M.preventivaVencida(p) ? chip("vencida", "vencida") : null)),
       linha("Aguardando", ({ "Operação": "a operação", PCM: "o PCM" })[M.esperandoQuem(p)] || null),
       linha("Frota", p.frota),
       linha("Equipamento", [p.equipamento, p.local].filter(Boolean).join(" · ")),
-      linha("Preventivas", p.plano ? `${p.plano}${p.qtd > 1 ? ` (${p.qtd})` : ""}` : null),
+      linha(M.ehInspecao(p) ? "Inspeção" : "Preventivas", p.plano ? `${p.plano}${p.qtd > 1 ? ` (${p.qtd})` : ""}` : null),
       linha("Vencimento (plano)", p.vence ? br(p.vence) : null),
       linha("Prazo do Service", p.prazo_service ? br(p.prazo_service) : p.prazo_service_texto),
       linha("Liberação (operação)", p.disponivel_agora ? "agora" : (p.disponivel_em ? br(p.disponivel_em) : null)),
@@ -704,7 +714,7 @@ export async function abrirFichaPrev(id, ctx) {
     }
     acoes.push({ rotulo: "Reabrir", acao: async () => { await reabrirPrev(p); } });
   }
-  await caixa({ titulo: p.frota || "Preventiva", corpo, acoes, largura: "640px" });
+  await caixa({ titulo: p.frota ? (M.ehInspecao(p) ? `${p.frota} · inspeção` : p.frota) : maiusc(M.nomeDoPlano(p)), corpo, acoes, largura: "640px" });
 }
 
 // ── a OS da preventiva, digitada na linha ───────────────────────────────────
@@ -722,14 +732,14 @@ export async function gravarOSPrev(p, texto) {
   if (!validos.length) { avisar("Nada mudou."); return false; }
   try {
     await ev.aplicar(validos);
-    avisar(`OS ${os} gravada na preventiva da ${p.frota}` + (OFICINA && validos.length > 1 ? " e na OS da Programação." : "."));
+    avisar(`OS ${os} gravada na ${M.nomeDoPlano(p)} da ${p.frota}` + (OFICINA && validos.length > 1 ? " e na OS da Programação." : "."));
     return true;
   } catch (x) { erro(x.message); return false; }
 }
 
 export function campoOSPrev(p) {
   const entrada = el("input", {
-    class: "os-in", inputmode: "numeric", placeholder: "sem OS", "aria-label": `OS da preventiva da ${p.frota}`,
+    class: "os-in", inputmode: "numeric", placeholder: "sem OS", "aria-label": `OS da ${M.nomeDoPlano(p)} da ${p.frota}`,
     title: "Digite a OS e aperte Enter", dataset: { id: p.id },
     onclick: e => e.stopPropagation(),
     onkeydown: async e => {
@@ -792,7 +802,7 @@ export function proximoPasso(p, ref, sug = "") {
   if (passo === "baixa") return b("Dar baixa", () => darPorFeita(p));
   if (passo === "feita" && p.realizada_sem_data) return b("Informar a data", () => darPorFeita(p));
   if (passo === "feita" && !p.fechada_em && pessoas.pode("preventiva_feita"))
-    return b("Fechar OS", () => fecharOSPrev(p), "A OS da preventiva foi encerrada no Protheus");
+    return b("Fechar OS", () => fecharOSPrev(p), `A OS da ${M.nomeDoPlano(p)} foi encerrada no Protheus`);
   return null;
 }
 
@@ -811,7 +821,7 @@ export const podeJaFeita = p => ["liberar", "parada", "chegada"].includes(M.pass
 function botaoJaFeita(p) {
   if (!podeJaFeita(p)) return null;
   return el("button", { type: "button", class: "mini ja-feita", "aria-label": `Já realizada (${p.frota})`,
-    title: "Adiantar: a preventiva já foi feita — dá a baixa direto, sem os passos que faltam",
+    title: `Adiantar: a ${M.nomeDoPlano(p)} já foi feita — dá a baixa direto, sem os passos que faltam`,
     onclick: e => { e.stopPropagation(); darPorFeita(p); } }, icone("visto", 14), el("span", { class: "rot" }, "Já realizada"));
 }
 
@@ -872,7 +882,7 @@ function linhaPrev(p, ref, ctx, sug = "", sel = null) {
     trilhaPassos(p, ref),
     el("div", { class: "pv-frota" }, el("b", {}, p.frota || "—", livre ? el("span", { class: "pv-livre",
       title: p.disponivel_agora ? "A operação liberou: disponível agora" : `A operação liberou a partir de ${br(p.disponivel_em)}` }, "liberada") : null),
-      el("span", {}, [p.plano || "preventiva", p.qtd > 1 ? `${p.qtd}×` : "", p.onde_fazer === "Terceiro" ? "terceiro" : ""].filter(Boolean).join(" · "))),
+      el("span", {}, [p.plano || M.nomeDoPlano(p), p.qtd > 1 ? `${p.qtd}×` : "", p.onde_fazer === "Terceiro" ? "terceiro" : ""].filter(Boolean).join(" · "))),
     el("div", { class: "pv-venc" + (venc ? " venceu" : "") + (lim ? "" : " sem"), title: lim ? "" : "Sem vencimento no plano" }, lim ? `${venc ? "venceu" : "vence"} ${brCurto(lim)}` : "—"),
     el("div", { class: "pv-falta" }, el("span", { class: "pv-txt" }, t.texto),
       datas && t.passo !== "liberar" ? el("span", { class: "pv-datas" }, datas) : null, mudancasDaLinha(p)),
@@ -963,7 +973,7 @@ function passoAPasso(p, ref) {
 function textoLiberadas(itens, ref) {
   const linhas = itens.slice().sort((a, b) => natural(a.frota, b.frota)).map(p => `- ${p.frota}` +
     (p.plano ? ` · ${p.plano}` : "") + (p.dia_parada ? ` · parada ${brCurto(p.dia_parada)}` : " · sem parada marcada"));
-  return [`Frotas liberadas para a preventiva (${brCurto(ref)}):`, ...linhas].join("\n");
+  return [`Frotas liberadas para a ${itens.length && itens.every(M.ehInspecao) ? "inspeção" : "preventiva"} (${brCurto(ref)}):`, ...linhas].join("\n");
 }
 
 /** A linha do mês: quanto saiu, quanto venceu, e quanto do mês já passou. */
@@ -1019,7 +1029,8 @@ export const rotuloMes = m => {
   return i < 0 ? (m || "sem mês") : `${NOME_MES[i]}/20${aa}`;
 };
 
-const estado = { mes: "", busca: "", passo: "", foraAberto: false, vista: "plano", tipoMud: "", dia: "" };
+// tipo: "prev" (o plano de preventivas) ou "insp" (as inspeções do mês, à parte desde 07/12/2026)
+const estado = { mes: "", busca: "", passo: "", foraAberto: false, vista: "plano", tipoMud: "", dia: "", tipo: "prev" };
 
 // As etiquetas do calendário das preventivas, e o que cada cor quer dizer.
 const LEGENDA_PREV = [["aberta", "Parada marcada"], ["hoje", "Parada hoje"], ["atrasada", "Não chegou"],
@@ -1030,6 +1041,11 @@ export async function montar(raiz, ctx, params = new URLSearchParams()) {
   if (params.get("v") === "planilha") estado.vista = "plano";
   else if (["plano", "calendario", "painel", "mudancas"].includes(params.get("v"))) estado.vista = params.get("v");
   if (params.get("passo") != null) estado.passo = [...ORDEM_PASSO, "livre"].includes(params.get("passo")) ? params.get("passo") : "";
+  if (params.get("tipo") != null) estado.tipo = params.get("tipo") === "inspecoes" ? "insp" : "prev";
+  // As inspeções do mês (07/12/2026, pedido do Mateus) andam pelos mesmos
+  // passos, à parte: cada uma com a sua lista, a sua conta e o seu %.
+  const insp = () => estado.tipo === "insp";
+  const doTipo = () => ev.lista(insp() ? "inspecao" : "preventiva");
   const fBusca = el("input", { class: "busca", type: "search", value: estado.busca,
     placeholder: "frota, equipamento, local, OS…",
     oninput: () => { estado.busca = fBusca.value; pintar(); } });
@@ -1053,17 +1069,22 @@ export async function montar(raiz, ctx, params = new URLSearchParams()) {
   const vistas = el("div", { class: "segmentos" }, [["plano", "Plano"], ["calendario", "Calendário"], ["painel", "Painel"], ["mudancas", "Mudanças"]]
     .map(([v, t]) => el("button", { class: "seg-op", dataset: { v },
       onclick: () => { estado.vista = v; pintar(); } }, t)));
+  // A troca Preventivas · Inspeções, com quantas frotas cada uma tem no mês.
+  const tipos = el("div", { class: "segmentos prev-tipos", role: "group", "aria-label": "Preventivas ou inspeções" },
+    [["prev", "Preventivas"], ["insp", "Inspeções"]].map(([t, rot]) => el("button", { type: "button", class: "seg-op", dataset: { tipo: t },
+      onclick: () => { if (estado.tipo === t) return; estado.tipo = t; estado.passo = ""; estado.dia = ""; estado.tipoMud = ""; sel.set.clear(); pintar(); } },
+      rot, " ", el("span", { class: "n n-tipo" }))));
   raiz.append(
     el("div", { class: "cabec" }, el("h1", {}, "Preventivas"), navMes, vistas,
       el("div", { class: "espaco" }),
-      pessoas.pode("parada") ? el("button", { class: "primario prev-incluir", title: "Incluir uma frota no plano deste mês",
+      pessoas.pode("parada") ? el("button", { class: "primario prev-incluir", title: "Incluir uma frota neste mês (no plano de preventivas ou nas inspeções, conforme a troca)",
         onclick: async () => {
-          const id = await incluirPreventiva(estado.mes);
+          const id = await incluirPreventiva(estado.mes, { inspecao: insp() });
           if (id) { const p = ev.porId(id, "preventiva"); if (p && p.mes) estado.mes = p.mes; estado.vista = "plano"; pintar(); }
         } }, "+ Incluir", el("span", { class: "rot" }, " frota")) : null),
-    el("div", { class: "filtros prev-filtros" }, fBusca, titulo, el("div", { class: "espaco" }),
-      el("button", { type: "button", class: "mini", title: "O plano do mês em Excel, com as datas de cada passo e o registro das mudanças com o porquê",
-        onclick: () => baixarPlanilha(ev.lista("preventiva").filter(p => (p.mes || "") === estado.mes), estado.mes) }, "Baixar Excel")),
+    el("div", { class: "filtros prev-filtros" }, tipos, fBusca, titulo, el("div", { class: "espaco" }),
+      el("button", { type: "button", class: "mini", title: "O mês em Excel, com as datas de cada passo e o registro das mudanças com o porquê",
+        onclick: () => baixarPlanilha(doTipo().filter(p => (p.mes || "") === estado.mes), estado.mes, M.hoje(), { inspecao: insp() }) }, "Baixar Excel")),
     corpo);
 
   // As marcadas do Plano: o mesmo passo para várias frotas de uma vez
@@ -1113,16 +1134,23 @@ export async function montar(raiz, ctx, params = new URLSearchParams()) {
   function pintar() {
     limpar(corpo);
     const ref = M.hoje();
-    const todas = ev.lista("preventiva");
+    const todas = doTipo();
 
     // O mês: o corrente, se tem plano; senão o mais recente com plano. O que
     // a pessoa escolheu fica, mesmo vazio — é assim que se monta um mês novo.
-    const meses = mesesComPlano();
+    const meses = mesesComPlano(insp());
     if (!ordemMes(estado.mes)) estado.mes = meses.includes(mesDaData(ref)) ? mesDaData(ref) : meses[0] || mesDaData(ref);
     fMes.value = mesDoPlano(estado.mes);
     const doMes = todas.filter(p => (p.mes || "") === estado.mes);
     const nPlano = doMes.filter(p => !p.fora && !p.excluida).length;
-    titulo.textContent = nPlano ? `${nPlano} frota${nPlano === 1 ? "" : "s"} no plano de ${rotuloMes(estado.mes)}` : "";
+    titulo.textContent = nPlano ? `${nPlano} frota${nPlano === 1 ? "" : "s"} ${insp() ? "com inspeção em" : "no plano de"} ${rotuloMes(estado.mes)}` : "";
+    for (const b of tipos.querySelectorAll("[data-tipo]")) {
+      const on = b.dataset.tipo === estado.tipo;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+      const n = ev.lista(b.dataset.tipo === "insp" ? "inspecao" : "preventiva").filter(p => p.mes === estado.mes && !p.fora).length;
+      b.querySelector(".n-tipo").textContent = n ? String(n) : "";
+    }
     for (const b of vistas.querySelectorAll("[data-v]")) b.classList.toggle("on", b.dataset.v === estado.vista);
     if (!doMes.length) return pintarMesVazio(meses);
     if (estado.vista === "painel") return pintarPainel(doMes, ref);
@@ -1138,7 +1166,7 @@ export async function montar(raiz, ctx, params = new URLSearchParams()) {
     corpo.append(linhaDoMes(r, estado.mes, ref, plano.filter(p => p.adiada && M.preventivaVencida(p, ref)).length));
 
     // ── o que dá para ligar à Programação (o que existia antes da ligação)
-    if (OFICINA && pessoas.pode("parada")) {
+    if (OFICINA && !insp() && pessoas.pode("parada")) {
       const lig = conciliacao(doMes).filter(it => it.passos.length);
       if (lig.length) corpo.append(el("div", { class: "faixa-ligar" },
         el("span", {}, el("b", {}, `${lig.length} preventiva${lig.length === 1 ? "" : "s"}`),
@@ -1207,7 +1235,7 @@ export async function montar(raiz, ctx, params = new URLSearchParams()) {
     for (const p of plano) {
       const passo = M.passoPreventiva(p);
       const t = textoPasso(p, ref).texto;
-      const rot = (fim = "") => [el("b", {}, p.frota || "—"), " ", fim || p.plano || "preventiva"];
+      const rot = (fim = "") => [el("b", {}, p.frota || "—"), " ", fim || p.plano || M.nomeDoPlano(p)];
       let dia = "", classe = "";
       if (passo === "feita" && p.realizada_em) { dia = p.realizada_em; classe = "feita"; }
       else if (passo === "baixa") { dia = p.entregue_em || p.dia_parada; classe = "aprovar"; }
@@ -1216,7 +1244,7 @@ export async function montar(raiz, ctx, params = new URLSearchParams()) {
       else if (passo === "parada" && p.disponivel_em >= ref) { dia = p.disponivel_em; classe = "libera"; }
       if (!dia) continue;
       diaDe.set(p.id, dia);
-      itens.push({ dia, id: p.id, classe, titulo: `${p.frota} · ${p.plano || "preventiva"} — ${t}`,
+      itens.push({ dia, id: p.id, classe, titulo: `${p.frota} · ${p.plano || M.nomeDoPlano(p)} — ${t}`,
         rotulo: rot(classe === "libera" ? "libera" : "") });
     }
     const dia = estado.dia || (ref.startsWith(mesISO) ? ref : "");
@@ -1233,7 +1261,7 @@ export async function montar(raiz, ctx, params = new URLSearchParams()) {
       const it = itens.find(i => i.id === p.id);
       const b = botaoPasso(p, ref, sug.get(p.id) || "");
       return itemAgenda({ classe: it ? it.classe : "fila", id: p.id,
-        titulo: [el("b", {}, p.frota || "—"), " · ", p.plano || "preventiva"], sub: textoPasso(p, ref).texto,
+        titulo: [el("b", {}, p.frota || "—"), " · ", p.plano || M.nomeDoPlano(p)], sub: textoPasso(p, ref).texto,
         acoes: b ? [b] : [], aoClicar: cliqueLimpo(() => abrirFichaPrev(p.id, ctx)) });
     };
     const lista = (l, max = 0) => el("div", { class: "ag-lista" }, (max ? l.slice(0, max) : l).map(linha));
@@ -1253,7 +1281,7 @@ export async function montar(raiz, ctx, params = new URLSearchParams()) {
     const alerta = naoChegou.length || vencidas ? cartaoTrilho(naoChegou.length
       ? `${naoChegou.length} não chegou${naoChegou.length === 1 ? "" : "ram"}` : `${vencidas} vencida${vencidas === 1 ? "" : "s"}`,
       el("div", {}, naoChegou.length ? lista(naoChegou, 4) : null,
-        naoChegou.length && vencidas ? el("p", { class: "tr-nota" }, `${vencidas} preventiva${vencidas === 1 ? "" : "s"} com o vencimento passado.`) : null),
+        naoChegou.length && vencidas ? el("p", { class: "tr-nota" }, `${vencidas} ${insp() ? (vencidas === 1 ? "inspeção" : "inspeções") : (vencidas === 1 ? "preventiva" : "preventivas")} com o vencimento passado.`) : null),
       { classe: "alerta", sub: naoChegou.length ? "a parada passou e a frota não chegou na oficina" : "o vencimento passou e não foi realizada",
         acao: el("div", { class: "tr-acoes" }, naoChegou.length > 4 ? el("button", { type: "button", class: "mini", onclick: () => {
           estado.vista = "plano"; estado.passo = "chegada"; pintar(); } }, `Ver as ${naoChegou.length}`) : null) }) : null;
@@ -1292,16 +1320,18 @@ export async function montar(raiz, ctx, params = new URLSearchParams()) {
     const nome = rotuloMes(estado.mes);
     const outros = meses.filter(m => m !== estado.mes);
     corpo.append(el("div", { class: "mes-vazio" },
-      el("h2", {}, `Ainda não há plano de preventivas em ${nome}`),
+      el("h2", {}, insp() ? `Ainda não há inspeções em ${nome}` : `Ainda não há plano de preventivas em ${nome}`),
       el("p", {}, pode
-        ? "Monte o plano aqui: inclua as frotas uma a uma, ou traga as frotas de um mês que já tem plano e confira o plano de cada uma. " +
-          "A planilha também serve: a aba Preventivas do mês, em Importar."
-        : "Quando o PCM montar o plano deste mês, as frotas aparecem aqui."),
+        ? (insp() ? "Inclua as frotas uma a uma, ou traga as frotas de um mês que já tem inspeções."
+          : "Monte o plano aqui: inclua as frotas uma a uma, ou traga as frotas de um mês que já tem plano e confira o plano de cada uma. " +
+          "A planilha também serve: a aba Preventivas do mês, em Importar.")
+        : insp() ? "Quando o PCM lançar as inspeções deste mês, as frotas aparecem aqui."
+          : "Quando o PCM montar o plano deste mês, as frotas aparecem aqui."),
       pode ? el("div", { class: "acoes-mes" },
-        el("button", { class: "primario", onclick: async () => { if (await incluirPreventiva(estado.mes)) pintar(); } }, "+ Incluir frota"),
-        outros.length ? el("button", { onclick: async () => { if (await trazerDeOutroMes(estado.mes)) pintar(); } },
+        el("button", { class: "primario", onclick: async () => { if (await incluirPreventiva(estado.mes, { inspecao: insp() })) pintar(); } }, "+ Incluir frota"),
+        outros.length ? el("button", { onclick: async () => { if (await trazerDeOutroMes(estado.mes, { inspecao: insp() })) pintar(); } },
           "Trazer frotas de outro mês") : null) : null,
-      outros.length ? el("p", { class: "meses-com-plano" }, "Meses com plano: ",
+      outros.length ? el("p", { class: "meses-com-plano" }, insp() ? "Meses com inspeções: " : "Meses com plano: ",
         ...outros.map(m => el("button", { type: "button", class: "chip-mes", onclick: () => irMes(m) }, rotuloMes(m)))) : null));
   }
 
@@ -1388,7 +1418,7 @@ export async function montar(raiz, ctx, params = new URLSearchParams()) {
       valor: conta.get(x), cor: COR_PASSO[x] }));
     // Rosca: como o plano do mês se divide pelos passos — a lista de cada um
     // está a um clique, na vista Plano.
-    pendurar(cartaoGrafico("Em que passo está cada preventiva", "liberação, parada, chegada, baixa ou realizada" +
+    pendurar(cartaoGrafico(`Em que passo está cada ${insp() ? "inspeção" : "preventiva"}`, "liberação, parada, chegada, baixa ou realizada" +
       (foraDoMes ? ` · ${foraDoMes} adiada${foraDoMes === 1 ? "" : "s"} ou cancelada${foraDoMes === 1 ? "" : "s"} fora` : "") +
       " · clique para ver a lista",
       el("div", { class: "g-corpo" })),
@@ -1464,9 +1494,9 @@ export async function montar(raiz, ctx, params = new URLSearchParams()) {
       : el("p", { class: "nada" }, "—"));
 
     // 6. mês a mês, quando já há mais de um
-    const meses = [...new Set(ev.lista("preventiva").map(p => p.mes).filter(Boolean))].sort((a, b) => ordemMes(a) - ordemMes(b));
+    const meses = [...new Set(doTipo().map(p => p.mes).filter(Boolean))].sort((a, b) => ordemMes(a) - ordemMes(b));
     if (meses.length > 1) {
-      const valores = meses.map(mm => M.resumoPreventivas(ev.lista("preventiva").filter(p => p.mes === mm), ref).pct_realizadas);
+      const valores = meses.map(mm => M.resumoPreventivas(doTipo().filter(p => p.mes === mm), ref).pct_realizadas);
       pendurar(cartaoGrafico("Realizadas mês a mês", "parte do plano de cada mês que foi realizada", el("div", { class: "g-corpo" })),
       w => graficoLinhas({ largura: w, xs: meses.map(rotuloMes), series: [{ nome: "Realizadas", cor: "var(--s1)", valores }],
         marcado: meses.indexOf(estado.mes) }), true);

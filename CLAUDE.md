@@ -9,6 +9,15 @@ preventivas e os atrasos de entrega). As telas da oficina saíram do menu, mas
 o código e os dados ficam: `?oficina=1` no endereço as traz de volta
 (`js/foco.js`). A rotina abaixo continua valendo — a carteira está na fita.
 
+As **inspeções do mês** (07/12/2026, pedido do Mateus) moram no plano de
+preventivas com a marca `inspecao: true`, à parte: a aba Preventivas tem a troca
+Preventivas · Inspeções. `ev.lista("preventiva")` não traz as inspeções (as
+contas de preventiva ficam como eram), `ev.lista("inspecao")` traz só elas e
+`porId(id, "preventiva")` acha as duas. Conta nova de preventiva usa a lista das
+preventivas; o que pede ação (o número do menu, o Para você, o Buscar frota)
+junta as duas. Lançar inspeção pelo chat: o mesmo `criada` da preventiva, com
+`inspecao: true` nos dados.
+
 ## Regras que valem sempre
 
 - **Não inventar dado.** OS, frota, executante, prioridade, data de conclusão:

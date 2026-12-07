@@ -667,6 +667,30 @@ foi feita.
 - **O + Registrar virou Buscar frota** (ver a seção da Avaliação, acima): a
   frota e tudo o que ela tem em aberto, com o botão de cada coisa.
 
+### Desde 07/12/2026: as inspeções do mês, à parte das preventivas
+
+O PCM mandou as inspeções de dezembro junto com as preventivas, para
+acompanhar no mesmo lugar. A inspeção anda pelos mesmos quatro passos
+(liberação, parada, chegada e baixa) e mora no mesmo plano, mas cada uma tem a
+sua conta (escolha do Mateus):
+
+- **A troca Preventivas · Inspeções**, na barra da aba, com quantas frotas cada
+  uma tem no mês. A lista, o calendário, o painel, as mudanças, o Excel
+  (`Inspeções dezembro 2026.xlsx`), o *+ Incluir* e o *Trazer frotas de outro
+  mês* seguem a troca. O endereço `?tipo=inspecoes` abre direto nelas.
+- **O % das preventivas não vê as inspeções.** A inspeção é um item do plano
+  com a marca `inspecao` (`M.ehInspecao`): `ev.lista("preventiva")` a deixa de
+  fora e `ev.lista("inspecao")` traz só elas. A Avaliação da operação, o
+  Painel, os Indicadores e o *Realizadas mês a mês* das preventivas ficam com
+  os números de antes.
+- **O que pede ação vê as duas**: o número do menu da aba, o *Para você* da
+  operação (a liberação que falta) e o Buscar frota mostram a inspeção, com o
+  nome dela.
+- A parada da inspeção vira OS de **Inspeção** na oficina, não de preventiva. A
+  ficha, as caixas e a cobrança para o grupo falam "inspeção".
+- A planilha (a aba Preventivas do mês, em Importar) não mexe na inspeção da
+  mesma frota.
+
 ### Desde 05/11/2026: o painel de OS do Protheus, dentro do site — só para quem tem acesso
 
 O painel de OS (a STJ e a STL do Protheus: carteira, programação, não

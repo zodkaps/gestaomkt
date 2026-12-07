@@ -27,7 +27,9 @@ import { tituloMov, concluirMov, aprovar, novaMovimentacao, abrirFichaMov } from
 
 const natural = (a, b) => String(a).localeCompare(String(b), "pt-BR", { numeric: true });
 const movs = () => ev.lista("movimentacao").filter(m => !m.excluida && !m.cancelada);
-const prevs = () => ev.lista("preventiva").filter(p => !p.excluida && !p.fora);
+// a inspeção do mês aparece junto (07/12/2026), com o nome dela
+const prevs = () => [...ev.lista("preventiva"), ...ev.lista("inspecao")].filter(p => !p.excluida && !p.fora);
+const maiusc = s => s.charAt(0).toUpperCase() + s.slice(1);
 
 function frotasConhecidas() {
   return [...new Set([...movs(), ...prevs()].map(x => x.frota).filter(Boolean))].sort(natural);
@@ -124,19 +126,20 @@ function conteudo(f, ref, botao, ir, eFrota, repintar, conhecidas) {
   partes.push(el("div", { class: "bf-cab" }, el("b", {}, frota),
     el("span", { class: "seg" }, !f.exata ? "frota nova" : abertos ? `${abertos} em aberto` : pv.length || mv.length ? "nada em aberto · falta conferir" : "nada em aberto")));
 
-  if (pv.length) partes.push(el("div", { class: "bf-sec" }, el("h3", {}, "Preventiva"), ...pv.map(p => {
+  const tituloPv = pv.every(M.ehInspecao) ? "Inspeção" : pv.some(M.ehInspecao) ? "Preventiva e inspeção" : "Preventiva";
+  if (pv.length) partes.push(el("div", { class: "bf-sec" }, el("h3", {}, tituloPv), ...pv.map(p => {
     const t = textoPasso(p, ref);
     const x = proximoPasso(p, ref);
     return el("div", { class: "bf-item" + (t.alerta ? " alerta" : "") },
       trilhaPassos(p, ref),
-      el("div", { class: "bf-txt" }, el("b", {}, `Preventiva ${p.plano || ""}`.trim()),
+      el("div", { class: "bf-txt" }, el("b", {}, `${maiusc(M.nomeDoPlano(p))} ${p.plano || ""}`.trim()),
         el("small", {}, [rotuloMes(p.mes), t.texto].filter(Boolean).join(" · "))),
       el("div", { class: "bf-acoes" },
         x ? botao(x.rotulo, () => x.fn(), { classe: "primario-leve", title: x.title }) : null,
         podeJaFeita(p) ? botao("Já realizada", () => darPorFeita(p), { classe: "ja-feita", ic: "visto",
-          title: "Adiantar: a preventiva já foi feita — dá a baixa direto, sem os passos que faltam" }) : null,
+          title: `Adiantar: a ${M.nomeDoPlano(p)} já foi feita — dá a baixa direto, sem os passos que faltam` }) : null,
         atrasoSemPorque(p) && pode("parada") ? botao("Justificar a chegada", () => registrarEntregaPrev(p, { soJustificar: true })) : null,
-        botao("Abrir", ctx => abrirFichaPrev(p.id, ctx), { fim: true, title: "A ficha da preventiva, com o registro" })));
+        botao("Abrir", ctx => abrirFichaPrev(p.id, ctx), { fim: true, title: `A ficha da ${M.nomeDoPlano(p)}, com o registro` })));
   })));
 
   if (mv.length) partes.push(el("div", { class: "bf-sec" }, el("h3", {}, mv.length === 1 ? "Movimentação" : `Movimentações · ${mv.length}`), ...mv.map(m => {

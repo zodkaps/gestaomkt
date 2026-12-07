@@ -42,9 +42,9 @@ const porque = l => l.map(m => String(m.e.motivo || "").trim()).filter(Boolean);
 
 const dataXL = iso => iso ? new Date(`${iso}T12:00:00`) : "";
 
-export function linhasDaPlanilha(doMes, ref = M.hoje()) {
+export function linhasDaPlanilha(doMes, ref = M.hoje(), { inspecao = false } = {}) {
   const plano = doMes.filter(p => !p.excluida).sort((a, b) => (a.fora - b.fora) || ordemAgenda(ref)(a, b));
-  const cab1 = ["Frota", "Equipamento", "Local", "Preventivas", "Qtd.", "Vencimento",
+  const cab1 = ["Frota", "Equipamento", "Local", inspecao ? "Inspeção" : "Preventivas", "Qtd.", "Vencimento",
     "1 · DISPONIBILIDADE (operação)", "", "", "2 · PARADA (PCM)", "", "", "",
     "3 · REALIZAÇÃO DO SERVIÇO", "", "", "", "", "4 · FECHAMENTO", "", "", "", "Observações"];
   const cab2 = ["", "", "", "", "", "",
@@ -70,10 +70,10 @@ export function linhasDaPlanilha(doMes, ref = M.hoje()) {
   return { cab1, cab2, linhas, registro };
 }
 
-export async function baixarPlanilha(doMes, mes, ref = M.hoje()) {
+export async function baixarPlanilha(doMes, mes, ref = M.hoje(), { inspecao = false } = {}) {
   let XLSX;
   try { XLSX = await carregarXLSX(); } catch (e) { erro(e.message); return; }
-  const { cab1, cab2, linhas, registro } = linhasDaPlanilha(doMes, ref);
+  const { cab1, cab2, linhas, registro } = linhasDaPlanilha(doMes, ref, { inspecao });
   const ws = XLSX.utils.aoa_to_sheet([cab1, cab2, ...linhas], { cellDates: true, dateNF: "dd/mm/yyyy" });
   // os blocos no cabeçalho, como na tela
   const junta = (c1, c2, r1 = 0, r2 = 0) => ({ s: { r: r1, c: c1 }, e: { r: r2, c: c2 } });
@@ -86,7 +86,7 @@ export async function baixarPlanilha(doMes, mes, ref = M.hoje()) {
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, "Plano");
   XLSX.utils.book_append_sheet(wb, wr, "Registro");
-  const nome = `Preventivas ${rotuloMes(mes).replace("/", " ")}.xlsx`;
+  const nome = `${inspecao ? "Inspeções" : "Preventivas"} ${rotuloMes(mes).replace("/", " ")}.xlsx`;
   try {
     XLSX.writeFile(wb, nome);
     avisar(`Planilha baixada: ${nome}.`);

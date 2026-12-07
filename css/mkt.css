@@ -137,6 +137,10 @@
 .chip.hoje, .chip.prio-alta, .area-card .a-lin b.t-hoje, .kpi.hoje, .grande.hoje { --dot: var(--hoje); }
 .chip.p1, .tag.p1 { --dot: var(--p1); }
 .tag.prev, .chip.prev, .frota-chip .selo.prev { --dot: var(--s5); }
+/* A inspeção do mês (07/12/2026): o selo como o da preventiva, com o ponto azul da série 1. */
+.chip.insp { background: transparent; color: var(--texto); border: 1px solid var(--borda); font-weight: 650; }
+.chip.insp::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+  background: var(--s1); margin-right: 6px; vertical-align: 1px; flex: none; }
 
 /* (24/11/2026) no tablet, dois toques rápidos não dão zoom (o resto do toque, rolar e pinçar, continua) */
 html { touch-action: manipulation; }

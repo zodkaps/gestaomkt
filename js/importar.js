@@ -292,7 +292,9 @@ export function lerPreventivas(abas, existentes = []) {
     (L || []).some(v => FORA_DO_PLANO.test(texto(v))));
   const fimPlano = iFora >= 0 ? iFora : aba.linhas.length;
 
-  const doMes = existentes.filter(p => p.mes === mes && !p.excluida);
+  // a inspeção do mês (07/12/2026) não é linha desta aba: a frota que tem as
+  // duas não pode ter a inspeção atualizada (ou tirada) pela planilha
+  const doMes = existentes.filter(p => p.mes === mes && !p.excluida && !p.inspecao);
   const porFrota = new Map();
   for (const p of doMes) if (!porFrota.has(chaveFrota(p.frota))) porFrota.set(chaveFrota(p.frota), p.id);
   const todosIds = new Set(existentes.map(p => p.id));

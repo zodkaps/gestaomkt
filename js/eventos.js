@@ -18,7 +18,9 @@ import * as dados from "./dados.js";
 import * as nuvem from "./nuvem.js";
 import * as pessoas from "./pessoas.js";
 import { molde, moldeMovimentacao, moldePreventiva, semanaISO, DIAS, aberta, feita,
-  preventivaFeita as prevFeita, hoje, combinadoEntrega, etapasDe, nomeMotivo } from "./modelo.js";
+  preventivaFeita as prevFeita, hoje, combinadoEntrega, etapasDe, nomeMotivo, nomeDoPlano } from "./modelo.js";
+
+const maiuscula = s => s.charAt(0).toUpperCase() + s.slice(1);
 
 export const TIPOS = {
   criada: "criada manualmente",
@@ -869,11 +871,13 @@ export function programacaoDoDia(dia) {
 /** A OS preventiva nova de uma preventiva do plano: mesmo nome de plano, mesma
  *  OS, a oficina de onde fazer, o HH previsto. */
 export function novaOSPreventiva(p) {
+  // a inspeção do plano vira OS de inspeção, não de preventiva
+  const insp = !!p.inspecao;
   return criar({ ...molde(), id: undefined, frota: p.frota,
-    atividade: `Preventiva ${String(p.plano || "").trim()}`.trim(),
-    tipo: "Preventiva", origem: "Programada", os: p.os || "",
+    atividade: `${insp ? "Inspeção" : "Preventiva"} ${String(p.plano || "").trim()}`.trim(),
+    tipo: insp ? "Inspeção" : "Preventiva", origem: "Programada", os: p.os || "",
     oficina: p.onde_fazer === "Terceiro" ? "Terceirizada" : "Interna",
-    hh: Number(p.hh) || 0, obs: `Plano de preventivas ${p.mes || ""}`.trim(), preventiva_id: p.id });
+    hh: Number(p.hh) || 0, obs: `Plano de ${insp ? "inspeções" : "preventivas"} ${p.mes || ""}`.trim(), preventiva_id: p.id });
 }
 
 /** Uma OS preventiva em aberto, sem ligação, com a mesma frota e a mesma OS
@@ -918,18 +922,18 @@ function derivados(lista) {
           if (alvo.semana === para.semana && alvo.ano === para.ano && alvo.dia === para.dia) continue;
           const dia = e.dados.dia.split("-").reverse().slice(0, 2).join("/");
           vinc(reprogramar(alvo, { ...para, dias: alvo.dias || 1, hh: alvo.hh },
-            e.motivo || `Parada da preventiva marcada para ${dia}`));
+            e.motivo || `Parada da ${nomeDoPlano(p)} marcada para ${dia}`));
         } else if (e.tipo === "prev_realizada") {
           if (a && aberta(a) && !noLote.has(`atividade|${a.id}|concluida`)) vinc(concluir(a, e.dados.em));
         } else if (e.tipo === "prev_reaberta") {
-          if (a && feita(a) && !noLote.has(`atividade|${a.id}|reaberta`)) vinc(reabrir(a, "A preventiva foi reaberta"));
+          if (a && feita(a) && !noLote.has(`atividade|${a.id}|reaberta`)) vinc(reabrir(a, `A ${nomeDoPlano(p)} foi reaberta`));
         } else if (e.tipo === "prev_adiada") {
           if (a && aberta(a) && a.semana != null) {
             vinc(reprogramar(a, { semana: null, ano: null, dia: "", dias: a.dias, hh: a.hh },
-              `Preventiva adiada para o próximo mês: ${e.motivo || ""}`.trim()));
+              `${maiuscula(nomeDoPlano(p))} adiada para o próximo mês: ${e.motivo || ""}`.trim()));
           }
         } else if (e.tipo === "prev_cancelada") {
-          if (a && aberta(a)) vinc(cancelar(a, `Preventiva cancelada: ${e.motivo || ""}`.trim()));
+          if (a && aberta(a)) vinc(cancelar(a, `${maiuscula(nomeDoPlano(p))} cancelada: ${e.motivo || ""}`.trim()));
         }
       } else if ((e.alvo_tipo || "atividade") === "atividade") {
         const a = estado.atividade.get(e.alvo);
@@ -969,7 +973,13 @@ export function fechamentoDe(ano, semana) { return estado.semana.get(chaveSemana
 // ── leitura ─────────────────────────────────────────────────────────────────
 
 export function lista(tipo = "atividade") {
-  return [...estado[tipo].values()].filter(a => !a.excluida);
+  // As inspeções moram no mapa das preventivas, à parte (07/12/2026): a lista
+  // das preventivas não as traz — as contas de preventiva ficam como eram — e
+  // "inspecao" traz só elas. A ficha, o ⋯ e os lançamentos acham as duas por
+  // `porId(id, "preventiva")`.
+  if (tipo === "inspecao") return [...estado.preventiva.values()].filter(p => !p.excluida && p.inspecao);
+  const l = [...estado[tipo].values()].filter(a => !a.excluida);
+  return tipo === "preventiva" ? l.filter(p => !p.inspecao) : l;
 }
 
 export function porId(id, tipo = "atividade") { return estado[tipo].get(id); }

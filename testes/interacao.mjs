@@ -1133,6 +1133,62 @@ ok("um clique aprova: Concluída com atraso, concluída pelo Pedro, aprovada pel
       [...document.querySelectorAll(".evento.mudanca .tipo-mud")].every(c => c.textContent === "Reprogramação")));
 }
 
+// ── preventivas · inspeções: a troca, cada uma com a lista e a conta dela (07/12/2026) ──
+{
+  const F = "F-IN" + Date.now().toString(36).slice(-4).toUpperCase();
+  await p.evaluate(() => { location.hash = "#/preventivas?tipo=preventivas&v=plano&passo="; });
+  await p.waitForTimeout(900);
+  const antes = await p.evaluate(() => ({ n: document.querySelectorAll(".pv-lin").length,
+    pct: document.querySelector(".mes-linha .ml-texto")?.textContent || "" }));
+  ok("a aba abre nas preventivas, com a troca Preventivas · Inspeções",
+    await p.evaluate(() => document.querySelector('.prev-tipos [data-tipo="prev"]')?.getAttribute("aria-pressed") === "true" &&
+      !!document.querySelector('.prev-tipos [data-tipo="insp"]')));
+  await p.click('.prev-tipos button[data-tipo="insp"]');
+  await p.waitForTimeout(500);
+  const vazio = await p.evaluate(() => document.querySelector(".mes-vazio h2")?.textContent || "");
+  ok("sem nenhuma inspeção, o mês diz que não há inspeções", /^Ainda não há inspeções em /.test(vazio), vazio);
+  await p.click('.cabec button:has-text("+ Incluir frota")');
+  await p.waitForSelector(".caixa .form-prev");
+  ok("o + Incluir da troca nas inspeções inclui inspeção", (await p.textContent(".caixa header h2")) === "Incluir frota nas inspeções");
+  await p.fill('.caixa .form-prev input[placeholder="ex.: F-745"]', F);
+  await p.fill('.caixa .form-prev input[placeholder="ex.: semestral"]', "semestral");
+  await p.fill('.caixa .form-prev input[inputmode="numeric"]', "777");
+  await p.click('.caixa footer button:has-text("Incluir")');
+  await p.waitForTimeout(900);
+  const depois = await p.evaluate(f => ({
+    insp: mkt.ev.lista("inspecao").filter(x => x.frota === f).map(x => [x.plano, x.os, x.inspecao]),
+    prev: mkt.ev.lista("preventiva").filter(x => x.frota === f).length,
+    linha: [...document.querySelectorAll(".pv-lin")].some(l => l.textContent.includes(f)),
+    on: document.querySelector('.prev-tipos [data-tipo="insp"]')?.getAttribute("aria-pressed"),
+    conta: document.querySelector('.prev-tipos [data-tipo="insp"] .n-tipo')?.textContent || "",
+    titulo: document.querySelector(".prev-filtros .sub")?.textContent || "",
+  }), F);
+  ok("incluída nas inspeções: na lista delas, fora da lista das preventivas, com a conta na troca",
+    JSON.stringify(depois.insp) === JSON.stringify([["semestral", "000777", true]]) && depois.prev === 0 && depois.linha &&
+    depois.on === "true" && depois.conta === "1" && /com inspeção em/.test(depois.titulo), JSON.stringify(depois));
+  const id = await p.evaluate(f => mkt.ev.lista("inspecao").find(x => x.frota === f).id, F);
+  await p.evaluate(async i => { const pv = await import("/js/tela/preventivas.js"); pv.abrirFichaPrev(i, mkt.ctx); }, id);
+  await p.waitForSelector(".caixa");
+  const ficha = await p.evaluate(() => ({ t: document.querySelector(".caixa header h2")?.textContent || "",
+    chip: !!document.querySelector(".caixa .chip.insp"), linhas: [...document.querySelectorAll(".caixa th")].map(x => x.textContent) }));
+  ok("a ficha diz que é inspeção", ficha.t.endsWith("· inspeção") && ficha.chip && ficha.linhas.includes("Inspeção"), JSON.stringify(ficha));
+  await p.keyboard.press("Escape");
+  await p.waitForTimeout(300);
+  await p.click('.prev-tipos button[data-tipo="prev"]');
+  await p.waitForTimeout(500);
+  const volta = await p.evaluate(f => ({ n: document.querySelectorAll(".pv-lin").length,
+    tem: [...document.querySelectorAll(".pv-lin")].some(l => l.textContent.includes(f)),
+    pct: document.querySelector(".mes-linha .ml-texto")?.textContent || "" }), F);
+  ok("de volta às preventivas: a mesma lista e a mesma conta de antes, sem a inspeção",
+    volta.n === antes.n && !volta.tem && volta.pct === antes.pct, JSON.stringify([antes, volta]));
+  await p.evaluate(() => { location.hash = "#/preventivas?tipo=inspecoes"; });
+  await p.waitForTimeout(700);
+  ok("o endereço ?tipo=inspecoes abre direto nas inspeções",
+    await p.evaluate(() => document.querySelector('.prev-tipos [data-tipo="insp"]')?.getAttribute("aria-pressed") === "true"));
+  await p.evaluate(() => { location.hash = "#/preventivas?tipo=preventivas"; });
+  await p.waitForTimeout(500);
+}
+
 // ── a preventiva ligada à Programação, os filtros, a frota e o Registro ─────
 {
   const F = "F-LG" + Date.now().toString(36).slice(-4).toUpperCase();
@@ -1820,7 +1876,8 @@ ok("um clique aprova: Concluída com atraso, concluída pelo Pedro, aprovada pel
   await p.waitForTimeout(400);
   const linha = await p.evaluate(id => {
     const l = document.querySelector(`.pv-lin[data-id="${id}"]`);
-    return { vista: document.querySelector(".segmentos .seg-op.on")?.dataset.v, opcoes: [...document.querySelectorAll(".segmentos .seg-op")].map(b => b.textContent),
+    // as vistas ficam no alto (.cabec); a troca Preventivas · Inspeções (07/12/2026) fica na barra de filtros
+    return { vista: document.querySelector(".cabec .segmentos .seg-op.on")?.dataset.v, opcoes: [...document.querySelectorAll(".cabec .segmentos .seg-op")].map(b => b.textContent),
       datas: l?.querySelector(".pv-datas")?.textContent || "", muds: l?.querySelector(".pv-muds")?.textContent || "",
       dica: l?.querySelector(".pv-mud")?.title || "" };
   }, id);
@@ -1853,7 +1910,7 @@ ok("um clique aprova: Concluída com atraso, concluída pelo Pedro, aprovada pel
   await p.waitForTimeout(300);
   await p.evaluate(() => { location.hash = "#/preventivas?v=planilha"; });
   await p.waitForSelector(".passos");
-  ok("o endereço antigo ?v=planilha abre o Plano", await p.evaluate(() => document.querySelector(".segmentos .seg-op.on")?.dataset.v === "plano"));
+  ok("o endereço antigo ?v=planilha abre o Plano", await p.evaluate(() => document.querySelector(".cabec .segmentos .seg-op.on")?.dataset.v === "plano"));
   await p.fill(".filtros .busca", "");
   await p.waitForTimeout(300);
 }
