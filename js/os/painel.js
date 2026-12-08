@@ -4412,7 +4412,9 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
   // (03/12/2026, pedido do Mateus: "informação demais", a folha é para a leitura dos funcionários) a folha simples: cada dia
   // numa faixa, cada frota com os serviços dela, quem faz, a OS, o quadrado para marcar e a observação para escrever. A
   // situação, as horas previstas, a filial, o código e a observação da OS ficam na lista do Excel; o resumo por
-  // executante, para o PCM, é opção (desmarcada).
+  // executante, para o PCM, é opção (desmarcada). (08/12/2026, pedido do Mateus: "os PDFs ficaram simples demais; quero
+  // a descrição da OS como antes") a descrição da OS (a observação do Protheus, já sem documento nem telefone) voltou,
+  // embaixo do serviço, em letra menor; a situação, as horas e o código continuam só no Excel.
   const DIA_INTEIRO = ['DOMINGO', 'SEGUNDA-FEIRA', 'TERÇA-FEIRA', 'QUARTA-FEIRA', 'QUINTA-FEIRA', 'SEXTA-FEIRA', 'SÁBADO'];
   /** "3 serviços", "3 serviços + 1 preventiva" ou "1 preventiva": a preventiva conta à parte (25/11/2026). */
   const contaServ = (l) => { const p = l.filter((x) => x.o.tipo === 'Preventiva').length, c = l.length - p;
@@ -4470,19 +4472,24 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
       cabeca();
       // a preventiva vem marcada, sem repetir a palavra quando o serviço já começa com ela ("Preventiva 1 ano")
       const servTxt = (o) => pdfTxt((o.tipo === 'Preventiva' && !/^preventiva/i.test(o.servico) ? 'Preventiva: ' : '') + o.servico);
+      // a descrição da OS, numa linha corrida, cortada na palavra (com "...") se passar do tamanho
+      const DESC_MAX = 200, DESC_FS = 8, DESC_GAP = 0.9, LHF = doc.getLineHeightFactor ? doc.getLineHeightFactor() : 1.15;
+      const descTxt = (o) => { const s = pdfTxt(String(o.obs || '').replace(/\s+/g, ' ').trim());
+        return s.length > DESC_MAX ? s.slice(0, DESC_MAX).replace(/\s+\S*$/, '') + '...' : s; };
       const quemTxt = (o) => { const gente = o.pessoas.map((q) => nomePDF(q.nome));
         return pdfTxt(o.grupo === 'T' ? ['Terceirizada', ...gente].join('\n') : gente.length ? gente.join('\n') : 'A definir'); };
       const frotaTxt = (o) => pdfTxt(o.frota + (o.equip ? '\n' + o.equip.slice(0, 34) : ''));
       const cols = porExec
-        ? [['ok', 'Feito', 15], ['frota', 'Frota', 42], ['serv', 'Serviço', 132], ['os', 'OS', 22], ['obs', 'Observação', 66]]
-        : [['ok', 'Feito', 15], ['serv', 'Serviço', 124], ['quem', 'Executante', 50], ['os', 'OS', 20], ['obs', 'Observação', 68]];
+        ? [['ok', 'Feito', 15], ['frota', 'Frota', 42], ['serv', 'Serviço e descrição da OS', 132], ['os', 'OS', 22], ['obs', 'Observação', 66]]
+        : [['ok', 'Feito', 15], ['serv', 'Serviço e descrição da OS', 124], ['quem', 'Executante', 50], ['os', 'OS', 20], ['obs', 'Observação', 68]];
+      const LARG_SERV = cols.find(([k]) => k === 'serv')[2];
       // as faixas: o dia (ou a pessoa) no escuro, a frota no claro. Vão por cima da primeira linha do grupo, no espaço
       // que ela reserva: a linha não se parte entre páginas, então a faixa nunca fica sozinha no pé da página
       const BANDA = { dia: { cor: ESCURO, tinta: [255, 255, 255], tam: 10.5, alt: 8 }, frota: { cor: CLARO, tinta: TINTA, tam: 9.5, alt: 6.8 },
         sem: { cor: [254, 226, 226], tinta: VERMELHO, tam: 10, alt: 8 } };
       const banda = (tipo, rot) => ({ ...BANDA[tipo], rot: pdfTxt(rot) });
       const altBandas = (r) => (r._bandas ? d3.sum(r._bandas, (b) => b.alt) : 0);
-      const linha = (x, zebra, extra = {}) => ({ _x: x, _z: zebra, ok: '', serv: servTxt(x.o), quem: quemTxt(x.o), os: pdfTxt(x.o.os), obs: '', ...extra });
+      const linha = (x, zebra, extra = {}) => ({ _x: x, _z: zebra, _desc: descTxt(x.o), ok: '', serv: servTxt(x.o), quem: quemTxt(x.o), os: pdfTxt(x.o.os), obs: '', ...extra });
       let corpoAtual = [], ultimo = -1;   // a tabela sendo desenhada e a última linha dela já na folha
       const tabela = (corpo, startY) => { corpoAtual = corpo; ultimo = -1; return doc.autoTable({ theme: 'grid', startY, margin: { top: 13, left: M, right: M, bottom: 12 },
         columns: cols.map(([dataKey, header]) => ({ dataKey, header })), body: corpo, showHead: 'everyPage', rowPageBreak: 'avoid',
@@ -4498,11 +4505,27 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
           if (d.row.raw._z) d.cell.styles.fillColor = ZEBRA;
           if (x.estado === 'feita') d.cell.styles.textColor = APAGADO;
           if (d.column.dataKey === 'quem' && !x.o.pessoas.length && x.o.grupo !== 'T') { d.cell.styles.textColor = VERMELHO; d.cell.styles.fontStyle = 'bold'; }
+          // a descrição da OS: o espaço dela embaixo do serviço (o serviço vai para o alto da célula); ela é escrita no didDrawCell
+          if (d.column.dataKey === 'serv' && d.row.raw._desc) {
+            const p = d.cell.styles.cellPadding, pad = typeof p === 'number' ? { top: p, bottom: p, left: p, right: p } : p;
+            const ls = doc.splitTextToSize(d.row.raw._desc, LARG_SERV - pad.left - pad.right, { fontSize: DESC_FS, fontName: 'helvetica', fontStyle: 'normal' });
+            d.cell._desc = ls;
+            d.cell.styles.valign = 'top';
+            d.cell.styles.cellPadding = { ...pad, bottom: pad.bottom + DESC_GAP + ls.length * (DESC_FS / doc.internal.scaleFactor) * LHF };
+          }
         },
         didDrawCell: (d) => {
           if (d.section !== 'body' || !d.row.raw || !d.row.raw._x) return;
           const r = d.row.raw, a = altBandas(r);
           ultimo = d.row.index;
+          // a descrição da OS, logo abaixo das linhas do serviço, menor e em cinza
+          if (d.column.dataKey === 'serv' && d.cell._desc) {
+            const k = doc.internal.scaleFactor, fsD = DESC_FS / k;
+            const y = d.cell.y + d.cell.padding('top') + d.cell.text.length * (d.cell.styles.fontSize / k) * LHF + DESC_GAP;
+            doc.setFont('helvetica', 'normal'); doc.setFontSize(DESC_FS);
+            doc.setTextColor(...(r._x.estado === 'feita' ? APAGADO : FRACO));
+            doc.text(d.cell._desc, d.cell.x + d.cell.padding('left'), y + fsD * (2 - 1.15), { lineHeightFactor: LHF });
+          }
           if (d.column.dataKey === 'ok') {
             const L = 5, cx = d.cell.x + (d.cell.width - L) / 2, cy = d.cell.y + a + (d.cell.height - a - L) / 2;
             doc.setDrawColor(71, 85, 105); doc.setLineWidth(0.35);

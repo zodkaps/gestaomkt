@@ -125,8 +125,11 @@ nem a equipe, e no site o menu só tem a OS Makro. Regras:
   programação usa ela, não refaz a escolha. Preventiva vai à parte, sem contar
   nas OS (`contaFolha`); sem CPF. A folha é para os funcionários (03/12/2026):
   simples, a semana executante por executante, sem dividir por dia — o dia a
-  dia fica desligado (`FOLHA_DIA_A_DIA`); o detalhe (situação, horas, código,
-  observação da OS) vai só na lista do Excel.
+  dia fica desligado (`FOLHA_DIA_A_DIA`); o detalhe (situação, horas, código)
+  vai só na lista do Excel. A descrição da OS (a observação do Protheus, já sem
+  documento nem telefone) voltou para a folha em 08/12/2026 (pedido do Mateus:
+  "ficaram simples demais"): embaixo do serviço, em letra menor (`descTxt` em
+  `gerarPDFProg`).
 - A aderência semanal é semana a semana pela data de hoje (`progFin`: das
   programadas para a semana, as que terminaram dentro dela) — no gráfico da
   Programação, na Visão geral e nos Indicadores (19/11/2026). O cartão do plano

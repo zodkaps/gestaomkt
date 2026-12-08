@@ -1174,6 +1174,13 @@ ok("um clique aprova: Concluída com atraso, concluída pelo Pedro, aprovada pel
   ok("a ficha diz que é inspeção", ficha.t.endsWith("· inspeção") && ficha.chip && ficha.linhas.includes("Inspeção"), JSON.stringify(ficha));
   await p.keyboard.press("Escape");
   await p.waitForTimeout(300);
+  // o Registro chamava a inspeção de "preventiva semestral" e dizia "pôs no plano de preventivas"
+  const reg = await p.evaluate(async i => {
+    const c = await import("/js/tela/comum.js");
+    return mkt.ev.historicoDe(i).map(e => c.descreverEvento(e, true).textContent);
+  }, id);
+  ok("no Registro, a inspeção se chama inspeção",
+    reg.length === 1 && reg[0].includes(`${F} · inspeção semestral — pôs no plano de inspeções de `) && !/preventiva/.test(reg[0]), JSON.stringify(reg));
   await p.click('.prev-tipos button[data-tipo="prev"]');
   await p.waitForTimeout(500);
   const volta = await p.evaluate(f => ({ n: document.querySelectorAll(".pv-lin").length,
@@ -2478,7 +2485,9 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   };
   // (11/11/2026) uma preventiva (Plano Manut. 000777): fica fora da carteira — os números de lá não mudam — e vai para a aba OS preventivas
   const preventiva = os("100007", "0342", "2026-10-05", "Não", "Liberado"); preventiva[2] = "000777";
-  const linhasSTJ = [preventiva, os("100001", "0342", "2026-10-01", "Não", "Liberado"), os("100002", "0342", "2026-10-20", "Não", "Pendente"),
+  // (08/12/2026) a 100001 com a descrição da OS (inventada): ela vai na folha da programação, embaixo do serviço
+  const os1 = os("100001", "0342", "2026-10-01", "Não", "Liberado"); os1[17] = "VAZAMENTO DE AR NO CILINDRO DO FREIO TRASEIRO, LADO ESQUERDO";
+  const linhasSTJ = [preventiva, os1, os("100002", "0342", "2026-10-20", "Não", "Pendente"),
     os("100003", "0255", "2026-10-25", "Sim", "Liberado", "2026-11-03"), os("100004", "0999", "2026-10-25", "Não", "Liberado")];
   // (02/12/2026) a P. In. Man. destas é o dia da abertura: de 23/11/2026 em diante ela não programa, antes programa —
   // outubro fica com a conta de antes (pedido do Mateus)
@@ -2919,6 +2928,9 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
     tImp.startsWith("%PDF-") && dImp.suggestedFilename() === "programacao-semana-45-2026-11-02.pdf" && tImp.includes("Programação da semana 45 · 02/11 a 08/11/2026") &&
     tImp.includes("Fulano de Teste · 1 serviço") && tImp.includes("100001") && !tImp.includes("QUARTA-FEIRA") && !tImp.includes("Liberada") &&
     !tImp.includes("Resumo por executante") && !tImp.includes("00000000191"), dImp.suggestedFilename());
+  // (08/12/2026, pedido do Mateus: "ficaram simples demais") a descrição da OS voltou para a folha, embaixo do serviço
+  ok("e com a descrição da OS embaixo do serviço, como antes da folha simples",
+    tImp.includes("Serviço e descrição da OS") && tImp.includes("VAZAMENTO DE AR NO CILINDRO DO FREIO TRASEIRO, LADO ESQUERDO"), dImp.suggestedFilename());
   // uma página para cada executante, para entregar a folha de cada um
   await mt.click('#detalhe label:has-text("Uma página para cada executante")');
   const [dImpP] = await Promise.all([mt.waitForEvent("download", { timeout: 20000 }), mt.click('#detalhe button:has-text("Baixar o PDF")')]);

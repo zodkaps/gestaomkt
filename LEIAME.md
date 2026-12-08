@@ -455,16 +455,20 @@ A oficina devolver a frota atrasada **não** conta: o que se avalia é a operaç
   do Mateus ("informação demais", a folha é para a leitura dos funcionários, e
   por enquanto sem dividir as atividades por dia), a folha ficou simples: o que
   há para a semana, executante por executante — cada pessoa numa faixa, e em
-  cada linha o quadrado *Feito*, a frota, o serviço, a OS e a *Observação* em
-  branco, com uma frase dizendo como marcar. O serviço já feito na semana vem
+  cada linha o quadrado *Feito*, a frota, o serviço (com a descrição da OS
+  embaixo), a OS e a *Observação* em branco, com uma frase dizendo como marcar. O serviço já feito na semana vem
   marcado (dá para deixá-los de fora); a OS com duas pessoas aparece nas duas;
   as com data e sem ninguém na STL vão no fim, para escrever quem faz; as
   preventivas vão marcadas, contadas à parte. A faixa da pessoa vai presa à
   primeira linha dela (nunca fica sozinha no pé da página), e a página que
   começa no meio de uma pessoa diz de quem é. Dá para pôr cada executante numa
-  página, para entregar. A situação no Protheus, as horas previstas, a filial,
-  o código e a observação da OS saíram da folha e ficam na lista para o Excel
-  (a mesma folha em CSV, com tudo). A folha dia a dia (e o resumo por executante
+  página, para entregar. A situação no Protheus, as horas previstas, a filial
+  e o código saíram da folha e ficam na lista para o Excel (a mesma folha em
+  CSV, com tudo). A descrição da OS (a observação do Protheus, já sem documento
+  nem telefone) voltou em 08/12/2026, a pedido do Mateus ("os PDFs ficaram
+  simples demais"): vai embaixo do serviço, em letra menor e cinza, cortada na
+  palavra com "..." depois de 200 letras; a coluna virou *Serviço e descrição
+  da OS*. A folha dia a dia (e o resumo por executante
   dela) ficou no código, desligada (`FOLHA_DIA_A_DIA` em `painel.js`). Valem os
   filtros da barra, menos situação e período; sem o CPF de quem abriu.
 - **A barra lateral recolhe** (24/11/2026): o botão no canto do logo deixa o

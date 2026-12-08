@@ -907,7 +907,8 @@ export function descreverEvento(e, comAtividade = false) {
     q.push(el("b", {}, `Semana ${a.semana}/${a.ano} — `));
   } else if (comAtividade && a) {
     const oque = achado.tipo === "movimentacao" ? `movimentação ${[a.acao, a.destino].filter(Boolean).join(" · ")}`.trim()
-      : achado.tipo === "preventiva" ? `preventiva ${a.plano || ""}`.trim()
+      // a inspeção do mês mora no plano de preventivas (07/12/2026): o Registro diz o que ela é
+      : achado.tipo === "preventiva" ? `${M.nomeDoPlano(a)} ${a.plano || ""}`.trim()
       : a.atividade;
     q.push(el("b", {}, `${a.frota || "—"} · ${oque || "—"} — `));
   }
@@ -916,7 +917,7 @@ export function descreverEvento(e, comAtividade = false) {
   switch (e.tipo) {
     case "criada": txt = d.fonte ? `criada — ${d.fonte}`
       : achado && achado.tipo === "movimentacao" ? "pediu a movimentação"
-      : achado && achado.tipo === "preventiva" ? `pôs no plano de preventivas${d.mes ? " de " + d.mes : ""}`
+      : achado && achado.tipo === "preventiva" ? `pôs no plano de ${M.ehInspecao(a) || d.inspecao ? "inspeções" : "preventivas"}${d.mes ? " de " + d.mes : ""}`
       : "criada manualmente"; break;
     case "importada": txt = `importada${d.fonte ? " de " + d.fonte : ""}`; break;
     case "programada":
