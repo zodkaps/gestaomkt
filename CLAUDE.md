@@ -342,3 +342,11 @@ Mudou arquivo em `js/`? Acrescentar em `sw.js` (lista e versão) — o
   deitadas, com `class="horiz"` no svg), a linha com `class="linha"` e
   `pathLength="1"`, a área com `class="area"`. Animação nova não usa
   `opacity` nem `stroke-dasharray` fora do `.entra`: o `pintarSVG` lê os dois.
+- **A versão nova do site** (09/12/2026, `js/app.js`): além da troca de tela, o
+  site confere o `sw.js` a cada 5 minutos (aba à vista) e quando a aba volta a
+  ficar à vista (`conferirVersao`, no máximo uma vez por minuto). O service
+  worker novo assume a página (`controllerchange`) e a faixa do alto avisa
+  ("Saiu uma versão nova do site", botão *Atualizar agora*) — nunca recarregar
+  sozinho com a pessoa na tela. Publicou e a pessoa diz que não mudou: o
+  primeiro suspeito é a página aberta de antes; peça para atualizar pela faixa
+  (ou recarregar) antes de procurar defeito.

@@ -417,8 +417,9 @@ function marcarRecarga() { try { sessionStorage.setItem("mkt-recarga", String(Da
 // página inteira. E o que escapar disso cai no `versaoMisturada`, lá em cima.
 let siteNovo = false;
 if ("serviceWorker" in navigator && navigator.serviceWorker.controller) {
-  // na primeira visita o service worker também "troca" (de nenhum para ele): essa não conta
-  navigator.serviceWorker.addEventListener("controllerchange", () => { siteNovo = true; });
+  // na primeira visita o service worker também "troca" (de nenhum para ele): essa não conta.
+  // (09/12/2026) E a faixa do alto avisa na hora, com o botão de atualizar (montarFaixa)
+  navigator.serviceWorker.addEventListener("controllerchange", () => { siteNovo = true; faixa(); });
 }
 let conferiuVersao = 0;
 function conferirVersao() {
@@ -426,6 +427,12 @@ function conferirVersao() {
   conferiuVersao = Date.now();
   navigator.serviceWorker.getRegistration().then(r => r && r.update()).catch(() => { /* segue */ });
 }
+// (09/12/2026) Quem fica numa tela só — o painel de OS, trocando de aba lá dentro — não trocava de tela no menu e
+// seguia com o código velho: a folha da carteira saiu antiga depois de publicada a nova. O site confere também a cada
+// 5 minutos (com a aba à vista) e quando a aba volta a ficar à vista; achou, a faixa avisa. Recarregar sozinho, não:
+// poderia apagar um formulário pela metade.
+setInterval(() => { if (document.visibilityState === "visible") conferirVersao(); }, 5 * 60e3);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") conferirVersao(); });
 const versaoMisturada = e => e instanceof TypeError || e instanceof SyntaxError ||
   /does not provide an export named|is not a function|is not defined/i.test(String(e && e.message || e));
 
@@ -470,6 +477,13 @@ async function faixa() {
 }
 
 async function montarFaixa() {
+  // (09/12/2026) a versão nova do site entrou com esta página aberta: antes de tudo, o aviso e o botão
+  if (siteNovo) {
+    return { classe: "nova", nos: [
+      el("span", {}, "Saiu uma versão nova do site. Atualize para usar a versão nova — os lançamentos guardados neste aparelho não se perdem."),
+      el("button", { class: "primario", onclick: () => { marcarRecarga(); location.reload(); } }, "Atualizar agora"),
+    ] };
+  }
   if (!pessoas.quem()) return null;
 
   if (dados.modo === "memória") {

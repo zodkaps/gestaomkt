@@ -95,6 +95,15 @@ A oficina devolver a frota atrasada **não** conta: o que se avalia é a operaç
   com erro de versão misturada recarrega uma vez sozinha; se falhar de novo,
   mostra o porquê e os botões de sempre (o teste simula a publicação com a
   página aberta, em `testes/interacao.mjs`).
+- **A versão nova avisa sem trocar de tela** (09/12/2026). Quem fica numa tela
+  só — o painel de OS, trocando de aba lá dentro — não trocava de tela no menu e
+  seguia com o código velho: o Mateus imprimiu a carteira de uma frota três
+  minutos depois da publicação e a folha saiu sem a descrição nova da OS (o
+  título ainda dizia "Serviço e observação"). Agora o site confere a versão
+  também a cada 5 minutos (com a aba à vista) e quando a aba volta a ficar à
+  vista; achou, a faixa do alto diz **"Saiu uma versão nova do site"** com o
+  botão **Atualizar agora**. Não recarrega sozinho: poderia apagar um formulário
+  pela metade. Os lançamentos guardados no aparelho não se perdem ao atualizar.
 - **A aderência semanal pelo plano de segunda** (19/11/2026, escolha do Mateus).
   A conta antiga usava a data programada (P. In. Man.) de hoje, e o plano da
   semana crescia depois de ela começar: na semana 46 (09 a 15/11), na quarta só

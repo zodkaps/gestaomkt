@@ -3749,6 +3749,40 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   }
 }
 
+// ── a versão nova avisa sem trocar de tela (09/12/2026) ─────────────────────
+// Quem fica numa tela só (o painel de OS, trocando de aba lá dentro) não trocava de tela no menu e seguia com o código
+// velho: a folha da carteira saiu antiga depois de publicada a nova. O site confere a versão também a cada 5 minutos e
+// quando a aba volta a ficar à vista; achou (o service worker trocou), a faixa do alto avisa, com o botão de atualizar.
+// Aqui a publicação é a troca do sw.js da cópia servida (que nos testes é vazio de propósito: este bloco põe um que
+// assume a página, como o de verdade, em duas versões), e a conferência é a do próprio site.
+{
+  const SW = "/tmp/mkt-copia-interacao/sw.js";
+  const swVazio = await readFile(SW, "utf8");
+  const swDe = (v) => `// versão ${v} (teste)\nself.addEventListener("install", () => self.skipWaiting());\nself.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));\n`;
+  const pa = await (await nav.newContext({ viewport: { width: 1280, height: 860 } })).newPage();
+  vigiarCSP(pa);
+  try {
+    await writeFile(SW, swDe(1));
+    await pa.goto(site.endereco, { waitUntil: "networkidle" });
+    await entrarComo(pa, "Mateus");
+    await pa.reload({ waitUntil: "networkidle" });   // agora com o service worker no comando da página desde o começo
+    await pa.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 15000 }).catch(() => {});
+    await writeFile(SW, swDe(2));
+    await pa.evaluate(() => { window.__mesmaPagina = true; return navigator.serviceWorker.getRegistration().then((r) => r && r.update()); });
+    await pa.waitForFunction(() => /versão nova do site/i.test((document.querySelector("#faixa") || {}).textContent || ""), null, { timeout: 15000 }).catch(() => {});
+    const aviso = await pa.evaluate(() => ({ faixa: (document.querySelector("#faixa") || {}).textContent || "", mesma: !!window.__mesmaPagina }));
+    ok("a versão nova do site avisa na faixa do alto, sem trocar de tela e sem recarregar sozinha", /versão nova do site/i.test(aviso.faixa) && aviso.mesma, JSON.stringify(aviso));
+    await pa.click('#faixa button:has-text("Atualizar agora")');
+    await pa.waitForFunction(() => !window.__mesmaPagina, null, { timeout: 15000 }).catch(() => {});
+    await pa.waitForTimeout(800);
+    const depois = await pa.evaluate(() => ({ recarregou: !window.__mesmaPagina, faixa: (document.querySelector("#faixa") || {}).textContent || "" }));
+    ok("e o Atualizar agora recarrega a página, que volta sem o aviso", depois.recarregou && !/versão nova do site/i.test(depois.faixa), JSON.stringify(depois));
+  } finally {
+    await writeFile(SW, swVazio);
+    await pa.context().close();
+  }
+}
+
 ok("nenhuma página foi barrada pela política de conteúdo (CSP)", !recusasCSP.length, recusasCSP.slice(0, 3).join(" | "));
 
 await nav.close();

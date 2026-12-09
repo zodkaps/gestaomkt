@@ -302,6 +302,9 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .
   display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
 }
 #faixa.morna { background: var(--hoje-fundo); color: var(--hoje); }
+/* (09/12/2026) a versão nova do site: aviso de informação (azul da marca), não de problema */
+#faixa.nova { background: var(--marca-clara); color: var(--marca); font-weight: 600; }
+#faixa.nova button { padding: 5px 14px; }
 #faixa:empty { display: none; }
 
 main { padding: 16px 18px 28px; flex: 1 1 auto; max-width: 1500px; width: 100%; }
