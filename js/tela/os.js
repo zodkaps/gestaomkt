@@ -95,10 +95,14 @@ export async function montar(raiz, ctx, params = new URLSearchParams()) {
     for (const n of [...sombra.childNodes]) if (n.nodeName !== "LINK") n.remove();
     sombra.append(document.getElementById("molde-os").content.cloneNode(true));
   }
-  /** A porta: uma mensagem e o que fazer, no lugar do painel. */
+  /** A porta: uma mensagem e o que fazer, no lugar do painel. (08/12/2026) Com um desenho em cima, que diz de que se
+   *  trata: entrar, acesso, sem conexão, sem dados ou erro (o desenho é do css/os.css). */
+  const ARTE = [[/^Entre/, "entrar"], [/liberado/, "cadeado"], [/^Sem conexão/, "nuvem"], [/não tem dados/, "arquivo"]];
   function porta(titulo, texto, ...acoes) {
+    const arte = (ARTE.find(([re]) => re.test(titulo)) || [null, "alerta"])[1];
     $("#os-porta").hidden = false;
     $("#os-porta").replaceChildren(el("div", { class: "porta-caixa" },
+      el("span", { class: "porta-arte a-" + arte, "aria-hidden": "true" }, el("i")),
       el("h2", { text: titulo }), texto ? el("p", { text: texto }) : null,
       acoes.length ? el("div", { class: "porta-acoes" }, ...acoes) : null));
   }
@@ -214,7 +218,6 @@ export async function montar(raiz, ctx, params = new URLSearchParams()) {
       if (meu) return mostrar(meu.D, `Sem conexão com o banco: este é o painel guardado neste aparelho (Protheus de ${br(meu.D.base)}).`, meu.meta);
       return porta("Sem conexão", "Não deu para falar com o banco agora, e este aparelho ainda não tem o painel guardado. Tente de novo quando tiver sinal.", tentarDeNovo());
     }
-    porta("Abrindo o painel…", "");
     let atual = null, versao = "";
     try {
       const lista = await arquivosDoPainel();

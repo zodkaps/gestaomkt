@@ -2601,6 +2601,11 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   {
     await mt.evaluate(() => { location.hash = "#/os?aba=carteira"; });
     await mt.waitForSelector("#c-carteira tbody tr", { timeout: 30000 });
+    // (08/12/2026, pedido do Mateus) a descrição da OS por padrão, embaixo do serviço, na lista da Carteira
+    const descLista = await mt.$eval('#c-carteira tbody tr:has-text("100001") td.serv', (td) => {
+      const d = td.querySelector(".desc-os"); return d ? [d.textContent, d.title] : null; });
+    ok("na Carteira, a descrição da OS vem por padrão embaixo do serviço (e inteira ao parar em cima)",
+      !!descLista && descLista[0] === "VAZAMENTO DE AR NO CILINDRO DO FREIO TRASEIRO, LADO ESQUERDO" && descLista[1] === descLista[0], JSON.stringify(descLista));
     await mt.click('#c-carteira tbody tr:has-text("100001")');
     await mt.waitForSelector(".detalhe", { timeout: 10000 });
     const ficha = (await mt.$eval(".detalhe", (d) => d.textContent)).replace(/\s+/g, " ");
@@ -3137,6 +3142,10 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   const [dPDF] = await Promise.all([mt.waitForEvent("download", { timeout: 20000 }), mt.click('button:has-text("Baixar o PDF")')]);
   const bPDF = await readFile(await dPDF.path());
   ok("a carteira para imprimir sai em PDF", bPDF.subarray(0, 5).toString() === "%PDF-" && /\.pdf$/.test(dPDF.suggestedFilename()), dPDF.suggestedFilename());
+  // (08/12/2026) com a descrição da OS embaixo do serviço (na coluna estreita ela quebra em duas linhas)
+  const tPDF = bPDF.toString("latin1");
+  ok("e com a descrição da OS embaixo do serviço", tPDF.includes("Serviço e descrição da OS") && tPDF.includes("VAZAMENTO DE AR") && tPDF.includes("ESQUERDO"),
+    dPDF.suggestedFilename());
   // (19/11/2026) para conferir e limpar: todas as frotas numa lista só, com tudo de cada OS, os sinais e caixas para marcar
   const modoProg = await mt.isVisible('#detalhe label:has-text("Colunas em branco para escrever")');
   await mt.click('#detalhe label:has-text("Para conferir e limpar a carteira")');

@@ -67,7 +67,10 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
         el('span', { class: 'seta', 'aria-hidden': 'true', text: aberto ? '▲' : '▼' }));
     };
     caixa.pintarMais = pintarMais;
-    if (!caixa.dataset.ligado) { caixa.dataset.ligado = '1'; bt.addEventListener('click', () => { MAIS[chave] = !MAIS[chave]; caixa.pintarMais(); }); }
+    if (!caixa.dataset.ligado) {
+      caixa.dataset.ligado = '1';
+      bt.addEventListener('click', () => { MAIS[chave] = !MAIS[chave]; caixa.pintarMais(); if (MAIS[chave]) animarEntrada([caixa.querySelector(':scope > .mais-corpo')]); });
+    }
     pintarMais();
   }
   // (13/11/2026) o mesmo recolhido serve para o que abre pelo clique: a lista das OS, os detalhes da análise
@@ -220,6 +223,14 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
   for (const k of MULTI) F[k] = new Set();
   const V = { aba: ((x) => (x !== 'tratativas' || trat ? x : 'geral'))(abaPedida(aba).aba), visao: abaPedida(aba).visao || 'carteira', trat: { sit: 'pendente' }, ord: {}, cart: {}, execQuem: 'aponta', mais: lerMais(), frotaOrd: 'ab', tudo: {}, regras: false, serie: '', pg: { por: 'exec' }, aud: { dias: null, imp: null, a: '', b: '', res: null, cat: '', erro: '' },
     av: { por: 'exec', lista: 'saiu' } };
+  // ── o movimento (08/12/2026, pedido do Mateus: "animações mais legais") ──
+  // Só na entrada de uma aba (e na primeira abertura) e ao abrir o "Mais análises": os cartões sobem um depois do
+  // outro, os números contam, as barras crescem da base, as linhas se desenham e a rosca gira — o desenho é do
+  // css/os.css, sob a classe .entra. Filtrar, buscar, redimensionar ou chegar pedido novo da fita redesenha parado.
+  // Com "reduzir movimento" no aparelho, nada se mexe; e enquanto as imagens se montam (Relatório, Enviar), nada
+  // começa. O número contando é um desenho por cima (data-conta): o texto do número é sempre o de verdade.
+  const MOV = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: no-preference)') : { matches: false };
+  let abaDesenhada = null, capturando = false, tEntra = 0;
   // o período livre (09/11/2026): o começo e o fim escolhidos no calendário — ou andados pelas setas
   const periodo = () => (F.periodo === 'livre' && F.per
     ? { k: 'livre', rot: rotPeriodo(F.per.desde, F.per.ate), desde: F.per.desde, ate: F.per.ate }
@@ -721,6 +732,13 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     for (; i < vis.length && soma + larg[i] <= resto; i++) soma += larg[i];
     for (const b of vis.slice(Math.max(1, i))) menuAbas.append(b);
     pintarMaisAba();
+    // (08/12/2026) com a aba aberta no menu, o "Mais" ganha o nome dela, mais largo que "Mais", e passava da borda (no
+    // tablet em pé, 29 px de rolagem para o lado na Desempenho): vai mais uma aba para o menu até caber
+    const naLinha = vis.filter((b) => b.parentElement === nav);
+    while (naLinha.length > 1 && maisC.getBoundingClientRect().right > nav.getBoundingClientRect().right + 1) {
+      menuAbas.prepend(naLinha.pop());
+      pintarMaisAba();
+    }
   }
   function pintarMaisAba() {
     const ativa = [...menuAbas.querySelectorAll('.aba[data-aba]')].find((b) => b.dataset.aba === abaNav(V.aba));
@@ -784,7 +802,8 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
   ouvir(window, 'scroll', esconderDica, { passive: true });
   ouvir(document, 'pointerdown', (e) => { const a = alvoDe(e); if (!(a.closest && a.closest('svg'))) esconderDica(); });
   const legenda = (alvo, itens) => $(alvo).replaceChildren(...itens.map(([nome, cor]) => el('span', {}, el('i', { style: 'background:' + cor }), nome)));
-  const vazio = (caixa, s) => { guardarDados(caixa, null); caixa.replaceChildren(el('div', { class: 'vazio', text: s })); };
+  // (08/12/2026) com um desenho em cima da frase (do CSS, na cor do tema)
+  const vazio = (caixa, s) => { guardarDados(caixa, null); caixa.replaceChildren(el('div', { class: 'vazio' }, el('span', { class: 'vazio-arte', 'aria-hidden': 'true' }), s)); };
   /** Os números por trás de um gráfico ou tabela, para o "Baixar os números": { titulo, cab, linhas }. */
   const guardarDados = (caixa, d) => { caixa._dados = d; if (d) caixa.dataset.dados = ''; else delete caixa.dataset.dados; };
   const maiusc = (x) => (x ? x[0].toUpperCase() + x.slice(1) : x);
@@ -880,11 +899,17 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     const medF = medidor(svg, 11.5), medf = medidor(svg, 10.5), medN = medidor(svg, 11);
     // o nome em até duas linhas que caibam na largura da coluna; o que sobra vira reticências
     const cabe = passo - 6;
-    const corta = (x, m) => { if (m.w(x) * 1.05 <= cabe) return x; let y = x; while (y.length > 2 && m.w(y + '…') * 1.05 > cabe) y = y.slice(0, -1); return y + '…'; };
+    // (08/12/2026) a palavra que não cabe na coluna encolhe a letra de todos os nomes do gráfico (até 9,5 px) antes de
+    // virar reticências: com 12 meses num cartão de meia largura, "mar/26", "mai/26" e "dez/26" saíam "mar/…"
+    const palavras = (l) => { const n = nomes(l); return [...(n.fortes || []).flatMap((s) => String(s).split(' ')).map((w) => medF.w(w)),
+      ...(n.fracos || []).filter(Boolean).flatMap((s) => String(s).split(' ')).map((w) => medf.w(w))]; };
+    const maisLarga = d3.max(linhas, (l) => d3.max(palavras(l))) || 0;
+    const kL = maisLarga * 1.05 > cabe ? Math.max(9.5 / 11.5, cabe / (maisLarga * 1.05)) : 1;
+    const corta = (x, m) => { if (m.w(x) * kL * 1.05 <= cabe) return x; let y = x; while (y.length > 2 && m.w(y + '…') * kL * 1.05 > cabe) y = y.slice(0, -1); return y + '…'; };
     const quebra = (s, m) => {
       const out = [];
       let cur = '';
-      for (const w of String(s).split(' ')) { const t = cur ? cur + ' ' + w : w; if (!cur || m.w(t) * 1.05 <= cabe) cur = t; else { out.push(cur); cur = w; } }
+      for (const w of String(s).split(' ')) { const t = cur ? cur + ' ' + w : w; if (!cur || m.w(t) * kL * 1.05 <= cabe) cur = t; else { out.push(cur); cur = w; } }
       if (cur) out.push(cur);
       return (out.length > 2 ? [out[0], out.slice(1).join(' ')] : out).map((x) => corta(x, m));
     };
@@ -919,7 +944,8 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
         y -= h;
       }
       if (!cem) txt(g, cx, y - 10, nf.format(t), { anchor: 'middle', cor: 'var(--texto)', peso: 750, tam: 12.5 });
-      rots[i].forEach(([s, cor], j) => txt(g, cx, base + 14 + j * 13.5, s, { anchor: 'middle', cor: cor || 'var(--muito-fraco)', peso: cor ? 600 : null, tam: cor ? 11.5 : 10.5 }));
+      rots[i].forEach(([s, cor], j) => txt(g, cx, base + 14 + j * 13.5, s, { anchor: 'middle', cor: cor || 'var(--muito-fraco)', peso: cor ? 600 : null,
+        tam: Math.round((cor ? 11.5 : 10.5) * kL * 10) / 10 }));
       const nomeL = l.nome || rots[i].map((r) => r[0]).join(' ');
       g.on('mousemove', (ev) => {
         const p = ev.target.parte;
@@ -972,7 +998,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     const linhas = corta ? todas.slice(0, limite) : todas;
     const W = Math.max(caixa.clientWidth || 640, 300), LIN = 40, barH = 24, topo = 4;
     const yFim = topo + linhas.length * LIN, H = yFim + 26;
-    const svg = d3.create('svg').attr('width', W).attr('height', H).attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img').attr('aria-label', titulo);
+    const svg = d3.create('svg').attr('class', 'horiz').attr('width', W).attr('height', H).attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img').attr('aria-label', titulo);
     caixa.replaceChildren(svg.node());
     guardarDados(caixa, { titulo, cab: [maiusc(quem[0]), ...partes.map((q) => q.nome), 'Total'], linhas: todas.map((l) => [l.nome || l.rot, ...partes.map((q) => l[q.k] || 0), tot(l)]) });
     const medF = medidor(svg, 12.5), medS = medidor(svg, 10.5), medN = medidor(svg, 12);
@@ -1144,7 +1170,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
       corpo.append(tr);
     }
     caixa.replaceChildren(el('table', {}, el('thead', {}, cab), corpo));
-    if (!l.length) caixa.append(el('div', { class: 'vazio', text: 'Nenhuma OS com estes filtros.' }));
+    if (!l.length) caixa.append(el('div', { class: 'vazio' }, el('span', { class: 'vazio-arte', 'aria-hidden': 'true' }), 'Nenhuma OS com estes filtros.'));
     return l;
   }
   const badge = (o) => el('span', { class: 'badge b-' + o.sit, text: o.sit === 'F' ? 'Finalizada' : o.sit === 'P' ? 'Não liberada' : 'Liberada', title: SIT[o.sit] });
@@ -1163,7 +1189,11 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
   const COLS = [
     { k: 'os', rot: 'OS', fixa: true, cls: () => 'os', ver: (o) => comTratativa(o) },
     { k: 'frota', rot: 'Frota', fixa: true, frota: true, cls: () => 'frota' },
-    { k: 'servico', rot: 'Serviço', fixa: true, cls: () => 'serv', ver: (o) => el('span', {}, o.servico, o.equip ? el('small', { text: o.equip }) : null) },
+    // (08/12/2026, pedido do Mateus: "quero que seja por padrão ter uma descrição do serviço") embaixo do serviço, a
+    // descrição da OS (a observação do Protheus), em duas linhas no máximo, inteira ao parar em cima e na ficha; com a
+    // coluna Observação ligada, ela fica só lá
+    { k: 'servico', rot: 'Serviço', fixa: true, cls: () => 'serv', ver: (o) => el('span', {}, o.servico, o.equip ? el('small', { text: o.equip }) : null,
+      o.obs && !colunasOn.has('obs') ? el('span', { class: 'desc-os', text: o.obs, title: o.obs }) : null) },
     { k: 'sit', rot: 'Situação', fixa: true, ver: (o) => badge(o), ord: ordSit },
     { k: 'cat', rot: 'Categoria', ver: (o) => categoria(o), ord: (o) => 'PNOS'.indexOf(o.classe) + o.cat },
     { k: 'abertura', rot: 'Aberta em', padrao: true, ver: (o) => br(o.abertura), cls: () => 'data' },
@@ -1453,16 +1483,19 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     // (12/11/2026) a posição atual não é do período: é a carteira do último export, e o rótulo diz
     $('#rot-posicao').textContent = `Agora · a carteira no Protheus de ${br(D.base)}`;
     // (13/11/2026) a frase numa linha: o rumo da carteira; o resto está nos números logo embaixo
-    const [clsV, frase] = mv.variacao < 0
-      ? ['bom', `Evoluindo: a carteira caiu de ${nf.format(mv.inicial)} para ${nf.format(mv.final)} OS (${sinal(mv.variacao)} OS${pctF}).`]
+    // (08/12/2026) como a frase da Avaliação: o começo em negrito e com a cor, o resto em letra normal, e o sinal num
+    // círculo (o texto continua o mesmo: "✓ Evoluindo: a carteira caiu…")
+    const [clsV, lead, frase] = mv.variacao < 0
+      ? ['bom', 'Evoluindo:', `a carteira caiu de ${nf.format(mv.inicial)} para ${nf.format(mv.final)} OS (${sinal(mv.variacao)} OS${pctF}).`]
       : mv.variacao > 0 && mv.saidas
-        ? ['ruim', `Só movimentando: a carteira cresceu de ${nf.format(mv.inicial)} para ${nf.format(mv.final)} OS (${sinal(mv.variacao)} OS${pctF}) — entraram ${nf.format(mv.entradas)}, encerraram ${nf.format(mv.saidas)}.`]
-        : mv.variacao > 0 ? ['ruim', `Acumulando: a carteira cresceu de ${nf.format(mv.inicial)} para ${nf.format(mv.final)} OS (${sinal(mv.variacao)} OS${pctF}) — nenhuma encerrada.`]
-          : ['', `Estável: a carteira ficou em ${nf.format(mv.final)} OS — entraram ${nf.format(mv.entradas)} e encerraram ${nf.format(mv.saidas)}.`];
+        ? ['ruim', 'Só movimentando:', `a carteira cresceu de ${nf.format(mv.inicial)} para ${nf.format(mv.final)} OS (${sinal(mv.variacao)} OS${pctF}) — entraram ${nf.format(mv.entradas)}, encerraram ${nf.format(mv.saidas)}.`]
+        : mv.variacao > 0 ? ['ruim', 'Acumulando:', `a carteira cresceu de ${nf.format(mv.inicial)} para ${nf.format(mv.final)} OS (${sinal(mv.variacao)} OS${pctF}) — nenhuma encerrada.`]
+          : ['', 'Estável:', `a carteira ficou em ${nf.format(mv.final)} OS — entraram ${nf.format(mv.entradas)} e encerraram ${nf.format(mv.saidas)}.`];
     const ver = $('#veredito');
     ver.className = 'veredito ' + clsV;
-    ver.textContent = (clsV === 'bom' ? '✓ ' : clsV === 'ruim' ? '⚠ ' : '= ') + frase;
-    ver.append(' ', el('button', { type: 'button', class: 'ver-link', text: 'Ver o avanço →', on: { click: () => irPara('avanco') } }));
+    ver.replaceChildren(el('span', { class: 'ver-ic', 'aria-hidden': 'true', text: clsV === 'bom' ? '✓' : clsV === 'ruim' ? '⚠' : '=' }), ' ',
+      el('span', { class: 'ver-txt' }, el('b', { text: lead }), ' ' + frase + ' ',
+        el('button', { type: 'button', class: 'ver-link', text: 'Ver o avanço →', on: { click: () => irPara('avanco') } })));
     // a evolução do backlog: o fim de cada período, a variação embaixo e a reta da tendência
     const serie = serieCarteira(R.todas, sel, esc);
     $('#ctl-evolucao').replaceChildren(segSerie(sel));
@@ -2335,7 +2368,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
       { rot: 'Saldo', partes: [{ v: Math.abs(mv.saldo), cor: mv.saldo > 0 ? COR.alerta : COR.F, nome: 'Saldo' }], txt: sinal(mv.saldo),
         sub: mv.saldo > 0 ? 'entrou mais do que saiu: a carteira cresceu' : mv.saldo < 0 ? 'saiu mais do que entrou: a carteira diminuiu' : 'entrou o mesmo que saiu: a carteira ficou igual' }];
     const H = topo + linhas.length * linhaH + 4, maior = Math.max(1, mv.entradas, mv.saidas, Math.abs(mv.saldo));
-    const svg = d3.create('svg').attr('width', W).attr('height', H).attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img').attr('aria-label', titulo);
+    const svg = d3.create('svg').attr('class', 'horiz').attr('width', W).attr('height', H).attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img').attr('aria-label', titulo);
     caixa.replaceChildren(svg.node());
     guardarDados(caixa, { titulo, cab: ['', 'OS'], linhas: [['Novas OS (abertas no período)', mv.entradas], ['Encerradas do backlog inicial', mv.saidasAntigas],
       ['Encerradas abertas no próprio período', mv.saidasNovas], ['Saldo (novas − encerradas)', mv.saldo]] });
@@ -2393,8 +2426,8 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
       txt(svg, W - 4, sy(ref.v) - 8, ref.rot, { anchor: 'end', cor: 'var(--fraco)', tam: 10.5, peso: 650 });
     }
     const pts = linhas.map((l, i) => (l[k] == null ? null : [cx(i), sy(l[k])]));
-    if (area) svg.append('path').attr('d', d3.area().defined((q) => q).x((q) => q[0]).y0(base).y1((q) => q[1])(pts)).style('fill', cor).style('opacity', 0.12);
-    svg.append('path').attr('d', d3.line().defined((q) => q).x((q) => q[0]).y((q) => q[1])(pts)).style('fill', 'none').style('stroke', cor).style('stroke-width', 2.2).style('stroke-linejoin', 'round');
+    if (area) svg.append('path').attr('class', 'area').attr('d', d3.area().defined((q) => q).x((q) => q[0]).y0(base).y1((q) => q[1])(pts)).style('fill', cor).style('opacity', 0.12);
+    svg.append('path').attr('class', 'linha').attr('pathLength', 1).attr('d', d3.line().defined((q) => q).x((q) => q[0]).y((q) => q[1])(pts)).style('fill', 'none').style('stroke', cor).style('stroke-width', 2.2).style('stroke-linejoin', 'round');
     const tr = tendencia ? tendenciaSerie(linhas, k) : null;
     if (tr) svg.append('line').attr('x1', cx(tr.x0)).attr('x2', cx(tr.x1)).attr('y1', sy(tr.a + tr.b * tr.x0)).attr('y2', sy(tr.a + tr.b * tr.x1))
       .style('stroke', 'var(--fraco)').style('stroke-width', 1.6).style('stroke-dasharray', '6 5');
@@ -2438,7 +2471,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     const de = unid === 'semana' ? 'da' : 'do';
     txt(svg, 4, 13, `Carteira no fim ${de} ${unid}`, { cor: 'var(--fraco)', tam: 10.5, peso: 650 });
     txt(svg, 4, F2.topo - 34, `Novas e encerradas ${de} ${unid}`, { cor: 'var(--fraco)', tam: 10.5, peso: 650 });
-    const linha = (pts, cor) => svg.append('path').attr('d', d3.line()(pts)).style('fill', 'none').style('stroke', cor).style('stroke-width', 2).style('stroke-linejoin', 'round');
+    const linha = (pts, cor) => svg.append('path').attr('class', 'linha').attr('pathLength', 1).attr('d', d3.line()(pts)).style('fill', 'none').style('stroke', cor).style('stroke-width', 2).style('stroke-linejoin', 'round');
     linha(linhas.map((l, i) => [cx(i), s1(l.fim)]), COR.A);
     linha(linhas.map((l, i) => [cx(i), s2(l.entrou)]), 'var(--nova-linha)');
     linha(linhas.map((l, i) => [cx(i), s2(enc(l))]), COR.F);
@@ -2485,7 +2518,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
       const v = l[k], x = passo * i + passo / 2, y0 = sy(0), y1 = sy(v);
       const g = svg.append('g').attr('class', 'col');
       g.append('rect').attr('x', passo * i).attr('y', 0).attr('width', passo).attr('height', H).style('fill', 'transparent');
-      if (v) g.append('rect').attr('x', x - bw / 2).attr('y', Math.min(y0, y1)).attr('width', bw).attr('height', Math.max(2, Math.abs(y1 - y0))).attr('rx', 3).style('fill', v > 0 ? COR.alerta : COR.F);
+      if (v) g.append('rect').attr('class', v > 0 ? 'bs-pos' : 'bs-neg').attr('x', x - bw / 2).attr('y', Math.min(y0, y1)).attr('width', bw).attr('height', Math.max(2, Math.abs(y1 - y0))).attr('rx', 3).style('fill', v > 0 ? COR.alerta : COR.F);
       txt(g, x, v >= 0 ? y1 - 9 : y1 + 10, sinal(v), { anchor: 'middle', cor: 'var(--texto)', peso: 700, tam: 11.5 });
       const [forte, fraco] = nomes(l);
       txt(g, x, base + 15, forte, { anchor: 'middle', cor: 'var(--fraco)', peso: 650, tam: 11 });
@@ -2852,6 +2885,9 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
         linhas: filiais.map(([f, x]) => [f, x.linhas, x.fora, x.canceladas, x.repetidas, x.semFim, x.antesDe, x.corretivas, x.preventivas]) });
     }
     const doPonto = PONTOS.filter((q) => !q.sem);
+    // (08/12/2026) a lista abre no primeiro ponto que tem OS (abria no primeiro da lista, quase sempre com 0)
+    const estAud = V.cart.aud || (V.cart.aud = { lim: 100 });
+    if (!estAud.g) { const p1 = doPonto.find((q) => conta[q.k]); if (p1) estAud.g = p1.k; }
     carteira(lista, null, todas.filter((o) => doPonto.some((q) => q.casa(o))), { chave: 'aud', titulo: 'As OS dos pontos de atenção', nota: 'A situação de hoje no Protheus, com os filtros da barra',
       grupos: doPonto.map((q) => ({ k: q.k, rot: q.rot, casa: q.casa })) });
     if (V.rolar === 'aud-lista') { V.rolar = ''; requestAnimationFrame(() => lista.scrollIntoView({ block: 'start', behavior: 'smooth' })); }
@@ -3033,7 +3069,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
       n ? el('div', { class: 'fatos' },
         bloco('Categoria no Protheus', ['P', 'N', 'O', 'S'].map((c) => [CLASSE[c], conta((o) => o.classe === c), COR_CLASSE[c], () => aplicar(() => escolhe('prog', c))])),
         bloco('Quem fecha (mão de obra na STL)', ['I', 'T', 'S'].map((g) => [GRUPO[g], conta((o) => o.grupo === g), 'var(--pend2)', () => aplicar(() => escolhe('exec', 'g:' + g))]))) :
-        el('div', { class: 'vazio', text: 'Nenhuma OS aguardando liberação com estes filtros.' }));
+        el('div', { class: 'vazio' }, el('span', { class: 'vazio-arte arte-ok', 'aria-hidden': 'true' }), 'Nenhuma OS aguardando liberação com estes filtros.'));
     const lista = el('article', { class: 'cartao c12' });
     // (03/12/2026) visão da Carteira: à vista os números e a lista; os gráficos no Mais análises
     raiz.replaceChildren(el('div', { class: 'grade' }, topo, lista, maisAnalises('pendentes', cF, cL, cFatos)));
@@ -3078,7 +3114,13 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     });
     guardarDados(alvo, { titulo: '', cab: [nome.rot, totalRot, ...cols.map((c) => c.rot)],
       linhas: ord.map((l) => [nome.ver(l).filter(Boolean).join(' · '), total(l), ...cols.map((c) => { const v = c.val ? c.val(l) : l[c.k] || 0; return c.fmt ? c.fmt(v) : v; })]) });
-    const molde = `minmax(9rem, 1fr) repeat(${cols.length + 1}, minmax(4.2rem, 6.4rem))`;
+    // (08/12/2026) cada coluna com a largura mínima da palavra mais comprida do título dela: o título quebra só entre as
+    // palavras, sem hífen (antes saíam "Úl-timo apontamento" e "Horas aponta-das", com a palavra cabendo inteira)
+    // (medida na fonte da tela, como o título é escrito: 12 px, peso 650; o mínimo de antes, 4,2rem, fica para os números)
+    const medT = document.createElement('canvas').getContext('2d');
+    medT.font = `650 12px ${getComputedStyle(alvo).fontFamily}`;
+    const minCol = (rot) => Math.max(67, Math.ceil(Math.max(...String(rot).split(/\s+/).map((w) => medT.measureText(w).width)) + 6));
+    const molde = `minmax(9rem, 1fr) ${[totalRot, ...cols.map((c) => c.rot)].map((r) => `minmax(${minCol(r)}px, 6.4rem)`).join(' ')}`;
     const cabeca = (k, rot, esq) => el('button', { type: 'button', class: esq ? 'esq' : null, 'aria-sort': o.k === k ? (o.dir === 'asc' ? 'ascending' : 'descending') : 'none', text: rot,
       title: 'Ordenar por ' + rot.toLowerCase(), on: { click: () => { V.ord[id] = { k, dir: o.k === k && o.dir === 'desc' ? 'asc' : k === '_nome' ? 'asc' : 'desc' }; desenhar(); } } });
     const cab = el('div', { class: 'bt-cab', style: '--bt-cols:' + molde }, cabeca('_nome', nome.rot, true), cabeca('_tot', totalRot), ...cols.map((c) => cabeca(c.k, c.rot)));
@@ -3356,7 +3398,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     const rc = (v) => (v && v.startsWith('var(') ? cor(v.slice(4, -1)) : v);
     let y = y0;
     for (const b of blocos) {
-      if (b.tit) { if (pintar) { c.fillStyle = cor('--fraco'); c.font = `700 12px ${f}`; c.fillText(b.tit.toUpperCase(), x0, y + 12); } y += 24; }
+      if (b.tit) { if (pintar) { c.fillStyle = cor('--fraco'); c.font = `700 13px ${f}`; c.fillText(b.tit, x0, y + 12); } y += 24; }
       const cols = Math.max(1, Math.min(colsMax, b.itens.length)), w = (larg - gap * (cols - 1)) / cols;
       for (let i = 0; i < b.itens.length; i += cols) {
         const fila = b.itens.slice(i, i + cols).map((q) => {
@@ -3502,7 +3544,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     if (blocos.length) quadros(c, cor, blocos, pad, yQ, W - pad * 2, { cols: colsQ });
     let yc = yQ + hQ + (blocos.length ? 4 : 0);
     for (const { tit, linhas: conta, res, notasL } of contas) {
-      if (tit) { c.fillStyle = cor('--fraco'); c.font = `700 12px ${f}`; c.fillText(tit.toUpperCase(), pad, yc + 18); yc += 28; }
+      if (tit) { c.fillStyle = cor('--fraco'); c.font = `700 13px ${f}`; c.fillText(tit, pad, yc + 18); yc += 28; }
       for (const l of conta) {
         const forte = /soma|achado/.test(l.cls);
         c.fillStyle = cor(forte ? '--texto' : '--fraco'); c.font = `${forte ? 700 : 400} 13px ${f}`; c.fillText(l.rot, pad, yc + 19);
@@ -3744,6 +3786,8 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     const pg = raiz.querySelector('.pg'), abaAntes = V.aba, y = scrollY, larguraAntes = pg.style.maxWidth;
     const out = [];
     pg.style.maxWidth = largura + 'px';
+    // (08/12/2026) as abas se desenham paradas: a imagem não pode sair com a barra pela metade ou o cartão apagado
+    capturando = true;
     try {
       for (const [aba, secao, sels] of lista) {
         if (aviso) aviso.textContent = `Montando: ${secao}…`;
@@ -3761,6 +3805,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
       pg.style.maxWidth = larguraAntes;
       V.aba = abaAntes;
       desenhar();
+      capturando = false;
       scrollTo({ top: y });
     }
     return out;
@@ -4069,6 +4114,31 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
   const LIG_PDF = new Set(['da', 'de', 'do', 'das', 'dos', 'e']);
   const nomePDF = (n) => n.split(' ').filter((w) => !LIG_PDF.has(w.toLowerCase())).slice(0, 2).join(' ');
   const quemPDF = (o) => (o.grupo === 'T' ? 'Terceirizada' : o.grupo === 'S' ? '-' : o.pessoas.map((q) => nomePDF(q.nome) + (aponta(q.nome) ? '' : ' (não aponta)')).join(', '));
+  // (08/12/2026, pedido do Mateus: "quero que seja por padrão ter uma descrição do serviço") a descrição da OS nas folhas
+  // (a observação do Protheus, já sem documento nem telefone): embaixo do serviço, em letra menor e cinza, numa linha
+  // corrida cortada na palavra com "..." se passar do tamanho. `descPDF` faz o texto; `ganchosDesc` reserva o espaço dela
+  // na célula do serviço (o serviço vai para o alto) no didParseCell e a escreve no didDrawCell.
+  const descPDF = (o, max = 200) => { const s = pdfTxt(String(o.obs || '').replace(/\s+/g, ' ').trim());
+    return s.length > max ? s.slice(0, max).replace(/\s+\S*$/, '') + '...' : s; };
+  function ganchosDesc(doc, larg, cor, fs = 8) {
+    const LHF = doc.getLineHeightFactor ? doc.getLineHeightFactor() : 1.15, k = doc.internal.scaleFactor, GAP = 0.9;
+    return {
+      parse(d) {
+        if (d.section !== 'body' || d.column.dataKey !== 'serv' || !d.row.raw || !d.row.raw._desc) return;
+        const p = d.cell.styles.cellPadding, pad = typeof p === 'number' ? { top: p, bottom: p, left: p, right: p } : p;
+        const ls = doc.splitTextToSize(d.row.raw._desc, larg - pad.left - pad.right, { fontSize: fs, fontName: 'helvetica', fontStyle: 'normal' });
+        d.cell._desc = ls;
+        d.cell.styles.valign = 'top';
+        d.cell.styles.cellPadding = { ...pad, bottom: pad.bottom + GAP + ls.length * (fs / k) * LHF };
+      },
+      draw(d) {
+        if (d.section !== 'body' || d.column.dataKey !== 'serv' || !d.cell._desc) return;
+        const y = d.cell.y + d.cell.padding('top') + d.cell.text.length * (d.cell.styles.fontSize / k) * LHF + GAP;
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(fs); doc.setTextColor(...cor(d.row.raw));
+        doc.text(d.cell._desc, d.cell.x + d.cell.padding('left'), y + (fs / k) * (2 - 1.15), { lineHeightFactor: LHF });
+      },
+    };
+  }
   async function gerarPDF(lista, botao, aviso) {
     botao.disabled = true;
     aviso.textContent = 'Montando o PDF…';
@@ -4101,7 +4171,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
           doc.text('Conferido por: ______________________   Data: ____/____/______', W - M, t + 5.5, { align: 'right' });
         };
         cab(false);
-        const ganchos = (fixas) => ({
+        const ganchos = (fixas, dsc) => ({
           didParseCell: (d) => {
             // (03/12/2026) as colunas para escrever num tom diferente do cabeçalho claro
             if (d.section === 'head' && d.column.index >= fixas) d.cell.styles.fillColor = [226, 232, 240];
@@ -4109,12 +4179,14 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
             const o = d.row.raw._o;
             if (d.column.dataKey === 'sit' && SIT_COR[o.sit]) { d.cell.styles.fillColor = SIT_COR[o.sit][0]; d.cell.styles.textColor = SIT_COR[o.sit][1]; d.cell.styles.fontStyle = 'bold'; }
             if (d.column.dataKey === 'dias' && o.sit !== 'F' && o.dias > 90) { d.cell.styles.textColor = [180, 35, 24]; d.cell.styles.fontStyle = 'bold'; }
+            dsc.parse(d);
           },
           didDrawCell: (d) => {
             if (d.section === 'body' && d.row.raw && d.row.raw._o && d.column.dataKey === 'ok') {
               doc.setDrawColor(71, 85, 105); doc.setLineWidth(0.35);
               doc.rect(d.cell.x + d.cell.width / 2 - 2.2, d.cell.y + (d.cell.height - 4.4) / 2, 4.4, 4.4);
             }
+            dsc.draw(d);
           },
           didDrawPage: () => { if (doc.getCurrentPageInfo().pageNumber > inicio) cab(true); },
         });
@@ -4127,30 +4199,30 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
         let y = t + 15;
         // as para fechar
         if (fl.lib.length + fl.pend.length) {
-          const cols = [{ dataKey: 'os', header: 'OS' }, { dataKey: 'serv', header: 'Serviço e observação' }, { dataKey: 'sit', header: 'Situação' }, { dataKey: 'ab', header: 'Aberta' },
+          const cols = [{ dataKey: 'os', header: 'OS' }, { dataKey: 'serv', header: 'Serviço e descrição da OS' }, { dataKey: 'sit', header: 'Situação' }, { dataKey: 'ab', header: 'Aberta' },
             { dataKey: 'dias', header: 'Dias' }, { dataKey: 'prog', header: 'Program.' }, { dataKey: 'quem', header: 'Quem fecha' },
             ...(mao ? [{ dataKey: 'p1', header: 'Programar p/' }, { dataKey: 'p2', header: 'Executante' }, { dataKey: 'ok', header: 'Feita' }, { dataKey: 'p3', header: 'Observação' }] : [])];
           const larg = mao ? { os: 13, serv: 72, sit: 19, ab: 14, dias: 10, prog: 14, quem: 33, p1: 20, p2: 30, ok: 10, p3: 42 } : { os: 14, serv: 149, sit: 19, ab: 16, dias: 11, prog: 16, quem: 52 };
-          const linha = (o) => ({ _o: o, os: o.os, serv: pdfTxt(o.servico + (o.obs ? '\n' + o.obs.slice(0, 130) + (o.obs.length > 130 ? '...' : '') : '')),
+          const linha = (o) => ({ _o: o, _desc: descPDF(o, mao ? 150 : 200), os: o.os, serv: pdfTxt(o.servico),
             sit: o.sit === 'A' ? 'Liberada' : 'Aguardando', ab: dma(o.abertura), dias: o.dias == null ? '' : String(o.dias),
             prog: o.progEm && o.progEm !== o.abertura ? dma(o.progEm) : '', quem: pdfTxt(quemPDF(o)), p1: '', p2: '', ok: '', p3: '' });
           const corpo = [];
           const dois = fl.lib.length && fl.pend.length;
           if (fl.lib.length) { if (dois) corpo.push(grupo('Liberadas para execução', fl.lib.length, cols)); corpo.push(...fl.lib.map(linha)); }
           if (fl.pend.length) { if (dois) corpo.push(grupo('Aguardando liberação', fl.pend.length, cols)); corpo.push(...fl.pend.map(linha)); }
-          doc.autoTable({ ...comum, ...ganchos(7), startY: y, columns: cols, body: corpo,
+          doc.autoTable({ ...comum, ...ganchos(7, ganchosDesc(doc, larg.serv, () => FRACO, 7.4)), startY: y, columns: cols, body: corpo,
             columnStyles: Object.fromEntries(Object.entries(larg).map(([k, w]) => [k, { cellWidth: w, ...(k === 'dias' ? { halign: 'right' } : {}), ...(mao && ['p1', 'p2', 'ok', 'p3'].includes(k) ? { minCellHeight: 8 } : {}) }])) });
           y = doc.lastAutoTable.finalY + 6;
         }
         // as fechadas nos últimos dias: para conferir o fechamento
         if (fl.fech.length) {
           if (y > H - 30) { doc.addPage(); cab(true); y = 14; }
-          const cols = [{ dataKey: 'os', header: 'OS' }, { dataKey: 'serv', header: 'Serviço' }, { dataKey: 'fim', header: 'Finalizada' }, { dataKey: 'dias', header: 'Levou (dias)' },
+          const cols = [{ dataKey: 'os', header: 'OS' }, { dataKey: 'serv', header: 'Serviço e descrição da OS' }, { dataKey: 'fim', header: 'Finalizada' }, { dataKey: 'dias', header: 'Levou (dias)' },
             { dataKey: 'quem', header: 'Quem fechou' }, { dataKey: 'h', header: 'Horas apontadas' }, ...(mao ? [{ dataKey: 'ok', header: 'Conferida' }, { dataKey: 'p3', header: 'Observação' }] : [])];
           const larg = mao ? { os: 13, serv: 110, fim: 18, dias: 16, quem: 50, h: 18, ok: 14, p3: 38 } : { os: 14, serv: 150, fim: 20, dias: 18, quem: 55, h: 20 };
-          const corpo = [grupo(`Fechadas nos últimos ${FOLHA.fech} dias`, fl.fech.length, cols), ...fl.fech.map((o) => ({ _o: o, os: o.os, serv: pdfTxt(o.servico),
+          const corpo = [grupo(`Fechadas nos últimos ${FOLHA.fech} dias`, fl.fech.length, cols), ...fl.fech.map((o) => ({ _o: o, _desc: descPDF(o, mao ? 180 : 200), os: o.os, serv: pdfTxt(o.servico),
             fim: dma(o.fim), dias: o.dias == null ? '' : String(o.dias), quem: pdfTxt(quemPDF(o)), h: o.horas ? nh.format(o.horas) + ' h' : '-', ok: '', p3: '' }))];
-          doc.autoTable({ ...comum, ...ganchos(6), startY: y, columns: cols, body: corpo,
+          doc.autoTable({ ...comum, ...ganchos(6, ganchosDesc(doc, larg.serv, () => FRACO, 7.4)), startY: y, columns: cols, body: corpo,
             columnStyles: Object.fromEntries(Object.entries(larg).map(([k, w]) => [k, { cellWidth: w, ...(['dias', 'h'].includes(k) ? { halign: 'right' } : {}) }])) });
           y = doc.lastAutoTable.finalY + 6;
         }
@@ -4472,24 +4544,21 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
       cabeca();
       // a preventiva vem marcada, sem repetir a palavra quando o serviço já começa com ela ("Preventiva 1 ano")
       const servTxt = (o) => pdfTxt((o.tipo === 'Preventiva' && !/^preventiva/i.test(o.servico) ? 'Preventiva: ' : '') + o.servico);
-      // a descrição da OS, numa linha corrida, cortada na palavra (com "...") se passar do tamanho
-      const DESC_MAX = 200, DESC_FS = 8, DESC_GAP = 0.9, LHF = doc.getLineHeightFactor ? doc.getLineHeightFactor() : 1.15;
-      const descTxt = (o) => { const s = pdfTxt(String(o.obs || '').replace(/\s+/g, ' ').trim());
-        return s.length > DESC_MAX ? s.slice(0, DESC_MAX).replace(/\s+\S*$/, '') + '...' : s; };
       const quemTxt = (o) => { const gente = o.pessoas.map((q) => nomePDF(q.nome));
         return pdfTxt(o.grupo === 'T' ? ['Terceirizada', ...gente].join('\n') : gente.length ? gente.join('\n') : 'A definir'); };
       const frotaTxt = (o) => pdfTxt(o.frota + (o.equip ? '\n' + o.equip.slice(0, 34) : ''));
       const cols = porExec
         ? [['ok', 'Feito', 15], ['frota', 'Frota', 42], ['serv', 'Serviço e descrição da OS', 132], ['os', 'OS', 22], ['obs', 'Observação', 66]]
         : [['ok', 'Feito', 15], ['serv', 'Serviço e descrição da OS', 124], ['quem', 'Executante', 50], ['os', 'OS', 20], ['obs', 'Observação', 68]];
-      const LARG_SERV = cols.find(([k]) => k === 'serv')[2];
+      // a descrição da OS embaixo do serviço (ganchosDesc); na já feita, mais apagada
+      const dsc = ganchosDesc(doc, cols.find(([k]) => k === 'serv')[2], (r) => (r._x.estado === 'feita' ? APAGADO : FRACO));
       // as faixas: o dia (ou a pessoa) no escuro, a frota no claro. Vão por cima da primeira linha do grupo, no espaço
       // que ela reserva: a linha não se parte entre páginas, então a faixa nunca fica sozinha no pé da página
       const BANDA = { dia: { cor: ESCURO, tinta: [255, 255, 255], tam: 10.5, alt: 8 }, frota: { cor: CLARO, tinta: TINTA, tam: 9.5, alt: 6.8 },
         sem: { cor: [254, 226, 226], tinta: VERMELHO, tam: 10, alt: 8 } };
       const banda = (tipo, rot) => ({ ...BANDA[tipo], rot: pdfTxt(rot) });
       const altBandas = (r) => (r._bandas ? d3.sum(r._bandas, (b) => b.alt) : 0);
-      const linha = (x, zebra, extra = {}) => ({ _x: x, _z: zebra, _desc: descTxt(x.o), ok: '', serv: servTxt(x.o), quem: quemTxt(x.o), os: pdfTxt(x.o.os), obs: '', ...extra });
+      const linha = (x, zebra, extra = {}) => ({ _x: x, _z: zebra, _desc: descPDF(x.o), ok: '', serv: servTxt(x.o), quem: quemTxt(x.o), os: pdfTxt(x.o.os), obs: '', ...extra });
       let corpoAtual = [], ultimo = -1;   // a tabela sendo desenhada e a última linha dela já na folha
       const tabela = (corpo, startY) => { corpoAtual = corpo; ultimo = -1; return doc.autoTable({ theme: 'grid', startY, margin: { top: 13, left: M, right: M, bottom: 12 },
         columns: cols.map(([dataKey, header]) => ({ dataKey, header })), body: corpo, showHead: 'everyPage', rowPageBreak: 'avoid',
@@ -4505,27 +4574,13 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
           if (d.row.raw._z) d.cell.styles.fillColor = ZEBRA;
           if (x.estado === 'feita') d.cell.styles.textColor = APAGADO;
           if (d.column.dataKey === 'quem' && !x.o.pessoas.length && x.o.grupo !== 'T') { d.cell.styles.textColor = VERMELHO; d.cell.styles.fontStyle = 'bold'; }
-          // a descrição da OS: o espaço dela embaixo do serviço (o serviço vai para o alto da célula); ela é escrita no didDrawCell
-          if (d.column.dataKey === 'serv' && d.row.raw._desc) {
-            const p = d.cell.styles.cellPadding, pad = typeof p === 'number' ? { top: p, bottom: p, left: p, right: p } : p;
-            const ls = doc.splitTextToSize(d.row.raw._desc, LARG_SERV - pad.left - pad.right, { fontSize: DESC_FS, fontName: 'helvetica', fontStyle: 'normal' });
-            d.cell._desc = ls;
-            d.cell.styles.valign = 'top';
-            d.cell.styles.cellPadding = { ...pad, bottom: pad.bottom + DESC_GAP + ls.length * (DESC_FS / doc.internal.scaleFactor) * LHF };
-          }
+          dsc.parse(d);
         },
         didDrawCell: (d) => {
           if (d.section !== 'body' || !d.row.raw || !d.row.raw._x) return;
           const r = d.row.raw, a = altBandas(r);
           ultimo = d.row.index;
-          // a descrição da OS, logo abaixo das linhas do serviço, menor e em cinza
-          if (d.column.dataKey === 'serv' && d.cell._desc) {
-            const k = doc.internal.scaleFactor, fsD = DESC_FS / k;
-            const y = d.cell.y + d.cell.padding('top') + d.cell.text.length * (d.cell.styles.fontSize / k) * LHF + DESC_GAP;
-            doc.setFont('helvetica', 'normal'); doc.setFontSize(DESC_FS);
-            doc.setTextColor(...(r._x.estado === 'feita' ? APAGADO : FRACO));
-            doc.text(d.cell._desc, d.cell.x + d.cell.padding('left'), y + fsD * (2 - 1.15), { lineHeightFactor: LHF });
-          }
+          dsc.draw(d);
           if (d.column.dataKey === 'ok') {
             const L = 5, cx = d.cell.x + (d.cell.width - L) / 2, cy = d.cell.y + a + (d.cell.height - a - L) / 2;
             doc.setDrawColor(71, 85, 105); doc.setLineWidth(0.35);
@@ -4878,7 +4933,8 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
         el('div', { class: 'acoes' }, ...(trat.podePedir ? [el('button', { type: 'button', class: 'botao prim', text: 'Nova tratativa', on: { click: () => abrirPedido([]) } })] : []))),
       resumo,
       el('div', { class: 'cart-barra' }, segm),
-      lista.length ? el('ul', { class: 'trat-lista' }, ...lista.map(cartaoTrat)) : el('div', { class: 'vazio', text: vazio }))));
+      lista.length ? el('ul', { class: 'trat-lista' }, ...lista.map(cartaoTrat))
+        : el('div', { class: 'vazio' }, el('span', { class: 'vazio-arte ' + (est.sit === 'pendente' ? 'arte-ok' : 'arte-caixa'), 'aria-hidden': 'true' }), vazio))));
   }
   // o que chega da fita (o pedido do supervisor, a resposta): a conta e a aba se refazem — menos com um formulário aberto
   const assinatura = (m) => [...m.values()].map((t) => t.id + ':' + t.situacao).join('|');
@@ -4944,15 +5000,27 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     desenharPills();
     desenharChips();
     const vis = secoesDe(V.aba), acesa = abaNav(V.aba);
+    // (08/12/2026) a entrada numa aba (ou numa visão da Carteira) tem movimento; o resto redesenha parado
+    const chaveAba = V.aba + (V.aba === 'carteira' ? '|' + V.visao : ''), entrar = !capturando && chaveAba !== abaDesenhada;
+    abaDesenhada = chaveAba;
     for (const a of ABAS) $('#' + a).hidden = !vis.includes(a);
     raiz.querySelectorAll('.aba[data-aba]').forEach((b) => { const on = b.dataset.aba === acesa; b.setAttribute('aria-selected', String(on)); b.classList.toggle('on', on);
       b.tabIndex = on ? 0 : -1; });
     // os números e os gráficos contam todas as situações; a Situação da barra vale para as listas (11/11/2026)
     const R = semSituacao(), Rl = recorte();
     // (12/11/2026) a versão publicada que o painel está mostrando (o nome dela está na Auditoria)
-    $('#sub').textContent = `${D.base_rotulo || 'Protheus de ' + br(D.base)}` + (meta && meta.versao_id ? ` · versão ${rotuloDaVersao(meta.versao_id)}${meta.publicado_por ? ' (' + meta.publicado_por + ')' : ''}`
-      : meta && meta.gerado_em ? ` · atualizado em ${dataHora(meta.gerado_em)}` : '') +
-      ` · ${plural(OS.length, 'OS corretiva', 'OS corretivas')} e ${plural(OS_PREV.length, 'preventiva', 'preventivas')} (à parte) da STJ e STL · ${plural(D.frotas_lista.length, 'frota', 'frotas')} da lista do PCM`;
+    // (08/12/2026) em duas linhas: de quando são os dados (com o ponto verde) e a versão; embaixo, o que veio. O texto todo
+    // continua o mesmo de antes, com o " · " do começo da segunda linha só escondido
+    const versao = meta && meta.versao_id ? ` · versão ${rotuloDaVersao(meta.versao_id)}${meta.publicado_por ? ' (' + meta.publicado_por + ')' : ''}`
+      : meta && meta.gerado_em ? ` · atualizado em ${dataHora(meta.gerado_em)}` : '';
+    const baseTxt = D.base_rotulo || 'Protheus de ' + br(D.base),
+      resto = `${plural(OS.length, 'OS corretiva', 'OS corretivas')} e ${plural(OS_PREV.length, 'preventiva', 'preventivas')} (à parte) da STJ e STL · ${plural(D.frotas_lista.length, 'frota', 'frotas')} da lista do PCM`;
+    // refeito só quando o texto muda: o ponto verde pulsa ao abrir, e não a cada letra da busca
+    if ($('#sub').textContent !== baseTxt + versao + ' · ' + resto) {
+      $('#sub').replaceChildren(
+        el('span', { class: 'sub-linha' }, el('i', { class: 'sub-ponto', 'aria-hidden': 'true' }), el('b', { class: 'sub-base', text: baseTxt }), el('span', { class: 'sub-versao', text: versao })),
+        el('span', { class: 'sub-resto' }, el('span', { class: 'sep', text: ' · ' }), resto));
+    }
     $('#aviso').hidden = !D.aviso;
     $('#aviso').textContent = D.aviso || '';
     $('#n-carteira').textContent = nf.format(Rl.base.length);
@@ -4968,6 +5036,65 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     fecharMenu();
     raiz.querySelectorAll('.cartao[data-imagem]').forEach(prepararImagem);
     V.largura = larguraDoPainel();
+    if (entrar) animarEntrada(vis.map((a) => $('#' + a))); else pararEntrada();
+  }
+  /** O movimento de entrada (08/12/2026): cada bloco da caixa (cartão, linha de números) ganha o atraso dele, cada coluna
+   *  de gráfico o seu, e a caixa a classe .entra — o css/os.css faz o resto. Sem movimento no aparelho, ou montando
+   *  imagem, nada. A classe sai sozinha quando tudo acabou, ou no próximo desenho. */
+  function animarEntrada(caixas) {
+    pararEntrada();
+    if (!MOV.matches || capturando) return;
+    for (const cx of caixas) {
+      if (!cx) continue;
+      let i = 0;
+      for (const b of [...cx.children].flatMap((c) => (c.classList.contains('grade') ? [...c.children] : [c]))) {
+        if (b.hidden) continue;
+        b.classList.add('ent');
+        b.style.setProperty('--da', Math.min(i++, 8) * 60 + 'ms');
+        b.querySelectorAll('.kpis > .kpi').forEach((k, j) => k.style.setProperty('--dk', Math.min(j, 6) * 45 + 'ms'));
+      }
+      // cada coluna com o seu atraso; e a base do gráfico (o eixo), de onde todas as partes crescem juntas — cada parte
+      // crescendo da própria base deixava a de cima flutuando enquanto a de baixo subia
+      cx.querySelectorAll('.graf svg').forEach((svg) => {
+        svg.querySelectorAll(':scope > g.col').forEach((g, k) => g.style.setProperty('--d', Math.min(k * 32, 480) + 'ms'));
+        const deitado = svg.classList.contains('horiz'), barras = [...svg.querySelectorAll(':scope > g.col > path')];
+        if (!barras.length || !svg.getClientRects().length) return;
+        try {   // (o gráfico escondido não se mede: em alguns navegadores o getBBox dá erro; aí cada parte cresce da própria base)
+          const caixas = barras.map((b) => b.getBBox());
+          svg.style.setProperty('--base', (deitado ? Math.min(...caixas.map((q) => q.x)) : Math.max(...caixas.map((q) => q.y + q.height))) + 'px');
+        } catch (e) { /* sem a medida */ }
+      });
+      void cx.offsetWidth;   // se a classe acabou de sair, o desenho recomeça
+      cx.classList.add('entra');
+      contarNumeros(cx.querySelectorAll('.kpi .val'));
+    }
+    tEntra = setTimeout(pararEntrada, 1800);
+  }
+  function pararEntrada() {
+    clearTimeout(tEntra);
+    raiz.querySelectorAll('.entra').forEach((x) => x.classList.remove('entra'));
+  }
+  /** O número contando até o valor (08/12/2026): só o desenho (data-conta, que o CSS pinta por cima); o texto do
+   *  elemento é o valor de verdade o tempo todo — para o leitor de tela, as imagens e os testes. */
+  function contarNumeros(vals) {
+    const lista = [];
+    for (const v of vals) {
+      const m = /^([+±]?)([−-]?)(\d{1,3}(?:\.\d{3})*|\d+)(,\d+)?(?![\d/:])(.*)$/.exec(v.textContent.trim());
+      if (!m) continue;
+      const alvo = Number(m[3].replace(/\./g, '') + (m[4] ? '.' + m[4].slice(1) : ''));
+      if (!(alvo > 0)) continue;
+      const dec = m[4] ? m[4].length - 1 : 0, fmt = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+      lista.push({ v, de: (x) => m[1] + m[2] + fmt.format(x) + m[5], alvo });
+    }
+    if (!lista.length) return;
+    const t0 = performance.now(), DUR = 750;
+    const passo = (agora) => {
+      const p = Math.min(1, (agora - t0) / DUR), e = 1 - (1 - p) ** 3, vivo = p < 1 && lista.some((x) => x.v.isConnected);
+      for (const x of lista) { if (vivo) x.v.dataset.conta = x.de(x.alvo * e); else delete x.v.dataset.conta; }
+      if (vivo) requestAnimationFrame(passo);
+    };
+    for (const x of lista) x.v.dataset.conta = x.de(0);
+    requestAnimationFrame(passo);
   }
   /** A largura do painel: a da caixa que o guarda no site (o anfitrião da área isolada), ou a da página no os.html. */
   function larguraDoPainel() { return (raiz.host || raiz.documentElement || document.documentElement).clientWidth; }

@@ -236,7 +236,17 @@ A oficina devolver a frota atrasada **não** conta: o que se avalia é a operaç
     lugar dos botões de situação, que repetiam o filtro Situação da barra. A
     tabela tem sete colunas por padrão (OS, frota, serviço, situação, aberta em,
     dias e executante); as outras continuam no botão *Colunas* (a lista da
-    Programação mostra também a data programada e o fim). A idade acima de 90
+    Programação mostra também a data programada e o fim). Desde 08/12/2026
+    (pedido do Mateus: "quero que seja por padrão ter uma descrição do
+    serviço"), embaixo do serviço e do equipamento vem a **descrição da OS** (a
+    observação do Protheus), em cinza, em duas linhas no máximo — inteira ao
+    parar o mouse em cima e na ficha; com a coluna *Observação* ligada, ela fica
+    só na coluna. Vale em todas as listas de OS do painel. Na folha *Imprimir
+    carteira*, a coluna virou *Serviço e descrição da OS*: a descrição vai
+    embaixo do serviço, em letra menor e cinza, nas OS para fechar e nas
+    fechadas, cortada na palavra com "..." (150 letras na coluna estreita, com as
+    colunas para escrever; 200 na larga) — o mesmo jeito da folha da
+    programação. A idade acima de 90
     dias é um ponto vermelho ao lado do número, não a coluna toda em vermelho.
     No celular, cada OS vira um cartão (OS, frota e situação em cima, o serviço,
     e aberta em, dias e executante embaixo), sem rolar para o lado.
@@ -1030,6 +1040,42 @@ e preventivas, e **só ele ter acesso**.
   *Usar esta lista* refaz o resumo na hora, dizendo quais entram e quais saem.
   Ao gravar, ela fica no bucket privado (`frotas.json.gz`) e vale para as
   próximas atualizações. O número das frotas não entra no repositório.
+- **O painel no jeito do site, com arte e movimento** (08/12/2026, pedido do
+  Mateus: "o painel de controle ficou lindo e simples de entender; quero o
+  painel de OS no mesmo padrão, com artes e animações"). O mesmo desenho da
+  Avaliação: os rótulos em letra normal (a caixa alta espaçada — "PERÍODO",
+  "AGORA · …", os títulos das tabelas — saiu de todo o painel), os números
+  grandes na fonte da marca, o número dentro de um cartão num quadro cinza
+  suave (cartão dentro de cartão pesava), a frase do resumo com só o começo em
+  cor ("**Só movimentando:** a carteira cresceu…", com o sinal num círculo) no
+  lugar da faixa vermelha. No alto, de quando são os dados com um ponto verde
+  e a versão, e embaixo o que veio; os botões com ícone, e o *Atualizar com o
+  Protheus* em azul-marinho (é a ação principal de quem atualiza). Os
+  desenhos: o vazio ("Nada com estes filtros", "Nenhum pedido esperando") com
+  um desenho de linha; a porta (entrar, sem acesso, sem conexão, sem dados)
+  com o desenho dela; e, enquanto o painel abre, o esqueleto do painel em
+  cinza com um brilho passando. O movimento é **só na entrada de uma aba** e
+  ao abrir o *Mais análises*: os cartões sobem um depois do outro, os números
+  contam até o valor, as colunas crescem da base (as empilhadas, juntas), as
+  barras deitadas da esquerda, as linhas se desenham e a rosca gira. Filtrar,
+  buscar, trocar o período ou chegar pedido novo redesenha **parado** (mexer a
+  cada letra cansaria); com *reduzir movimento* ligado no aparelho, nada se
+  mexe; e enquanto o Relatório e o Enviar montam as imagens, também não — a
+  imagem nunca sai com a barra pela metade. O número contando é só desenho: o
+  texto do número é o de verdade o tempo todo (leitor de tela, imagens,
+  testes).
+- **Na mesma varredura** (08/12/2026): os títulos das colunas das tabelas de
+  números (Executantes, Frotas) quebravam a palavra com hífen mesmo cabendo
+  ("Úl-timo apontamento", "Horas aponta-das") — agora a coluna tem a largura
+  da maior palavra do título e quebra só entre palavras; os meses embaixo dos
+  gráficos de meia largura saíam cortados ("mar/…", "dez/…") — agora a letra
+  encolhe um pouco antes de cortar; a tabela *Por filial* da Auditoria
+  passava da borda do cartão; *As OS dos pontos de atenção* abria no ponto
+  com 0 OS — agora abre no primeiro que tem; e, no tablet em pé, com a aba
+  aberta guardada no *Mais*, o botão ganhava o nome dela e passava da borda
+  da tela (a página rolava para o lado) — agora vai mais uma aba para o menu.
+  O erro 400 que aparece no console dos testes não é do site: é o ajudante de
+  teste cadastrando de novo a pessoa de exemplo.
 
 **As telas da oficina saíram do menu, mas nada foi apagado.** Painel, Hoje,
 Programação, Semana, Resultados e Frota continuam no código, e os lançamentos

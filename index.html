@@ -37,8 +37,22 @@
 <!-- O painel de OS do Protheus (09/11/2026): a tela OS Makro (js/tela/os.js) clona este molde para dentro
      de uma área isolada, com o css/os.css. Só estrutura: os números chegam do bucket privado, nunca daqui. -->
 <template id="molde-os">
-<section class="porta" id="os-porta" aria-live="polite"><p class="porta-msg">Abrindo o painel…</p></section>
-<div class="os-cab" hidden><p id="sub"></p><div class="acoes"><button type="button" class="botao" id="os-relatorio" hidden>Relatório</button><button type="button" class="botao" id="os-resumo" hidden>Resumo do dia</button><button type="button" class="botao" id="os-atualizar" hidden>Atualizar com o Protheus</button></div></div>
+<!-- (08/12/2026) enquanto abre: o desenho do painel em cinza, com um brilho passando (o css/os.css, .esqueleto) -->
+<section class="porta" id="os-porta" aria-live="polite">
+  <div class="esqueleto" aria-hidden="true">
+    <div class="esq-cab"><span class="esq-tit"><i class="esq" style="--w:260px"></i><i class="esq esq-fino" style="--w:420px"></i></span><i class="esq esq-bt"></i><i class="esq esq-bt"></i><i class="esq esq-bt esq-prim"></i></div>
+    <div class="esq-abas"><i class="esq"></i><i class="esq"></i><i class="esq"></i><i class="esq"></i><i class="esq"></i><i class="esq"></i><i class="esq"></i></div>
+    <div class="esq-cartao esq-barra"><i class="esq esq-pilula"></i><i class="esq esq-busca"></i></div>
+    <div class="esq-kpis"><div class="esq-cartao"><i class="esq esq-fino" style="--w:45%"></i><i class="esq esq-num"></i><i class="esq esq-fino" style="--w:70%"></i></div><div class="esq-cartao"><i class="esq esq-fino" style="--w:55%"></i><i class="esq esq-num"></i><i class="esq esq-fino" style="--w:60%"></i></div><div class="esq-cartao"><i class="esq esq-fino" style="--w:40%"></i><i class="esq esq-num"></i><i class="esq esq-fino" style="--w:65%"></i></div></div>
+    <div class="esq-cartao esq-graf"><i class="esq" style="--w:30%"></i><div class="esq-cols"><i class="esq" style="--h:34%"></i><i class="esq" style="--h:52%"></i><i class="esq" style="--h:46%"></i><i class="esq" style="--h:63%"></i><i class="esq" style="--h:58%"></i><i class="esq" style="--h:72%"></i><i class="esq" style="--h:66%"></i><i class="esq" style="--h:81%"></i><i class="esq" style="--h:77%"></i><i class="esq" style="--h:92%"></i></div></div>
+  </div>
+  <p class="porta-msg">Abrindo o painel…</p>
+</section>
+<div class="os-cab" hidden><p id="sub"></p><div class="acoes">
+  <button type="button" class="botao" id="os-relatorio" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 1.8h5.3l3.2 3.2v9.2H4z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M9 2v3.3h3.3M6.2 8.3h4M6.2 10.9h4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>Relatório</button>
+  <button type="button" class="botao" id="os-resumo" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.4 3.3h11.2v7.2H7.4l-2.9 2.4v-2.4H2.4z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M5.2 6.1h5.6M5.2 8.2h3.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>Resumo do dia</button>
+  <button type="button" class="botao prim" id="os-atualizar" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 6.2A5.3 5.3 0 0 0 3.4 5M3 9.8a5.3 5.3 0 0 0 9.6 1.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M3.1 2.5v2.9H6M12.9 13.5v-2.9H10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Atualizar com o Protheus</button>
+</div></div>
 <nav class="abas" role="tablist" aria-label="Partes do painel" hidden>
       <!-- (26/11/2026) uma linha só, na ordem do uso; o que não cabe na largura vai para o "Mais" (js/os/painel.js, arrumarAbas) -->
       <button class="aba" role="tab" type="button" id="aba-geral" data-aba="geral" aria-controls="geral">Visão geral</button>

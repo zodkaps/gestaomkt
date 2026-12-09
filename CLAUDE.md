@@ -128,8 +128,11 @@ nem a equipe, e no site o menu só tem a OS Makro. Regras:
   dia fica desligado (`FOLHA_DIA_A_DIA`); o detalhe (situação, horas, código)
   vai só na lista do Excel. A descrição da OS (a observação do Protheus, já sem
   documento nem telefone) voltou para a folha em 08/12/2026 (pedido do Mateus:
-  "ficaram simples demais"): embaixo do serviço, em letra menor (`descTxt` em
-  `gerarPDFProg`).
+  "ficaram simples demais"): embaixo do serviço, em letra menor. A folha da
+  carteira (Imprimir carteira) faz igual desde 08/12/2026, nas abertas e nas
+  fechadas: folha nova com OS usa `descPDF` e `ganchosDesc` (em `painel.js`), não
+  refaz o desenho. Nas listas de OS da tela, a descrição vem por padrão embaixo
+  do serviço (a coluna Serviço de `COLS`, `.desc-os` no `css/os.css`).
 - A aderência semanal é semana a semana pela data de hoje (`progFin`: das
   programadas para a semana, as que terminaram dentro dela) — no gráfico da
   Programação, na Visão geral e nos Indicadores (19/11/2026). O cartão do plano
@@ -316,3 +319,26 @@ Mudou arquivo em `js/`? Acrescentar em `sw.js` (lista e versão) — o
   `false`) que recebe — a dica dos gráficos terminava em "null" (01/12/2026). O
   `el()` pula os nulos dos filhos; na chamada do navegador, o condicional vai
   espalhado: `...(cond ? [x] : [])`. O `testes/rodar.js` acusa.
+- **O painel no padrão do site** (08/12/2026, pedido do Mateus: o jeito da
+  Avaliação, "com artes e animações"). Rótulo em letra normal — nada de
+  `text-transform: uppercase` no `css/os.css`, nem na imagem (`quadros`, as
+  contas). Número dentro de cartão é quadro cinza (`.cartao .kpi`); solto na
+  página, cartão. A frase do resumo (`#veredito`) é `.ver-ic` + `.ver-txt` com o
+  começo em `<b>`; o texto continua "✓ Evoluindo: …" (o teste lê). O `#sub` é
+  em duas linhas (`.sub-linha`, `.sub-resto`), com o mesmo texto de antes.
+  Estado vazio leva `.vazio-arte` (o `vazio()` já põe; `arte-ok`, `arte-caixa`);
+  a porta escolhe o desenho pelo título (`ARTE` em `js/tela/os.js`); o
+  esqueleto do carregamento está no molde (`index.html`, `.esqueleto`).
+- **O movimento** (08/12/2026; `animarEntrada`, `pararEntrada` e
+  `contarNumeros` em `painel.js`): só na entrada de uma aba (a chave é a aba e,
+  na Carteira, a visão) e ao abrir um recolhido. O `desenhar()` que não troca de
+  aba tira o `.entra` — filtrar, buscar, redimensionar ou chegar pedido da fita
+  redesenha parado. Enquanto as imagens se montam (`capturando`, no
+  `capturarJa`), nada começa: a imagem sairia com a barra pela metade. O
+  número que conta é desenho (`data-conta`, pintado pelo CSS por cima); o texto
+  do `.val` é sempre o de verdade — nunca contar mexendo no texto. Tudo dentro
+  de `@media (prefers-reduced-motion: no-preference)`. Gráfico novo: as barras
+  em `g.col > path` (crescem da base do gráfico, `--base`, que o painel mede;
+  deitadas, com `class="horiz"` no svg), a linha com `class="linha"` e
+  `pathLength="1"`, a área com `class="area"`. Animação nova não usa
+  `opacity` nem `stroke-dasharray` fora do `.entra`: o `pintarSVG` lê os dois.
