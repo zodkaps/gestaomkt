@@ -5050,13 +5050,14 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
       for (const b of [...cx.children].flatMap((c) => (c.classList.contains('grade') ? [...c.children] : [c]))) {
         if (b.hidden) continue;
         b.classList.add('ent');
-        b.style.setProperty('--da', Math.min(i++, 8) * 60 + 'ms');
-        b.querySelectorAll('.kpis > .kpi').forEach((k, j) => k.style.setProperty('--dk', Math.min(j, 6) * 45 + 'ms'));
+        // (14/12/2026) passos curtos: a aba inteira termina de entrar em cerca de meio segundo
+        b.style.setProperty('--da', Math.min(i++, 6) * 40 + 'ms');
+        b.querySelectorAll('.kpis > .kpi').forEach((k, j) => k.style.setProperty('--dk', Math.min(j, 6) * 30 + 'ms'));
       }
       // cada coluna com o seu atraso; e a base do gráfico (o eixo), de onde todas as partes crescem juntas — cada parte
       // crescendo da própria base deixava a de cima flutuando enquanto a de baixo subia
       cx.querySelectorAll('.graf svg').forEach((svg) => {
-        svg.querySelectorAll(':scope > g.col').forEach((g, k) => g.style.setProperty('--d', Math.min(k * 32, 480) + 'ms'));
+        svg.querySelectorAll(':scope > g.col').forEach((g, k) => g.style.setProperty('--d', Math.min(k * 18, 240) + 'ms'));
         const deitado = svg.classList.contains('horiz'), barras = [...svg.querySelectorAll(':scope > g.col > path')];
         if (!barras.length || !svg.getClientRects().length) return;
         try {   // (o gráfico escondido não se mede: em alguns navegadores o getBBox dá erro; aí cada parte cresce da própria base)
@@ -5068,7 +5069,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
       cx.classList.add('entra');
       contarNumeros(cx.querySelectorAll('.kpi .val'));
     }
-    tEntra = setTimeout(pararEntrada, 1800);
+    tEntra = setTimeout(pararEntrada, 1200);
   }
   function pararEntrada() {
     clearTimeout(tEntra);
@@ -5087,7 +5088,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
       lista.push({ v, de: (x) => m[1] + m[2] + fmt.format(x) + m[5], alvo });
     }
     if (!lista.length) return;
-    const t0 = performance.now(), DUR = 750;
+    const t0 = performance.now(), DUR = 450;
     const passo = (agora) => {
       const p = Math.min(1, (agora - t0) / DUR), e = 1 - (1 - p) ** 3, vivo = p < 1 && lista.some((x) => x.v.isConnected);
       for (const x of lista) { if (vivo) x.v.dataset.conta = x.de(x.alvo * e); else delete x.v.dataset.conta; }

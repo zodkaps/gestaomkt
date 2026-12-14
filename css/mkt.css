@@ -542,7 +542,9 @@ h2.mini {
 @media (min-width: 620px) { .fundo { align-items: center; padding: 22px; } }
 .caixa {
   background: var(--papel); width: 100%; max-width: 560px;
-  max-height: 92vh; display: flex; flex-direction: column;
+  /* (14/12/2026) dvh: no celular, a altura que se vê com a barra do navegador aberta (com vh, o pé da caixa e os
+     botões dele podiam ficar atrás da barra); quem não conhece dvh fica com o vh */
+  max-height: 92vh; max-height: 92dvh; display: flex; flex-direction: column;
   border: 1px solid var(--borda);
   border-radius: 12px 12px 0 0; box-shadow: 0 -8px 40px rgba(0, 0, 0, .6);
 }
@@ -2214,10 +2216,10 @@ button.mini.ja-feita:hover, button.mini.ja-feita:focus-visible { color: var(--ok
   .prev-filtros .espaco { display: none; }
 }
 
-/* ══ 12/11/2026: a Avaliação em três áreas, no visual da Makro ════════════════
-   Resumo, Pendências e Histórico e análise (js/tela/avaliacao.js). O azul é o
-   do site — o do logo e do app (--marca) —, não uma cor inventada: o projeto
-   não tem paleta oficial da Makro Engenharia. Fundo cinza bem claro, cartão
+/* ══ A Avaliação no visual da Makro (12/11/2026; as cinco abas) ═══════════════
+   Resumo, Para resolver, Motivos, Análise e Todos os atrasos
+   (js/tela/avaliacao.js). O azul é o azul-marinho da Makro (--marca: #13164E
+   no claro — "a identidade da Makro", no fim deste arquivo). Fundo cinza bem claro, cartão
    branco de borda suave e sombra quase nenhuma, rótulo em letra normal (não em
    caixa alta) e poucas cores: vermelho é o que está atrasando, âmbar o que
    falta justificar, verde e vermelho só na comparação com o período anterior.
@@ -2235,9 +2237,11 @@ button.mini.ja-feita:hover, button.mini.ja-feita:focus-visible { color: var(--ok
 .av-filtros .busca-frota { flex: 0 1 200px; }
 .av .av-seg-cel { display: none; }
 
-/* as três áreas */
+/* as cinco abas */
 .av-abas { margin: 6px 0 18px; }
 .av-abas .aba { font-size: 14px; padding: 11px 14px 10px; }
+/* (14/12/2026) o foco do teclado por dentro da aba: a barra rola para o lado e cortaria o contorno de fora */
+.av-abas .aba:focus-visible { outline: 2px solid var(--marca); outline-offset: -3px; border-radius: 8px 8px 0 0; }
 
 /* a frase do período */
 .av-leitura { margin: 0 0 14px; font-size: 15px; line-height: 1.5; color: var(--texto); }
@@ -2461,4 +2465,19 @@ h1, h2, h3, #topo .titulo, .kpi .k-val, .g-tit, .abas .aba, #menu nav a, .cartao
 @media (min-width: 861px) {
   :root[data-tema="claro"] #menu a:hover { background: rgba(255, 255, 255, .09); }
   :root[data-tema="claro"] #menu a.ativo { background: rgba(255, 255, 255, .16); color: #fff; font-weight: 650; }
+}
+
+/* ══ 14/12/2026: o tablet e o celular, com o dedo ═══════════════════════════════
+   Alvo de toque com 40 px de altura no mínimo — só em tela de toque: com o
+   mouse, nada muda. A varredura em 820×1180 e 768×1024 achou o topo do site
+   (Voltar, Atualizar, ◐) com 30 a 32 px, os botões de período e de tipo da
+   Avaliação com 28 px, os das listas curtas (Concluir, A frota chegou,
+   Justificar) com 21 px, e nas caixas (Justificar, A frota chegou) o X e os
+   botões do pé. No painel de OS isso já valia (css/os.css). */
+@media (pointer: coarse) {
+  #topo button { min-height: 40px; min-width: 40px; }
+  .av .filtros .segmentos .seg-op, .av .av-barra .segmentos .seg-op, .av .segmentos .seg-op { min-height: 40px; }
+  .av button.mini { min-height: 40px; padding: 4px 12px; font-size: 13px; }
+  .caixa > header .x { min-width: 40px; min-height: 40px; }
+  .caixa > footer button { min-height: 40px; }
 }

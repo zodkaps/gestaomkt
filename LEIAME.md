@@ -45,9 +45,7 @@ A oficina devolver a frota atrasada **não** conta: o que se avalia é a operaç
   a frota no alto — **qualquer frota se digita**, lançada ou não: "617" acha a
   F-617, um pedaço do número mostra as que têm ele, e a frota que ninguém lançou
   aparece vazia, dizendo que não há nada dela (o mesmo no filtro do Registro).
-  Embaixo, as **cinco abas**, na ordem em que se lê (em 12/11/2026 elas viraram
-  três áreas por umas horas; o PCM pediu as cinco de volta, com a leitura nova
-  dentro de cada uma, em 13/11/2026):
+  Embaixo, as **cinco abas**, na ordem em que se lê:
   - **Resumo** — uma frase que compara com o período anterior ("Atrasos
     diminuíram: 4 no período, contra 7 de 01/10 a 12/10"), os quatro números de
     sempre (movimentações no prazo, frotas no dia da preventiva, liberações
@@ -80,9 +78,25 @@ A oficina devolver a frota atrasada **não** conta: o que se avalia é a operaç
   **No celular e no tablet** (abaixo de 1000px) as tabelas viram cartões, com
   os botões do tamanho do dedo; no celular o período vira uma lista de escolha
   e as cinco abas cabem numa linha, com o nome curto (Resolver, Atrasos). Os
-  endereços das três áreas (`?a=pendencias`, `?a=historico`) caem na aba certa;
+  endereços antigos (`?a=pendencias`, `?a=historico`) caem na aba certa;
   o *Justificar* da Movimentação abre o *Para resolver* já em *Sem
   justificativa*.
+  **As abas pelo teclado** (14/12/2026): seguem o padrão de abas acessíveis —
+  a barra é uma lista de abas, cada aba tem o seu painel (ligados um ao outro
+  para o leitor de tela), só a aba aberta entra no Tab, e as **setas para o
+  lado**, **Home** e **End** andam entre elas e já abrem a aba, sem perder o
+  período, a frota e os recortes escolhidos. O foco aparece com o contorno azul.
+  E quem digita na busca de *Todos os atrasos* não perde mais o que digitava
+  quando chega um lançamento da equipe (a tela se redesenha e o foco volta ao
+  mesmo lugar).
+  **No toque** (14/12/2026, a varredura em 1920, 1366, 820, 768 e 390 px):
+  nada passava da borda nem saía cortado, mas no tablet os botões eram
+  pequenos para o dedo — o topo do site (Voltar, Atualizar, ◐) com 30 a 32 px,
+  o período e o tipo com 28 px, o Concluir, A frota chegou e Justificar das
+  listas curtas com 21 px, e o X e os botões do pé das caixas. Em tela de toque
+  eles têm agora 40 px; com o mouse, nada mudou. E a caixa (Justificar, A frota
+  chegou) usa a altura que se vê de verdade no celular, com a barra do
+  navegador aberta: o Gravar não fica mais atrás dela.
 - As contas ficam em `js/avaliacao.js` (puras, testadas em `testes/rodar.js`);
   a tela em `js/tela/avaliacao.js`.
 
@@ -1066,7 +1080,10 @@ e preventivas, e **só ele ter acesso**.
   cinza com um brilho passando. O movimento é **só na entrada de uma aba** e
   ao abrir o *Mais análises*: os cartões sobem um depois do outro, os números
   contam até o valor, as colunas crescem da base (as empilhadas, juntas), as
-  barras deitadas da esquerda, as linhas se desenham e a rosca gira. Filtrar,
+  barras deitadas da esquerda, as linhas se desenham e a rosca aparece
+  (desde 14/12/2026, mais curto e calmo: a aba inteira entra em cerca de meio
+  segundo, e saíram o desenho do vazio flutuando, o ponto verde pulsando e a
+  rosca girando — mexiam sem ajudar a ler). Filtrar,
   buscar, trocar o período ou chegar pedido novo redesenha **parado** (mexer a
   cada letra cansaria); com *reduzir movimento* ligado no aparelho, nada se
   mexe; e enquanto o Relatório e o Enviar montam as imagens, também não — a
@@ -1085,6 +1102,13 @@ e preventivas, e **só ele ter acesso**.
   da tela (a página rolava para o lado) — agora vai mais uma aba para o menu.
   O erro 400 que aparece no console dos testes não é do site: é o ajudante de
   teste cadastrando de novo a pessoa de exemplo.
+- **A revisão de 14/12/2026**: o movimento mais curto e calmo (a aba entra em
+  cerca de meio segundo; saíram o desenho do vazio flutuando, o ponto verde
+  pulsando e a rosca girando), e com *reduzir movimento* nada se mexe (há
+  teste). No tablet em pé (768 a 1100 px), a busca da barra encolhe um pouco e
+  o *Filtros* não desce mais sozinho para uma segunda linha. Medido nas cinco
+  resoluções (1920, 1366, 820, 768 e 390): nada passa da borda, nada sai
+  cortado, e no toque os alvos têm 40 px.
 
 **As telas da oficina saíram do menu, mas nada foi apagado.** Painel, Hoje,
 Programação, Semana, Resultados e Frota continuam no código, e os lançamentos

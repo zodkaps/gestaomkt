@@ -6,9 +6,7 @@
 // combinado para a preventiva, e a liberação que foi remarcada para mais
 // tarde.
 //
-// As cinco abas de sempre, na ordem em que se lê (em 12/11/2026 elas viraram
-// três áreas por umas horas; o PCM pediu as cinco de volta, com a leitura nova
-// dentro de cada uma):
+// Cinco abas, na ordem em que se lê:
 //
 //   Resumo            como está a operação: uma frase que compara com o período
 //                     anterior, os quatro números de sempre (cada um com o valor
@@ -22,10 +20,17 @@
 //   Análise           os gráficos do período;
 //   Todos os atrasos  a lista do período, com os filtros.
 //
-// As contas não mudaram: a comparação é a mesma conta com as datas do período
-// anterior (`A.periodoAnterior`). No celular, as tabelas viram cartões, os
-// filtros longos viram uma lista de escolha e as abas usam o nome curto. Os
-// endereços das três áreas (?a=pendencias, ?a=historico) caem na aba certa.
+// A comparação é a mesma conta com as datas do período anterior
+// (`A.periodoAnterior`). No celular e no tablet as tabelas viram cartões; no
+// celular, os filtros longos viram uma lista de escolha e as abas usam o nome
+// curto. Os endereços antigos (?a=pendencias, ?a=historico) caem na aba certa.
+//
+// (14/12/2026) As abas seguem o padrão de abas acessíveis: tablist, tab e um
+// painel (tabpanel) por aba, ligados por aria-controls e aria-labelledby; só a
+// aba escolhida entra no Tab (tabindex 0), e as setas, Home e End andam entre
+// elas e já abrem a aba (a tela desenha na hora). Os botões das abas são
+// criados uma vez só e o desenho muda só o estado deles: o foco não se perde
+// quando a tela se redesenha (um lançamento que chega, um filtro que muda).
 
 import * as ev from "../eventos.js";
 import * as M from "../modelo.js";
@@ -47,8 +52,8 @@ const CONTA_TIPO = { mov: ["movimentação", "movimentações"], entrega: ["cheg
 // [id, nome, nome curto (celular e tablet)]
 const ABAS = [["resumo", "Resumo"], ["resolver", "Para resolver", "Resolver"], ["motivos", "Motivos"], ["analise", "Análise"],
   ["lista", "Todos os atrasos", "Atrasos"]];
-// Os endereços das três áreas (12/11/2026) continuam valendo.
-const ABA_TRES = new Map([["pendencias", "resolver"], ["historico", "analise"]]);
+// Endereços antigos que continuam valendo: ?a=pendencias e ?a=historico.
+const ENDERECO_ANTIGO = new Map([["pendencias", "resolver"], ["historico", "analise"]]);
 const FILTROS_PEND = [["todas", "Todas"], ["agora", "Atrasando agora"], ["sem-porque", "Sem justificativa"]];
 const NO_RESUMO = 3;    // as pendências mais atrasadas que aparecem no Resumo
 const POR_VEZ = 15;     // linhas antes do "Mostrar as outras"
@@ -68,7 +73,7 @@ export async function montar(raiz, ctx, params = new URLSearchParams()) {
   if (params.get("f") != null) estado.frota = params.get("f");
   const pedida = params.get("a"), vista = params.get("v") || "";
   // ?a=historico&v=lista (ou com um motivo) era a lista de todos os atrasos
-  const aba = pedida === "historico" && (vista === "lista" || params.get("m") != null) ? "lista" : ABA_TRES.get(pedida) || pedida;
+  const aba = pedida === "historico" && (vista === "lista" || params.get("m") != null) ? "lista" : ENDERECO_ANTIGO.get(pedida) || pedida;
   if (ABAS.some(([id]) => id === aba)) {
     estado.aba = aba;
     estado.mais = false;
@@ -87,18 +92,41 @@ export async function montar(raiz, ctx, params = new URLSearchParams()) {
   const fFrota = el("input", { type: "search", class: "busca-frota", placeholder: "Digite a frota", title: "Qualquer frota: 617 acha a F-617", list: "dl-frotas-avaliacao",
     autocomplete: "off", spellcheck: false, value: estado.frota, "aria-label": "Frota",
     oninput: () => { estado.frota = fFrota.value.trim(); estado.mais = false; pintar(); } });
-  const corpo = el("div", { class: "av-corpo" });
-  const abas = el("div", { class: "abas av-abas", role: "tablist", "aria-label": "Área da avaliação" });
-  raiz.append(el("div", { class: "av" },
-    el("div", { class: "cabec" }, el("h1", {}, "Avaliação da operação"), titulo, el("div", { class: "espaco" })),
-    el("div", { class: "filtros av-filtros" }, periodos, periodoSel, fFrota, lista),
-    abas,
-    corpo));
-  // Ir para uma área (e, nela, um recorte). Trocar de área volta para o alto.
+  // Ir para uma aba (e, nela, um recorte). Trocar de aba volta para o alto.
   const ir = (aba, extra = {}) => () => {
     Object.assign(estado, { mais: false }, extra, { aba });
     pintar(); window.scrollTo({ top: 0 });
   };
+  // As abas e os painéis, uma vez só: o pintar() muda o estado (aria-selected, tabindex, o número) e enche o painel da
+  // aba escolhida; os outros ficam escondidos e vazios.
+  const abas = el("div", { class: "abas av-abas", role: "tablist", "aria-label": "Área da avaliação" });
+  const botaoAba = new Map(), paineis = new Map();
+  const abrirAba = id => ir(id, id === "lista" ? { motivo: null } : {});
+  for (const [id, rot, curto] of ABAS) {
+    botaoAba.set(id, el("button", { type: "button", role: "tab", class: "aba", id: "av-aba-" + id, "aria-controls": "av-painel-" + id,
+      "aria-selected": "false", tabIndex: -1, dataset: { aba: id }, onclick: abrirAba(id) },
+      curto ? [el("span", { class: "so-largo" }, rot), el("span", { class: "so-curto" }, curto)] : rot));
+    paineis.set(id, el("div", { class: "av-corpo", role: "tabpanel", id: "av-painel-" + id, "aria-labelledby": "av-aba-" + id, hidden: true }));
+  }
+  abas.append(...botaoAba.values());
+  // o teclado: setas para o lado (dão a volta), Home e End; a aba abre na hora e o foco vai com ela
+  abas.addEventListener("keydown", e => {
+    const ids = ABAS.map(([id]) => id), i = ids.indexOf(estado.aba);
+    const j = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: ids.length - 1 }[e.key];
+    if (j === undefined || e.altKey || e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
+    const alvo = ids[(j + ids.length) % ids.length];
+    if (alvo !== estado.aba) abrirAba(alvo)();
+    const b = botaoAba.get(alvo);
+    b.focus();
+    b.scrollIntoView({ block: "nearest", inline: "nearest" });
+  });
+  let corpo = paineis.get(estado.aba);
+  raiz.append(el("div", { class: "av" },
+    el("div", { class: "cabec" }, el("h1", {}, "Avaliação da operação"), titulo, el("div", { class: "espaco" })),
+    el("div", { class: "filtros av-filtros" }, periodos, periodoSel, fFrota, lista),
+    abas,
+    ...paineis.values()));
 
   function frotas() {
     return [...new Set([...ev.lista("movimentacao"), ...ev.lista("preventiva")].map(x => x.frota).filter(Boolean))]
@@ -190,7 +218,22 @@ export async function montar(raiz, ctx, params = new URLSearchParams()) {
     onkeydown: e => { if (e.key === "Enter" && e.target === e.currentTarget) abrir(o); } });
 
   // ── a tela ───────────────────────────────────────────────────────────────
+  // (14/12/2026) O redesenho (um lançamento que chega, um filtro) refaz o painel: o campo com o foco (a busca dos
+  // atrasos, marcada com data-foco) volta a ter o foco e o cursor no mesmo lugar — antes, quem digitava perdia a busca.
   function pintar() {
+    const ativo = document.activeElement;
+    const foco = ativo && raiz.contains(ativo) && ativo.dataset ? ativo.dataset.foco : "";
+    const cursor = foco && typeof ativo.selectionStart === "number" ? [ativo.selectionStart, ativo.selectionEnd] : null;
+    pintarJa();
+    if (!foco) return;
+    const novo = raiz.querySelector(`[data-foco="${foco}"]`);
+    if (!novo || novo === document.activeElement) return;
+    novo.focus();
+    if (cursor) try { novo.setSelectionRange(...cursor); } catch (x) { /* campo sem cursor */ }
+  }
+  function pintarJa() {
+    for (const [id, p] of paineis) { p.hidden = id !== estado.aba; if (id !== estado.aba) limpar(p); }
+    corpo = paineis.get(estado.aba) || paineis.get("resumo");
     limpar(corpo);
     const ref = M.hoje();
     const pers = A.periodos(ref);
@@ -216,10 +259,15 @@ export async function montar(raiz, ctx, params = new URLSearchParams()) {
     const pend = A.pendencias(agora, semJ);
     const r = A.resumo(ocs, agora);
 
-    limpar(abas).append(...ABAS.map(([id, rot, curto]) => el("button", { type: "button", role: "tab", class: "aba" + (estado.aba === id ? " on" : ""),
-      "aria-selected": estado.aba === id ? "true" : "false", dataset: { aba: id }, onclick: ir(id, id === "lista" ? { motivo: null } : {}) },
-      curto ? [el("span", { class: "so-largo" }, rot), el("span", { class: "so-curto" }, curto)] : rot,
-      id === "resolver" && pend.length ? el("span", { class: "cont" }, String(pend.length)) : null)));
+    for (const [id, b] of botaoAba) {
+      const on = id === estado.aba;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-selected", String(on));
+      b.tabIndex = on ? 0 : -1;
+    }
+    const bRes = botaoAba.get("resolver"), cont = bRes.querySelector(".cont");
+    if (cont) cont.remove();
+    if (pend.length) bRes.append(el("span", { class: "cont", title: plural(pend.length, "pendência", "pendências") }, String(pend.length)));
 
     if (estado.aba === "resolver") return pintarPendencias(pend);
     const semNada = !ocs.length && el("div", {}, vazio(nomeFrota && !movs.length && !prevs.length
@@ -469,7 +517,8 @@ export async function montar(raiz, ctx, params = new URLSearchParams()) {
   // Todos os atrasos do período, numa tabela (cartões no celular), com o tipo,
   // a busca e o motivo escolhido na análise ou no Resumo.
   function pintarLista(ocs) {
-    const fBusca = el("input", { class: "busca", type: "search", placeholder: "frota, motivo, quem…", value: estado.busca, "aria-label": "Buscar nos atrasos" });
+    const fBusca = el("input", { class: "busca", type: "search", placeholder: "frota, motivo, quem…", value: estado.busca, "aria-label": "Buscar nos atrasos",
+      dataset: { foco: "busca-atrasos" } });
     const tiposOp = [["", "Todos", null, "Todos os tipos"], ...TIPOS.map(t => [t, A.TIPOS_OCORRENCIA[t]])];
     const tiposCaixa = el("span", { class: "av-tipos" });
     const caixaTodos = el("div", {});

@@ -342,6 +342,9 @@ Mudou arquivo em `js/`? Acrescentar em `sw.js` (lista e versão) — o
   deitadas, com `class="horiz"` no svg), a linha com `class="linha"` e
   `pathLength="1"`, a área com `class="area"`. Animação nova não usa
   `opacity` nem `stroke-dasharray` fora do `.entra`: o `pintarSVG` lê os dois.
+  Revisado em 14/12/2026 (velocidade e previsibilidade): a aba entra em cerca de
+  meio segundo, nada se mexe sem parar (só o brilho do esqueleto, enquanto
+  abre) e nada gira. Não acrescentar movimento novo sem pedido.
 - **A versão nova do site** (09/12/2026, `js/app.js`): além da troca de tela, o
   site confere o `sw.js` a cada 5 minutos (aba à vista) e quando a aba volta a
   ficar à vista (`conferirVersao`, no máximo uma vez por minuto). O service
@@ -350,3 +353,16 @@ Mudou arquivo em `js/`? Acrescentar em `sw.js` (lista e versão) — o
   sozinho com a pessoa na tela. Publicou e a pessoa diz que não mudou: o
   primeiro suspeito é a página aberta de antes; peça para atualizar pela faixa
   (ou recarregar) antes de procurar defeito.
+- **As abas da Avaliação** (14/12/2026, `js/tela/avaliacao.js`): no padrão de
+  abas acessíveis — os botões são criados uma vez (`botaoAba`), um painel por
+  aba (`paineis`, `#av-painel-<id>`, ligados por `aria-controls` e
+  `aria-labelledby`), `tabindex` 0 só na aberta, e as setas, Home e End abrem a
+  aba (o foco vai junto). O `pintar()` só muda o estado e enche o painel da aba
+  aberta. Campo que é refeito no redesenho e precisa manter o foco leva
+  `data-foco` (a busca de *Todos os atrasos*). Aba nova entra em `ABAS`.
+- **Toque no site** (14/12/2026, fim do `css/mkt.css`): alvo de 40 px em
+  `@media (pointer: coarse)` — o topo, o período e o tipo da Avaliação, os
+  botões mini dela, e o X e o pé das caixas. Caixa nova: `max-height` com `dvh`
+  depois do `vh`. Medir toque no Playwright antes de foto de página inteira
+  (ela desliga o toque); para fotografar com o toque, a janela do tamanho da
+  página em vez do `fullPage`.

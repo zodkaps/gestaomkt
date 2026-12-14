@@ -2097,6 +2097,44 @@ ok("um clique aprova: Concluída com atraso, concluída pelo Pedro, aprovada pel
   ok("a Avaliação tem as cinco abas: Resumo, Para resolver (com quantas), Motivos, Análise e Todos os atrasos",
     abasAv.map(a => a.id).join() === "resumo,resolver,motivos,analise,lista" && abasAv[0].txt === "Resumo" && /^Para resolver ?\d+$/.test(abasAv[1].txt) &&
     abasAv[2].txt === "Motivos" && abasAv[3].txt === "Análise" && abasAv[4].txt === "Todos os atrasos", JSON.stringify(abasAv));
+  // (14/12/2026) as abas acessíveis: a lista de abas, cada aba com o seu painel (ligados nos dois sentidos), só a aberta
+  // no Tab, e as setas, Home e End abrindo a aba ao lado, a primeira e a última — sem perder o período e a frota
+  const estadoAv = () => av.evaluate(() => ({ aba: document.querySelector('.av-abas [aria-selected="true"]')?.dataset.aba || "",
+    foco: document.activeElement?.dataset?.aba || "", noTab: [...document.querySelectorAll('.av-abas [role="tab"]')].filter(b => b.tabIndex === 0).map(b => b.dataset.aba).join(),
+    periodo: document.querySelector(".av-filtros .seg-op.on")?.textContent || "", frota: document.querySelector(".av-filtros .busca-frota")?.value || "",
+    painel: [...document.querySelectorAll('.av [role="tabpanel"]')].filter(p => !p.hidden).map(p => p.id).join() }));
+  await av.click('.abas [data-aba="resumo"]');
+  await av.waitForTimeout(300);
+  const ariaAv = await av.evaluate(() => {
+    const lista = document.querySelector(".av-abas"), abas = [...lista.querySelectorAll('[role="tab"]')];
+    return { lista: lista.getAttribute("role"), n: abas.length,
+      ligadas: abas.every(b => { const p = document.getElementById(b.getAttribute("aria-controls")); return !!p && p.getAttribute("role") === "tabpanel" && p.getAttribute("aria-labelledby") === b.id; }),
+      selecionadas: abas.filter(b => b.getAttribute("aria-selected") === "true").map(b => b.dataset.aba).join(),
+      noTab: abas.filter(b => b.tabIndex === 0).map(b => b.dataset.aba).join(), naoNoTab: abas.filter(b => b.tabIndex === -1).length,
+      paineis: [...document.querySelectorAll('.av [role="tabpanel"]')].filter(p => !p.hidden).map(p => p.id).join() };
+  });
+  ok("as abas da Avaliação no padrão acessível: lista de abas, cada aba ligada ao seu painel, só a aberta no Tab e só o painel dela à vista",
+    ariaAv.lista === "tablist" && ariaAv.n === 5 && ariaAv.ligadas && ariaAv.selecionadas === "resumo" && ariaAv.noTab === "resumo" && ariaAv.naoNoTab === 4 &&
+    ariaAv.paineis === "av-painel-resumo", JSON.stringify(ariaAv));
+  const frotaAntes = await av.inputValue(".av-filtros .busca-frota");
+  await av.fill(".av-filtros .busca-frota", FAV);
+  await av.waitForTimeout(300);
+  const antesTeclado = await estadoAv();
+  await av.focus('.abas [data-aba="resumo"]');
+  const passosAv = [];
+  for (const tecla of ["ArrowRight", "ArrowRight", "End", "ArrowRight", "ArrowLeft", "Home", "ArrowLeft"]) {
+    await av.keyboard.press(tecla);
+    await av.waitForTimeout(150);
+    passosAv.push(await estadoAv());
+  }
+  ok("pelo teclado: as setas, Home e End abrem a aba ao lado, a primeira e a última (e dão a volta), com o foco, o Tab e o painel junto",
+    passosAv.map(x => x.aba).join() === "resolver,motivos,lista,resumo,lista,resumo,lista" &&
+    passosAv.every(x => x.foco === x.aba && x.noTab === x.aba && x.painel === "av-painel-" + x.aba), JSON.stringify(passosAv.map(x => [x.aba, x.foco, x.noTab, x.painel])));
+  ok("e o período e a frota escolhidos continuam os mesmos depois de andar pelas abas",
+    !!antesTeclado.periodo && passosAv.every(x => x.periodo === antesTeclado.periodo && x.frota === FAV), JSON.stringify([antesTeclado, passosAv.at(-1)]));
+  await av.fill(".av-filtros .busca-frota", frotaAntes);
+  await av.click('.abas [data-aba="resumo"]');
+  await av.waitForTimeout(300);
   const aba = async id => { await av.click(`.abas [data-aba="${id}"]`); await av.waitForTimeout(400); };
   // a lista mostra 15 de cada vez; o resto vem no "Mostrar as outras"
   const tudo = async pg => { if (await pg.$(".av-mais")) { await pg.click(".av-mais"); await pg.waitForTimeout(300); } };
@@ -2176,6 +2214,18 @@ ok("um clique aprova: Concluída com atraso, concluída pelo Pedro, aprovada pel
   ok("e tocar no motivo abre Todos os atrasos só dele, com a etiqueta do filtro", doMotivo.aba === "lista" &&
     /Motivo: Frota em viagem ou em uso/.test(doMotivo.filtro) && doMotivo.tem, JSON.stringify(doMotivo));
   await av.click(".chip-filtro");
+  await av.waitForTimeout(300);
+  // (14/12/2026) e a busca de Todos os atrasos não perde o foco nem o cursor quando a tela se redesenha (um lançamento
+  // que chega da equipe repinta a tela inteira, e o campo é refeito)
+  await av.click("#av-todos .busca");
+  await av.keyboard.type("lev");
+  await av.evaluate(() => { const b = document.querySelector("#av-todos .busca"); b.setSelectionRange(1, 1); window.__buscaVelha = b; mkt.ev.forcarAviso(); });
+  await av.waitForTimeout(400);
+  const buscaAv = await av.evaluate(() => { const b = document.activeElement;
+    return { foco: !!b && b.matches("#av-todos .busca"), refez: b !== window.__buscaVelha, valor: b ? b.value : "", cursor: b ? b.selectionStart : -1 }; });
+  ok("quem digita na busca de Todos os atrasos não perde o foco nem o cursor quando a tela se redesenha", buscaAv.foco && buscaAv.refez &&
+    buscaAv.valor === "lev" && buscaAv.cursor === 1, JSON.stringify(buscaAv));
+  await av.fill("#av-todos .busca", "");
   await av.waitForTimeout(300);
 
   await av.fill(".filtros input.busca-frota", FAV);
@@ -2304,7 +2354,7 @@ ok("um clique aprova: Concluída com atraso, concluída pelo Pedro, aprovada pel
     b: [...document.querySelectorAll(".av-pend tbody tr.atrasando button")].map(b => b.textContent) }));
   ok("o endereço abre o Para resolver; a operação não vê 'A frota chegou' (mas conclui a movimentação)", botoesOp.aba === "resolver" &&
     !botoesOp.b.includes("A frota chegou") && botoesOp.b.includes("Concluir"), JSON.stringify(botoesOp));
-  // o endereço das três áreas (?a=pendencias) ainda vale: abre o Para resolver, já no recorte sem justificativa
+  // o endereço antigo (?a=pendencias) ainda vale: abre o Para resolver, já no recorte sem justificativa
   await op.evaluate(() => { location.hash = "#/avaliacao?a=pendencias&v=sem-porque"; });
   await op.waitForTimeout(700);
   const semPorque = await op.evaluate(() => ({ on: document.querySelector(".av-barra .seg-op.on")?.dataset.op,
@@ -3019,6 +3069,20 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   await periodoPronto("Mês anterior");
   const out = await mt.$$eval(".av-kpis .kpi .val", v => v.slice(0, 4).map(x => x.textContent).join("|"));
   ok("em outubro: nada no começo, entraram 3, nenhuma encerrada, ficaram 3", out === "0|+3|0|3", out);
+  // (14/12/2026) "reduzir movimento" ligado no aparelho: a troca de aba do painel não anima nada (nem conta o número);
+  // desligado, a aba entra com movimento
+  await mt.emulateMedia({ reducedMotion: "reduce" });
+  await irAba(mt, "auditoria");
+  await mt.waitForTimeout(100);
+  await irAba(mt, "geral");
+  const semMov = await mt.evaluate(() => { const s = document.querySelector(".os-host").shadowRoot;
+    return { entra: s.querySelectorAll(".entra").length, conta: s.querySelectorAll("[data-conta]").length, kpis: s.querySelectorAll("#kpis .kpi").length }; });
+  await mt.emulateMedia({ reducedMotion: "no-preference" });
+  await irAba(mt, "programacao");
+  const comMov = await mt.evaluate(() => ({ entra: document.querySelector(".os-host").shadowRoot.querySelectorAll(".entra").length }));
+  ok("com 'reduzir movimento' no aparelho, a troca de aba do painel não anima nada; sem ele, a aba entra com movimento",
+    semMov.kpis > 0 && semMov.entra === 0 && semMov.conta === 0 && comMov.entra > 0, JSON.stringify({ semMov, comMov }));
+  await mt.waitForTimeout(1300);
   // a auditoria (11/11/2026): o funil do Protheus ao painel, os pontos de atenção e as cópias guardadas
   await irAba(mt, "auditoria");
   await mt.waitForSelector("#aud-funil", { timeout: 10000 });
