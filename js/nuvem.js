@@ -311,6 +311,7 @@ export async function sair() {
 async function esquecerPrivados() {
   await dados.gravarMeta("painel_os", null);
   await dados.gravarMeta("acesso_os", null);
+  await dados.gravarMeta("acesso_insp", null);
 }
 
 /** Renova antes de vencer. Sem rede, devolve a sessão velha: o site continua
@@ -385,12 +386,52 @@ async function chamar(caminho, opcoes = {}, deNovo = false, raiz = "rest/v1") {
       if (r.status === 404 || /"statusCode"\s*:\s*"?404|not_?found/i.test(t)) return null;
     }
     const t = await r.text().catch(() => "");
+    // (15/12/2026) as inspeções leem o erro como o banco mandou: o código decide (P0001 é uma regra do banco, já em
+    // português; o 409 do Storage é "já existe"). A tradução abaixo é da fita e mandaria rodar o 01 e o 02.
+    if (opcoes.erroCru) throw erroCru(r, t);
     const claro = traduzir(t || `${r.status} ${r.statusText}`);
     // Se a tradução não reconheceu, vai o original — melhor um erro feio do
     // que um erro bonito e errado.
     throw new Error(claro === t ? `${r.status} ${r.statusText}${t ? " — " + t.slice(0, 180) : ""}` : claro);
   }
   return r;
+}
+
+/** O erro do PostgREST ou do Storage como veio: a mensagem, o código (`codigo`: o do Postgres, como P0001 e 42501,
+ *  ou o do Storage, como "409") e o status. */
+function erroCru(r, t) {
+  let j = {};
+  try { j = JSON.parse(t) || {}; } catch (e) { /* não era JSON */ }
+  const e = new Error(String(j.message || j.msg || j.error || t || `${r.status} ${r.statusText}`));
+  e.status = r.status;
+  e.codigo = String(j.code || j.statusCode || "");
+  e.detalhe = String(j.details || j.hint || "");
+  return e;
+}
+
+/** Uma chamada ao PostgREST fora da fita (as inspeções, sql/09_inspecoes.sql): `caminho` é a tabela, a vista ou
+ *  `rpc/<função>`, com o filtro; devolve o JSON (null sem corpo). O erro vem cru (ver `erroCru`): quem chama sabe o
+ *  que ele quer dizer. */
+export async function rest(caminho, { metodo = "GET", corpo, prefer = "" } = {}) {
+  const r = await chamar(caminho, { method: metodo, erroCru: true,
+    headers: cabecalhos(prefer ? { Prefer: prefer } : {}),
+    body: corpo === undefined ? undefined : JSON.stringify(corpo) });
+  const t = await r.text();
+  return t ? JSON.parse(t) : null;
+}
+
+/** Este acesso vê as inspeções (sql/09_inspecoes.sql: o PCM e o inspetor)? Como o `veOs`: `false` também sem o 09
+ *  no banco (a função não existe); `null` sem rede. */
+export async function veInspecoes() {
+  if (!autenticado()) return false;
+  try {
+    const r = await chamar("rpc/ve_inspecoes", { method: "POST", headers: cabecalhos(), body: "{}", semErro404: true });
+    if (r === null) return false;
+    return (await r.json()) === true;
+  } catch (e) {
+    const semRede = e instanceof TypeError || /não respondeu|failed to fetch|network/i.test(String(e && e.message));
+    return semRede ? null : false;
+  }
 }
 
 export async function contar() {
@@ -481,14 +522,15 @@ export async function listarArquivos(bucket, prefixo = "") {
 }
 
 /** Grava (ou troca) um arquivo do bucket. */
-export async function subirArquivo(bucket, caminho, blob, tipo = "application/gzip", { substituir = true } = {}) {
+export async function subirArquivo(bucket, caminho, blob, tipo = "application/gzip", { substituir = true, cru = false } = {}) {
   // substituir: false é "criar só se não existir" — o Storage recusa (409) se já houver: é assim que a trava
   // e as versões do painel de OS nunca passam por cima de outra (js/os/publicar.js)
-  await chamar(`object/${bucket}/${caminho}`, { method: "POST", body: blob,
+  // cru: o erro vem como o Storage mandou, com `codigo` (as fotos das inspeções tratam o "409" como "já subiu")
+  await chamar(`object/${bucket}/${caminho}`, { method: "POST", body: blob, erroCru: cru,
     headers: cabecalhos({ "Content-Type": tipo, "x-upsert": substituir ? "true" : "false", "cache-control": "max-age=0" }) }, false, "storage/v1");
 }
 
-/** Apaga um arquivo do bucket (o painel de OS só apaga a trava da publicação). */
+/** Apaga um arquivo do bucket (o painel de OS só apaga a trava da publicação; as inspeções, a foto do rascunho). */
 export async function apagarArquivo(bucket, caminho) {
   // Sem Content-Type: o pedido de apagar não tem corpo, e o Storage recusa "application/json" com o corpo vazio
   // (400 "Body cannot be empty when content-type is set to 'application/json'" — em 13/11/2026 a trava da

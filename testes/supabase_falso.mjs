@@ -2,9 +2,28 @@
 // Serve para dirigir o site de verdade: entrar com senha, e ver o servidor
 // recusar o que o papel não permite.
 import { createServer } from "node:http";
+import { readFileSync } from "node:fs";
 import { EQUIPE_TESTE } from "./sitefalso.mjs";
+import { criarPostgrest } from "./postgrest_local.mjs";
 
 const PESSOAS = EQUIPE_TESTE;
+
+// (15/12/2026) As inspeções (sql/09_inspecoes.sql) não são imitadas aqui: com PG_LOCAL (a pasta do socket que o
+// testes/banco_local.sh imprime), o que é delas vai para um Postgres de verdade, com os gatilhos e a RLS do 09
+// (testes/postgrest_local.mjs). Sem PG_LOCAL, o servidor responde como um banco sem o 09.
+const PG = process.env.PG_LOCAL ? criarPostgrest({ sock: process.env.PG_LOCAL }) : null;
+if (PG) {
+  await PG.zerar(PESSOAS, readFileSync(new URL("../sql/09_inspecoes.sql", import.meta.url), "utf8"));
+  // frotas inventadas, para a Nova inspeção ter lista: duas da fita e duas do cadastro antigo (uma nas duas)
+  await PG.direto(`create table if not exists public.veiculos (frota text, tipo text, placa text, ativo boolean default true);
+    delete from public.veiculos; delete from public.eventos where id like 'falso-insp-%';
+    insert into public.veiculos (frota, tipo) values ('F-TESTE-1', 'Cavalo mecânico'), ('F-TESTE-2', 'Implemento');
+    insert into public.eventos (id, autor, tipo, alvo_tipo, alvo, dados) values
+      ('falso-insp-1', 'Mateus', 'criada', 'atividade', 'A-T1', '{"frota":"F-TESTE-1"}'),
+      ('falso-insp-2', 'Mateus', 'criada', 'movimentacao', 'M-T3', '{"frota":"F-TESTE-3"}')`);
+  process.stderr.write(`[falso] inspeções no Postgres local (${process.env.PG_LOCAL})\n`);
+}
+const INSPECOES = /^\/rest\/v1\/(checklist_modelos|checklist_grupos|checklist_componentes|inspecoes|inspecao_itens|inspecao_irregularidades|inspecao_fotos|irregularidade_historico|inspecao_relatorios|inspecoes_resumo|irregularidades_pcm|rpc\/(ve_inspecoes|admin_inspecoes|frotas_inspecao))$/;
 
 // O Supabase de verdade recusa domínio de teste — "Example and test domains
 // are currently not supported". Foi isso que barrou o primeiro acesso da
@@ -80,7 +99,7 @@ createServer(async (req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Headers", "*");
   res.setHeader("Access-Control-Expose-Headers", "content-range");
-  res.setHeader("Access-Control-Allow-Methods", "GET,POST,PUT,DELETE,OPTIONS");
+  res.setHeader("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS");
   if (req.method === "OPTIONS") return res.writeHead(204).end();
 
   if (u.pathname === "/__falha") {
@@ -178,6 +197,32 @@ createServer(async (req, res) => {
   // chave é pública, então quem não está em `pessoas` lê as tabelas vazias.
   const eu = falha === "sem_pessoa" ? null : PESSOAS.find(p => p.email === email);
 
+  // ── as inspeções: no Postgres local (ou "falta o 09") ──
+  if (INSPECOES.test(u.pathname)) {
+    const caminho = u.pathname.replace("/rest/v1/", "");
+    if (!PG) {
+      return caminho.startsWith("rpc/") ? json(res, 404, { code: "PGRST202", message: `Could not find the function public.${caminho.slice(4)}` })
+        : json(res, 404, { code: "PGRST205", message: `Could not find the table 'public.${caminho}' in the schema cache` });
+    }
+    const texto = ["POST", "PATCH"].includes(req.method) ? (await bruto(req)).toString() : "";
+    const r = await PG.rest({ metodo: req.method, caminho, params: u.searchParams, prefer: req.headers.prefer || "",
+      corpo: texto ? JSON.parse(texto) : undefined, email });
+    if (r.status >= 400) process.stderr.write(`[falso] ${eu ? eu.nome : email}: ${req.method} ${caminho} → ${r.status} ${r.corpo && r.corpo.message}\n`);
+    if (r.corpo === null || r.corpo === undefined) return res.writeHead(r.status).end();
+    return json(res, r.status, r.corpo);
+  }
+  if (/^\/storage\/v1\/object\/(authenticated\/)?inspecoes\//.test(u.pathname)) {
+    const caminho = u.pathname.replace(/^\/storage\/v1\/object\/(authenticated\/)?/, "");
+    if (!PG) return json(res, 400, { statusCode: "404", error: "Bucket not found", message: "Bucket not found" });
+    const dados = ["POST", "PUT"].includes(req.method) ? await bruto(req) : null;
+    if (req.method === "DELETE") await bruto(req);
+    const r = await PG.storage({ metodo: req.method, caminho, email, dados, tipo: req.headers["content-type"] || "",
+      upsert: req.headers["x-upsert"] });
+    if (r.bruto) { res.writeHead(200, { "content-type": r.tipo }); return res.end(r.bruto); }
+    if (r.status >= 400) process.stderr.write(`[falso] ${eu ? eu.nome : email}: arquivo ${req.method} ${caminho} → ${JSON.stringify(r.corpo)}\n`);
+    return json(res, r.status, r.corpo);
+  }
+
   // ── o painel de OS: a pergunta e o bucket privado ──
   const veOs = !!(eu && eu.os_makro), atualizaOs = veOs && !!eu.os_makro_atualiza;
   if (u.pathname === "/rest/v1/rpc/ve_os") {
@@ -247,8 +292,9 @@ createServer(async (req, res) => {
       return json(res, 403, { code: "42501", message: "permission denied for table pessoas" });
     }
     // (19/11/2026) a consulta lê só a própria linha (sql/07_consulta.sql)
-    const legiveis = !eu ? [] : eu.papel === "consulta" ? [eu] : PESSOAS;
-    return json(res, 200, legiveis.map(({ os_makro, os_makro_atualiza, ...p }) => p));
+    // (15/12/2026) o inspetor também: a política é "o PCM e a operação, ou a própria linha" (sql/07_consulta.sql)
+    const legiveis = !eu ? [] : ["pcm", "operacao"].includes(eu.papel) ? PESSOAS : [eu];
+    return json(res, 200, legiveis.map(({ os_makro, os_makro_atualiza, inspecoes_admin, ...p }) => p));
   }
 
   if (u.pathname.startsWith("/rest/v1/eventos")) {
@@ -259,7 +305,8 @@ createServer(async (req, res) => {
       return json(res, 403, { code: "42501", message: "permission denied for table eventos" });
     }
     // (19/11/2026) a consulta não lê a fita, como no banco (sql/07_consulta.sql)
-    const visiveis = eu && eu.papel !== "consulta" ? eventos.filter(e => !segurados.has(e.id)) : [];
+    // (15/12/2026) nem o inspetor: a fita é do PCM e da operação (sql/07_consulta.sql)
+    const visiveis = eu && ["pcm", "operacao"].includes(eu.papel) ? eventos.filter(e => !segurados.has(e.id)) : [];
     if (req.method === "GET") {
       if ((req.headers.prefer || "").includes("count=exact")) {
         res.setHeader("content-range", `0-0/${visiveis.length}`);

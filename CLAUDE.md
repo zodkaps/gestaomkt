@@ -16,7 +16,9 @@ contas de preventiva ficam como eram), `ev.lista("inspecao")` traz só elas e
 `porId(id, "preventiva")` acha as duas. Conta nova de preventiva usa a lista das
 preventivas; o que pede ação (o número do menu, o Para você, o Buscar frota)
 junta as duas. Lançar inspeção pelo chat: o mesmo `criada` da preventiva, com
-`inspecao: true` nos dados.
+`inspecao: true` nos dados. Não confundir com as **Inspeções de frota** (a tela
+Inspeções, 15/12/2026: o checklist com fotos e o relatório em PDF), que moram
+nas tabelas do `sql/09_inspecoes.sql`, fora da fita — a seção delas está abaixo.
 
 ## Regras que valem sempre
 
@@ -238,6 +240,39 @@ nem a equipe, e no site o menu só tem a OS Makro. Regras:
   STJ, o painel bate com ela; o que difere é regra. Dela vieram a Idade da
   carteira por frota (`IND.idadePorFrota`) e a idade média dos Indicadores.
 
+## As Inspeções de frota (tela Inspeções, `#/inspecoes`, desde 15/12/2026)
+
+O checklist técnico da frota, com fotos, o tratamento do PCM e o Relatório
+Técnico em PDF (pedido do Mateus; o LEIAME explica a tela). **Não são as
+inspeções do mês** (o `inspecao: true` do plano de preventivas, na fita): estas
+moram nas tabelas do `sql/09_inspecoes.sql` e nunca na fita. Regras:
+
+- Papel `inspetor` (preenche e conclui as próprias, lê todas; não lê a fita nem a
+  equipe), o PCM (mais o tratamento e as versões novas do PDF) e a marca
+  `inspecoes_admin` (o checklist). O menu só mostra a tela com `ve_inspecoes()`
+  no banco: o site pode ser publicado antes do 09. **Rodar o 09 no projeto de
+  verdade, cadastrar inspetor ou dar a marca pede a confirmação da pessoa**, como
+  todo gravar no banco.
+- Componentes avaliados e irregularidades são contas separadas (`R.contar`),
+  em toda tela, no PDF e nos Indicadores. Irregularidade nunca impede concluir;
+  concluir pede os obrigatórios respondidos (N/A com justificativa) e cada
+  irregularidade com descrição e prioridade. Concluída não muda.
+- Foto: reduzida no aparelho (JPEG) e guardada no bucket privado `inspecoes`
+  (`fotos/<inspeção>/<foto>.jpg`); nunca base64 no banco, nunca foto de outro
+  registro. O PDF vai em `relatorios/<inspeção>/`.
+- O relatório só reproduz o que foi registrado (`conteudoDoRelatorio`, puro, com
+  teste no `rodar.js`): nada de diagnóstico, conclusão de segurança ou
+  recomendação. Versão pronta nunca é reescrita; a falha tenta de novo a mesma
+  versão; a nova (v2, v3…) é do PCM, quando o tratamento mudou.
+- O tratamento grava só os campos mudados, com a guarda do `tratada_em` (quem
+  salvou por último não passa por cima de outro); o histórico é do banco
+  (gatilho). O número da OS do Protheus é só referência: **o site não cria OS**.
+- O checklist não apaga nada (desativa); nome repetido no grupo, o banco recusa.
+  A inspeção começada guarda a cópia dos itens dela.
+- Toda classe do `css/inspecoes.css` começa com `insp-` (15/12/2026: a `.grande`
+  do site virava cartão com padding e esmagava a barra do andamento).
+- Fase 2, não feita: trazer os relatórios antigos em PDF, com tela de conferência.
+
 ## Testes
 
 ```bash
@@ -247,6 +282,16 @@ node testes/supabase_falso.mjs &     # servidor de mentira, limpo a cada passada
 node testes/config.mjs
 node testes/interacao.mjs            # navegador; precisa do servidor limpo
 bash testes/politicas.sh             # o banco recusa o que deve recusar
+```
+
+As inspeções, contra o 09 de verdade num Postgres local (os dois querem o banco
+limpo; sem `PG_LOCAL` o servidor de mentira é um banco sem o 09):
+
+```bash
+bash testes/banco_local.sh --novo    # imprime o socket
+PG_LOCAL=<socket> node testes/supabase_falso.mjs &
+node testes/inspecoes_banco.mjs      # a camada de dados
+node testes/inspecoes_tela.mjs       # navegador: do inspetor à versão 2 do PDF
 ```
 
 Mudou arquivo em `js/`? Acrescentar em `sw.js` (lista e versão) — o

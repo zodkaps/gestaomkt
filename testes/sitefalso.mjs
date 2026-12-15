@@ -63,7 +63,8 @@ export function servirCopia({ nuvem, porta = 8125, pasta = "/tmp/mkt-copia-teste
  *  verdade recusa domínio de teste (`.local`, `.test`…) — e o de mentira agora
  *  recusa igual. Nunca saem desta máquina. */
 export const EQUIPE_TESTE = [
-  { email: "mateus@makroteste.com.br", nome: "Mateus", papel: "pcm", os_makro: true, os_makro_atualiza: true },
+  // (15/12/2026) o Mateus também cuida do checklist das inspeções (inspecoes_admin, sql/09_inspecoes.sql)
+  { email: "mateus@makroteste.com.br", nome: "Mateus", papel: "pcm", os_makro: true, os_makro_atualiza: true, inspecoes_admin: true },
   { email: "lucas@makroteste.com.br", nome: "Lucas", papel: "pcm" },
   { email: "pedro@makroteste.com.br", nome: "Pedro", papel: "operacao" },
   { email: "joao.victor@makroteste.com.br", nome: "João Victor", papel: "operacao" },
@@ -71,6 +72,9 @@ export const EQUIPE_TESTE = [
   { email: "mayra@makroteste.com.br", nome: "Mayra", papel: "pcm", os_makro: true },
   // (19/11/2026) só consulta o painel de OS: não lança nada nem lê a fita (sql/07_consulta.sql)
   { email: "visitante@makroteste.com.br", nome: "Visitante", papel: "consulta", os_makro: true },
+  // (15/12/2026) os inspetores: preenchem e concluem as inspeções; não leem a fita nem a equipe (sql/09_inspecoes.sql)
+  { email: "igor@makroteste.com.br", nome: "Igor", papel: "inspetor" },
+  { email: "iara@makroteste.com.br", nome: "Iara", papel: "inspetor" },
 ];
 export const emailDoTeste = nome => (EQUIPE_TESTE.find(p => p.nome === nome) || {}).email;
 

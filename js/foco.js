@@ -11,6 +11,7 @@ export const OFICINA = typeof location !== "undefined" &&
   new URLSearchParams(location.search).get("oficina") === "1";
 
 /** A primeira tela de quem entra, pelo papel: a consulta vai para o painel de OS
- *  (é só o que ela vê); a operação, para o que é dela; o PCM, para a Avaliação —
- *  ou para o Hoje, com a oficina de volta. */
-export const telaInicial = papel => papel === "consulta" ? "os" : papel === "operacao" ? "operacao" : OFICINA ? "hoje" : "avaliacao";
+ *  (é só o que ela vê); o inspetor, para as Inspeções (idem); a operação, para o
+ *  que é dela; o PCM, para a Avaliação — ou para o Hoje, com a oficina de volta. */
+export const telaInicial = papel => papel === "consulta" ? "os" : papel === "inspetor" ? "inspecoes"
+  : papel === "operacao" ? "operacao" : OFICINA ? "hoje" : "avaliacao";

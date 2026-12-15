@@ -23,8 +23,10 @@
 --   values ('o.email@da.pessoa', 'Nome', 'consulta', true)
 --   on conflict (email) do update set nome = excluded.nome, papel = excluded.papel, os_makro = excluded.os_makro;
 
+-- (15/12/2026) o 'inspetor' é do 09_inspecoes.sql; está aqui também para rodar este arquivo de novo não
+-- recusar quem já é inspetor (sem ele, a regra nova não entraria e a antiga já teria saído)
 alter table public.pessoas drop constraint if exists pessoas_papel_check;
-alter table public.pessoas add constraint pessoas_papel_check check (papel in ('pcm', 'operacao', 'consulta'));
+alter table public.pessoas add constraint pessoas_papel_check check (papel in ('pcm', 'operacao', 'consulta', 'inspetor'));
 
 comment on column public.pessoas.papel is
   'pcm: tudo; operacao: movimentações e liberação da frota; consulta: não lança nem lê a fita (com os_makro, vê o painel de OS). Só se altera aqui, pelo painel.';

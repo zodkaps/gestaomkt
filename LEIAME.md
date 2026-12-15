@@ -728,6 +728,85 @@ sua conta (escolha do Mateus):
 - A planilha (a aba Preventivas do mês, em Importar) não mexe na inspeção da
   mesma frota.
 
+### Desde 15/12/2026: as Inspeções de frota — o checklist, o tratamento do PCM e o relatório em PDF
+
+**Não confundir com as inspeções do mês** (acima): aquelas são itens do plano de
+preventivas, na fita. Estas são a inspeção técnica feita na frota, componente
+por componente, com fotos — o que antes era um formulário em PDF. Moram nas
+tabelas próprias do `sql/09_inspecoes.sql`, fora da fita, e as fotos e os PDFs
+no bucket privado `inspecoes` (nunca dentro do banco).
+
+**Quem vê o quê.** O papel novo **inspetor** abre, preenche e conclui as
+próprias inspeções e lê todas (não lê a fita nem a equipe; o menu dele só tem
+as Inspeções). O **PCM** faz o mesmo e ainda trata as irregularidades e pede as
+versões novas do relatório. A marca **`inspecoes_admin`** (em `pessoas`) cuida
+do checklist. Operação e consulta não veem. O menu só mostra as Inspeções
+quando o banco responde `ve_inspecoes()` — antes do 09 rodar no projeto, nada
+aparece.
+
+**A inspeção** (aba *Nova inspeção*, pensada para o tablet no pátio):
+
+- A frota vem da lista junta (a da fita com o cadastro antigo de veículos, com
+  o tipo); frota fora da lista pode ser digitada e fica marcada para o PCM ver.
+- Cada componente tem quatro estados: **OK**, **Irregularidade** (descrição,
+  prioridade 1, 2 ou 3, observação técnica e fotos), **Não se aplica** (pede a
+  justificativa) e **Não inspecionado**. *Adicionar irregularidade* registra o
+  que não está no checklist; vai para a mesma fila do PCM.
+- O rascunho fica guardado no aparelho e sobe para o banco quando há sinal (o
+  alto da tela diz "Tudo no banco" ou quantas mudanças faltam subir). Ninguém
+  mexe no rascunho de outro; os outros só leem o que já subiu.
+- A **Conferência** mostra as contas antes de concluir. Concluir pede os
+  componentes obrigatórios respondidos (o N/A com justificativa) e cada
+  irregularidade com descrição e prioridade; irregularidade nunca impede
+  concluir. Concluída, a inspeção ganha o número do banco (`INS-2026-0001`) e
+  não muda mais.
+- Componentes avaliados e irregularidades são contas diferentes e nunca se
+  misturam (um componente pode ter duas irregularidades).
+
+**O relatório em PDF** sai sozinho na conclusão (versão 1), desenhado no próprio
+aparelho (jsPDF do `vendor/`): capa com o logo, resumo executivo, o checklist
+completo (os OK também), as irregularidades com as fotos, o registro
+fotográfico e as considerações finais. Só o que foi registrado: nenhuma
+conclusão de segurança, diagnóstico ou recomendação a mais. Cada versão é uma
+linha em `inspecao_relatorios`; a que fica pronta nunca é reescrita. Se a
+geração falha (sem sinal, aba fechada), a inspeção continua concluída e a mesma
+versão tenta de novo — na ficha, no Histórico ou quando o inspetor volta ao
+site. Quando o PCM muda o tratamento, a ficha oferece a **versão nova**; as
+anteriores continuam guardadas. O título de um grupo do checklist nunca fica
+sozinho no pé de uma página.
+
+**O Histórico** (também o painel de relatórios): filtros de período, frota,
+situação, inspetor, prioridade e tratamento; *Ver* (o PDF na tela, pelo pdf.js)
+e *Baixar* em cada linha; a ficha da inspeção com tudo.
+
+**O Tratamento PCM**: a fila das irregularidades das inspeções concluídas, a P1
+primeiro. Situação (as sete: Aguardando análise, Em tratativa, Aguardando
+material, Aguardando fornecedor, Aguardando programação, Concluída, Em
+observação), análise, encaminhamento, responsável, fornecedor, o número da OS
+do Protheus (**só o número de uma OS que já existe: o site não cria OS**) e
+*Fazer na próxima parada da frota*. Cada mudança fica no histórico da
+irregularidade (o banco grava, com quem e quando). Se outra pessoa salvou
+enquanto a caixa estava aberta, o site não passa por cima: avisa e abre de novo
+com o que está no banco.
+
+**Os Indicadores** (PCM): inspeções concluídas, frotas, componentes avaliados,
+relatórios que não saíram, rascunhos parados; irregularidades registradas, P1,
+em aberto, concluídas, na próxima parada; por grupo, por situação e as frotas
+com mais irregularidades em aberto.
+
+**O Checklist** (quem tem a marca): os 19 grupos do pedido como ponto de
+partida, com os componentes que estavam no relatório de referência (o grupo
+sem componente avisa que não aparece na inspeção). Renomear, mudar de ordem,
+tornar opcional, desativar e reativar — nada se apaga, e nome repetido no mesmo
+grupo é recusado. Mudar o checklist vale para as inspeções que começarem
+depois. O banco já tem o modelo por tipo de veículo (hoje, um só: Padrão).
+
+**Para ligar no projeto** (o site já publicado não mostra nada até isto):
+rodar o `sql/09_inspecoes.sql` no SQL Editor, cadastrar os inspetores com o
+papel `inspetor` e dar a marca `inspecoes_admin` a quem cuida do checklist (os
+comandos estão no começo do arquivo). **Ainda não feito:** trazer os relatórios
+antigos em PDF (fase 2, com uma tela para conferir antes de gravar).
+
 ### Desde 05/11/2026: o painel de OS do Protheus, dentro do site — só para quem tem acesso
 
 O painel de OS (a STJ e a STL do Protheus: carteira, programação, não
@@ -2292,7 +2371,18 @@ travas existem de propósito — não tirar sem saber o porquê:
 | `js/os/importar.js` | a caixa *Atualizar com o Protheus*: ler, conferir, gravar no bucket |
 | `sql/05_endurecer.sql` | fecha o que sobrou do site antigo no mesmo projeto (funções que a API não deve chamar, `search_path` fixo) |
 | `sql/04_painel_os.sql` | a marca `os_makro`, a função `ve_os()` e o bucket privado `painel-os` com as políticas |
-| `vendor/d3.min.js`, `vendor/jspdf*.js` | d3 7.8.5 (ISC), jsPDF 4.2.1 e AutoTable 5.0.9 (MIT), só para o painel de OS |
+| `vendor/d3.min.js`, `vendor/jspdf*.js` | d3 7.8.5 (ISC), jsPDF 4.2.1 e AutoTable 5.0.9 (MIT), para o painel de OS e o relatório das inspeções |
+| `sql/09_inspecoes.sql` | as Inspeções de frota: o papel `inspetor`, a marca `inspecoes_admin`, as tabelas, as regras (gatilhos e políticas), as vistas, o bucket privado `inspecoes` e o checklist de partida |
+| `js/inspecoes/regras.js` | as regras puras das inspeções: resultados, situações, prioridades, limites, contas, faltas para concluir, filtros, a lista junta das frotas |
+| `js/inspecoes/banco.js` | o rascunho (no aparelho e no banco), subir, concluir, descartar; as listas, a inspeção completa, as fotos |
+| `js/inspecoes/local.js`, `js/inspecoes/fotos.js` | o rascunho e as fotos no IndexedDB; reduzir a foto (1600 px, JPEG) antes de subir |
+| `js/inspecoes/relatorio.js` | o Relatório Técnico em PDF: o conteúdo (puro), o desenho, as versões e as novas tentativas |
+| `js/tela/inspecoes.js` | a tela Inspeções: as abas, a nova inspeção, o checklist do rascunho, a conferência e a conclusão |
+| `js/tela/insp_historico.js` | o Histórico (com os relatórios), a ficha da inspeção, ver e baixar o PDF |
+| `js/tela/insp_pcm.js` | o Tratamento PCM, os Indicadores e o Checklist |
+| `css/inspecoes.css` | o estilo das inspeções (toda classe começa com `insp-`) |
+| `testes/inspecoes.sql`, `testes/banco_local.sh`, `testes/postgrest_local.mjs` | as 103 conferências do 09 (no `politicas.sh`); o Postgres local com as migrações; o PostgREST de mentira que leva as inspeções até ele |
+| `testes/inspecoes_banco.mjs`, `testes/inspecoes_tela.mjs` | a camada de dados contra o 09 de verdade; a tela no navegador, do inspetor ao PCM |
 
 ## Os testes
 
@@ -2316,6 +2406,19 @@ node testes/supabase_falso.mjs &     # PostgREST + Auth, com as regras do banco
 node testes/config.mjs               # nasce ligado, diagnóstico, nome ou e-mail
 node testes/interacao.mjs            # o mouse, a baixa que não recarrega, a nuvem caindo e voltando
 bash testes/politicas.sh             # sobe um Postgres e prova que ele recusa
+```
+
+As Inspeções de frota (15/12/2026) são testadas contra as regras de verdade do
+`sql/09_inspecoes.sql`, num Postgres local: com `PG_LOCAL`, o servidor de
+mentira manda para ele o que é das inspeções (sem `PG_LOCAL`, ele responde como
+um banco sem o 09 — o jeito de provar que o menu não mostra a tela antes da
+hora). Os dois testes querem o banco limpo:
+
+```bash
+bash testes/banco_local.sh --novo                      # imprime o socket
+PG_LOCAL=<socket> node testes/supabase_falso.mjs &
+node testes/inspecoes_banco.mjs                        # a camada de dados (o número começa no 0001)
+node testes/inspecoes_tela.mjs                         # o navegador: do inspetor à versão 2 do PDF
 ```
 
 ---

@@ -251,6 +251,34 @@ tr_rec=$(printf "%s\n%s\n" "$tr" "$tr2" | grep -c "ERROR" || true)
 echo "   $tr_ok de 9 permitidas das tratativas · $tr_rec de 9 proibidas recusadas"
 [ "$tr_ok" = "9" ] && [ "$tr_rec" = "9" ] || { echo "FALHOU: as tratativas não estão fechadas como deviam"; exit 1; }
 
+# O 09 (15/12/2026): as inspeções de frota, em tabelas próprias. O inspetor abre, preenche e conclui as próprias; o
+# PCM trata as irregularidades; a marca inspecoes_admin cuida do checklist; a operação e a consulta não veem. O banco
+# recusa concluir com obrigatório sem resposta e trava a inspeção concluída. Roda duas vezes (pode rodar de novo).
+echo "── 15. Inspeções: o inspetor preenche e conclui, o PCM trata, o banco trava o resto"
+for vez in 1 2; do psql -h "$D/sock" -U postgres -q -v ON_ERROR_STOP=1 -f "$AQUI/sql/09_inspecoes.sql" 2>&1 | grep -v NOTICE || true; done
+insp=$(psql -h "$D/sock" -U postgres -q -f "$AQUI/testes/inspecoes.sql" 2>&1)
+# rodar o 07, o 02 e o próprio 09 de novo, com inspetor e inspeção gravados, não pode falhar nem abrir nada
+for f in 07_consulta 02_acesso 08_tratativas 09_inspecoes; do
+  psql -h "$D/sock" -U postgres -q -v ON_ERROR_STOP=1 -f "$AQUI/sql/$f.sql" 2>&1 | grep -v NOTICE || true
+done
+insp2=$(psql -h "$D/sock" -U postgres -q 2>&1 <<'SQL'
+begin; set local role authenticated; set local request.jwt.claims = '{"email":"igor@makroteste.com.br"}';
+  select teste.confere('depois do 07, do 02 e do 09 de novo, o Igor continua inspetor', public.ve_inspecoes());
+  select teste.confere('e continua sem ler a fita', (select count(*) = 0 from eventos));
+  select teste.confere('o checklist não duplicou (19 grupos, 1 modelo)',
+    (select count(*) = 19 from checklist_grupos) and (select count(*) = 1 from checklist_modelos));
+  select teste.confere('a inspeção concluída continua lá, com o número',
+    (select count(*) = 1 from inspecoes where numero is not null and situacao = 'concluida'));
+commit;
+SQL
+)
+printf "%s\n%s\n" "$insp" "$insp2" | grep -E "→ insp" | sed -E 's/^(psql:[^ ]+ )?NOTICE: +/   /'
+insp_ok=$(printf "%s\n%s\n" "$insp" "$insp2" | grep -c "→ insp ok" || true)
+insp_falhou=$(printf "%s\n%s\n" "$insp" "$insp2" | grep -c "→ insp FALHOU" || true)
+insp_erro=$(printf "%s\n%s\n" "$insp" "$insp2" | grep -c "ERROR" || true)
+echo "   $insp_ok de 103 conferências das inspeções · $insp_falhou falharam · $insp_erro erros soltos"
+[ "$insp_ok" = "103" ] && [ "$insp_falhou" = "0" ] && [ "$insp_erro" = "0" ] || { echo "FALHOU: as inspeções não estão fechadas como deviam"; exit 1; }
+
 passou=$(echo "$saida" | grep -c "→ passou" || true)
 recusado=$(( $(echo "$saida" | grep -c "ERROR" || true) + $(echo "$fora_de_ordem" | grep -c "ERROR" || true) ))
 vazio=$(echo "$saida" | grep -c "→ não viu nada" || true)

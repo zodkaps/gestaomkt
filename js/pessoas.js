@@ -39,6 +39,12 @@ export const PAPEIS = {
     rotulo: "Consulta",
     descricao: "só vê o painel de OS",
   },
+  // (15/12/2026, pedido do Mateus) quem faz as inspeções no pátio: preenche o checklist, registra as
+  // irregularidades com as fotos e conclui. Não lê a fita nem a equipe (sql/09_inspecoes.sql).
+  inspetor: {
+    rotulo: "Inspetor",
+    descricao: "faz as inspeções de frota e registra as irregularidades",
+  },
 };
 
 // O que cada papel pode. Os nomes são a ação, não a tela: a mesma permissão
@@ -53,6 +59,8 @@ const PODE = {
   operacao: new Set(["movimentar", "disponibilidade"]),
   // A consulta só olha: nenhum lançamento.
   consulta: new Set(),
+  // O inspetor lança só nas inspeções, que têm as regras delas no banco (sql/09): nada da fita.
+  inspetor: new Set(),
 };
 
 let atual = null;

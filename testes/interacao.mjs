@@ -51,6 +51,14 @@ await p.goto(COM_OFICINA, { waitUntil: "networkidle" });
 await p.waitForTimeout(400);
 await entrarComo(p, "Mateus");
 
+// (15/12/2026) as Inspeções só entram no menu com o sql/09_inspecoes.sql no banco: publicar o site antes de rodar o 09
+// não mostra uma tela quebrada. Vale nos dois jeitos do servidor de mentira (sem PG_LOCAL ele é um banco sem o 09).
+{
+  const ve = await p.evaluate(() => mkt.nuvem.veInspecoes());
+  const noMenu = await p.evaluate(() => [...document.querySelectorAll("#menu nav a")].some(a => /Inspeções/.test(a.textContent)));
+  ok(`as Inspeções no menu do PCM só com o 09 no banco (aqui o banco ${ve ? "tem" : "não tem"} o 09)`, noMenu === (ve === true), `menu ${noMenu}, banco ${ve}`);
+}
+
 // uma atividade para ter o que clicar e selecionar
 // Cria a sua própria atividade, sempre. O servidor de mentira guarda os
 // eventos entre uma execução e outra, e o último teste daqui conclui a

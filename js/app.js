@@ -51,6 +51,10 @@ const TELAS = [
       : ev.lista("movimentacao").filter(M.movimentacaoAberta).length },
   { id: "frota", icone: "caminhao", nome: "Frota", grupo: "Frota", papeis: ["pcm", "operacao"], oficina: true,
     carregar: () => import("./tela/frota.js") },
+  // As inspeções (15/12/2026, pedido do Mateus; sql/09_inspecoes.sql): o inspetor preenche o checklist no tablet e o
+  // PCM trata as irregularidades. No menu só de quem o banco libera (ve_inspecoes(): o PCM e o inspetor).
+  { id: "inspecoes", icone: "prancheta", nome: "Inspeções", grupo: "Frota", papeis: ["pcm", "inspetor"], celular: true, soComInspecoes: true,
+    carregar: () => import("./tela/inspecoes.js") },
   // O painel de OS do Protheus (09/11/2026): uma tela do site, no menu só de quem o banco libera (a marca
   // os_makro em pessoas, sql/04_painel_os.sql). Quem abrir o endereço sem a marca vê o aviso da própria tela.
   // (19/11/2026) a consulta vê só esta tela
@@ -151,8 +155,8 @@ let pararDeOuvirNuvem = null;
 const disponivel = t => OFICINA || !t.oficina;
 const telasDoPapel = () =>
   TELAS.filter(t => !t.oculta && disponivel(t) && t.papeis.includes(pessoas.papel()));
-// As do menu: as do papel, menos a OS Makro para quem o banco não liberou.
-const telasDoMenu = () => telasDoPapel().filter(t => !t.soComAcesso || acessoOs);
+// As do menu: as do papel, menos a OS Makro e as Inspeções para quem o banco não liberou.
+const telasDoMenu = () => telasDoPapel().filter(t => (!t.soComAcesso || acessoOs) && (!t.soComInspecoes || acessoInsp));
 
 const inicial = () => telaInicial(pessoas.papel());
 
@@ -188,6 +192,15 @@ async function conferirAcessoOs() {
   if (v === null) return;              // sem rede: fica como estava
   dados.gravarMeta("acesso_os", v).catch(() => {});
   if (v !== acessoOs) { acessoOs = v; pintarMenu(alvo().id); }
+}
+
+// As Inspeções, do mesmo jeito (sql/09_inspecoes.sql): sem o 09 no banco, o item não aparece.
+let acessoInsp = false;
+async function conferirAcessoInsp() {
+  const v = nuvem.autenticado() ? await nuvem.veInspecoes() : false;
+  if (v === null) return;
+  dados.gravarMeta("acesso_insp", v).catch(() => {});
+  if (v !== acessoInsp) { acessoInsp = v; pintarMenu(alvo().id); }
 }
 
 /** A barra lateral recolhida (24/11/2026): só os ícones, e a tela ganha a largura. */
@@ -362,8 +375,8 @@ async function pintar() {
   pintarPessoa();
   pintarVoltar();
   const bBusca = $("#bbuscar");
-  // a busca procura na fita da oficina: a consulta (só o painel de OS) não tem o que buscar nela
-  if (bBusca) bBusca.hidden = !pessoas.quem() || !pessoas.papel() || pessoas.papel() === "consulta" || tela.oculta;
+  // a busca procura na fita da oficina: a consulta (só o painel de OS) e o inspetor (só as inspeções) não leem a fita
+  if (bBusca) bBusca.hidden = !pessoas.quem() || !pessoas.papel() || ["consulta", "inspetor"].includes(pessoas.papel()) || tela.oculta;
   $("#topo .titulo").textContent = tela.oculta ? "" : tela.nome;
   limpar($("#acoes-topo"));
 
@@ -619,8 +632,9 @@ async function salvarBackup() {
 
 async function ligarNuvem() {
   if (pararDeOuvirNuvem) { pararDeOuvirNuvem(); pararDeOuvirNuvem = null; }
-  if (!nuvem.ligada() || !nuvem.autenticado()) { acessoOs = false; return; }
+  if (!nuvem.ligada() || !nuvem.autenticado()) { acessoOs = false; acessoInsp = false; return; }
   conferirAcessoOs().catch(() => {});
+  conferirAcessoInsp().catch(() => {});
   await ev.sincronizar();
   pararDeOuvirNuvem = nuvem.observar(async novos => {
     const n = await ev.receber(novos);
@@ -633,6 +647,7 @@ async function ligarNuvem() {
 async function comecar() {
   await dados.abrir();
   acessoOs = !!(await dados.lerMeta("acesso_os", false));
+  acessoInsp = !!(await dados.lerMeta("acesso_insp", false));
   await nuvem.carregarConfig();
   await pessoas.carregar();
   await ev.carregar();
