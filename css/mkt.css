@@ -64,50 +64,96 @@
   --menu: 232px;
   --nav: 56px;
   --topo: 52px;
+
+  /* as etiquetas da agenda e do calendário (23/10/2026): pares de texto e fundo do mesmo tom, todos acima de 4,5:1 */
+  --ev-azul: #9cc2ff; --ev-azul-f: #1a2a45;
+  --ev-verm: #ffa39e; --ev-verm-f: #3a1a1c;
+  --ev-amb: #ffd27a;  --ev-amb-f: #3a2e12;
+  --ev-roxo: #c9b3ff; --ev-roxo-f: #2c2346;
+  --ev-verde: #8fe0a8; --ev-verde-f: #15301e;
+  --ev-lar: #ffb38a;  --ev-lar-f: #3a2417;
+  --ev-cinza: #c3c2b7; --ev-cinza-f: #262624;
+  --anel-fundo: #2c2c2a;
+
+  /* a identidade da Makro (12/11/2026; o porquê está no bloco dela, mais abaixo) */
+  --azul-makro: #13164E;          /* azul-marinho institucional (referência do PCM, 12/11/2026) */
+  --vermelho-makro: #E4002A;      /* vermelho institucional: o logo e as marcas de alerta dos gráficos */
+  --fonte-marca: "Metropolis", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* a fonte do texto: a do sistema (passa para dentro do painel de OS, que é uma área isolada) */
+  --fonte-texto: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  /* (16/12/2026, revisão visual) a prioridade das irregularidades e das pendências: P1 vermelho, P2 âmbar, P3 azul.
+     Os nomes de sentido são as cores de situação: sucesso = --ok, atenção = --hoje, erro = --vencida, informação =
+     --andando (cada uma com o -fundo dela). Conta nova de cor usa estes nomes, não um código de cor solto. */
+  --p2: var(--hoje);      --p2-fundo: var(--hoje-fundo);
+  --p3: var(--andando);   --p3-fundo: var(--andando-fundo);
+  /* as medidas: a altura do botão, do campo e do select (--alt-controle), a do botão pequeno das listas
+     (--alt-compacto), a de todo alvo na tela de toque (--alt-toque), e a largura máxima do conteúdo na tela grande */
+  --alt-controle: 36px;
+  --alt-compacto: 28px;
+  --alt-toque: 40px;
+  --largura-max: 1600px;
 }
 
-/* O claro, no botão ◐: o jeito dos sistemas de manutenção como o Melvin —
-   fundo cinza-azulado bem claro, cartão branco com sombra macia, texto
-   grafite, a fonte Nunito e um verde-petróleo de destaque. As cores de
-   situação são as mesmas do escuro, ajustadas para fundo claro. */
-@font-face {
-  font-family: "Nunito"; font-style: normal; font-weight: 400 800; font-display: swap;
-  src: url(../vendor/fontes/nunito-latin.woff2) format("woff2");
-}
+/* O claro (o padrão desde 21/10/2026; o escuro fica no botão ◐). Desde 16/12/2026 (revisão visual, pedido do
+   Mateus: "menos poluição visual") um bloco só — eram três, um por cima do outro (o Melvin de 21/10, a agenda de
+   23/10 e a identidade da Makro de 12/11) — e mais suave: o branco deixou de mandar na tela. A página é cinza bem
+   claro, o cartão é quase branco com borda suave e sombra quase nenhuma, e o branco puro fica para o que se preenche
+   (campo e botão). O azul-marinho da Makro é a estrutura (menu, botão principal, escolhido, foco); a cor de situação
+   só onde informa. Todo texto passa de 4,5:1 contra a página, o cartão e os cinzas de dentro dele (conta feita, não no
+   olho): o vermelho de alerta do texto é o institucional um pouco mais escuro (#E4002A dava 4,2:1 na página), o
+   verde e o âmbar também escureceram. As cores dos gráficos (--s1 a --s5) são as validadas de antes. */
 :root[data-tema="claro"] {
   color-scheme: light;
-  --fundo: #f4f5f9;
-  --papel: #ffffff;
-  --papel2: #f4f6fa;
-  --papel3: #e9ecf2;
-  --linha: #e7eaf0;
-  --borda: #d3d9e1;
-  --texto: #313a46;
-  --fraco: #5f6b77;
-  --muito-fraco: #7a8591;
-  --marca: #0e7c76;
-  --marca-clara: #e3f2f1;
-  --ok: #0ca30c;          --ok-fundo: #e4f5e4;
+  /* superfícies: a página, o cartão, os cinzas de dentro do cartão, as linhas */
+  --fundo: #eaedf1;
+  --papel: #f9fafb;
+  --papel2: #f1f3f6;
+  --papel3: #e6e9ee;
+  --linha: #dfe3e9;
+  --borda: #cdd3dc;
+  /* texto: a tinta, o de apoio e o mais apagado (os três acima de 4,5:1 em todas as superfícies) */
+  --texto: #18212f;
+  --fraco: #465163;
+  --muito-fraco: #5a6577;
+  --marca: var(--azul-makro);
+  --marca-clara: #E9EAF3;
+  /* situação (o ponto colorido; como texto, o verde, o âmbar, o vermelho e o azul passam de 4,5:1) */
+  --ok: #137333;          --ok-fundo: #e5f4ea;
   --ok-tarde: #ec835a;    --ok-tarde-fundo: #fcece5;
-  --vencida: #d03b3b;     --vencida-fundo: #fbe9e9;
-  --hoje: #a1700a;        --hoje-fundo: #fdf3dc;
-  --andando: #2a78d6;     --andando-fundo: #e8f0fa;
-  --programada: #5f6b77;  --programada-fundo: #eef1f5;
-  --carteira: #7a8591;    --carteira-fundo: #f0f2f6;
-  --cancelada: #7a8591;   --cancelada-fundo: #f2f4f7;
+  --vencida: #D10028;     --vencida-fundo: #fdecee;
+  --hoje: #8a5d00;        --hoje-fundo: #fcf1d9;
+  --andando: #1d4ed8;     --andando-fundo: #e8effc;
+  --programada: #5f6b77;  --programada-fundo: #eceff3;
+  --carteira: #7a8591;    --carteira-fundo: #eef0f3;
+  --cancelada: #7a8591;   --cancelada-fundo: #f0f2f5;
+  --p1: var(--vencida);   --p1-fundo: var(--vencida-fundo);
+  /* gráficos */
   --ctx: #c9ced6;
-  --p1: #d03b3b;          --p1-fundo: #fbe9e9;
   --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100; --s5: #e87ba4;
+  /* controles: o que se preenche é branco */
   --botao: #ffffff;
   --campo: #ffffff;
-  --seg-fundo: #eef1f5;
+  --seg-fundo: #e6e9ee;
   --seg-on: #ffffff;
-  --raio: 10px;
-  --sombra: 0 1px 2px rgba(49, 58, 70, .05), 0 4px 18px rgba(49, 58, 70, .07);
-  --sombra-cartao: 0 1px 2px rgba(49, 58, 70, .04), 0 2px 12px rgba(49, 58, 70, .06);
+  --raio: 12px;
+  --sombra: 0 1px 2px rgba(16, 24, 40, .05), 0 4px 16px rgba(16, 24, 40, .06);
+  --sombra-cartao: 0 1px 2px rgba(16, 24, 40, .05);
+  /* o menu lateral, azul-marinho */
+  --navy: var(--azul-makro); --navy-txt: #D5DCEC; --navy-fraco: #A9B5D3;
+  /* as etiquetas da agenda e do calendário */
+  --ev-azul: #1d4ed8; --ev-azul-f: #e7efff;
+  --ev-verm: #b42318; --ev-verm-f: #fde8e7;
+  --ev-amb: #92400e;  --ev-amb-f: #fff4d6;
+  --ev-roxo: #6d28d9; --ev-roxo-f: #f1ebff;
+  --ev-verde: #166534; --ev-verde-f: #e3f6e8;
+  --ev-lar: #9a3412;  --ev-lar-f: #ffedd5;
+  --ev-cinza: #475467; --ev-cinza-f: #eef1f6;
+  --anel-fundo: #e6e9ee;
 }
-:root[data-tema="claro"] body { font-family: "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --fonte-texto: "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+/* (16/12/2026) enquanto o painel de OS vira imagem (o relatório em PDF, a imagem para o celular; js/tela/os.js): o
+   cartão branco e sem sombra, porque a imagem vai para a folha branca */
+:root[data-tema="claro"][data-captura] { --papel: #ffffff; --sombra-cartao: none; }
 /* Cartões: a sombra macia separa do fundo. Em :where(), sem peso nenhum,
    para não passar por cima de quem já usa box-shadow (a faixa da preventiva,
    o cartão marcado). */
@@ -144,15 +190,20 @@
 
 /* (24/11/2026) no tablet, dois toques rápidos não dão zoom (o resto do toque, rolar e pinçar, continua) */
 html { touch-action: manipulation; }
+/* (16/12/2026) o que o navegador traz à vista (o Tab, o Shift+Tab, o campo que ganha o foco) para abaixo do topo
+   preso no alto — subindo com o Shift+Tab, o foco ficava escondido atrás dele; no celular, acima da barra de baixo */
+html { scroll-padding-top: calc(var(--topo) + 12px); }
+@media (max-width: 860px) { html { scroll-padding-bottom: calc(var(--nav) + env(safe-area-inset-bottom) + 8px); } }
+/* e abaixo do cabeçalho preso da tabela (a lista da Movimentação, a programação) e do dia (o Histórico) */
+:is(.grade tbody, .dia-reg) :is(a[href], button, input, select, textarea, [tabindex]) { scroll-margin-top: 48px; }
 
 body {
   margin: 0;
   background: var(--fundo);
   color: var(--texto);
-  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  /* (03/12/2026) a fonte do texto, para quem está dentro de algo em outra fonte (a etiqueta da tratativa na coluna OS,
-     que é de máquina) voltar a ela — passa para dentro do painel de OS, que é uma área isolada */
-  --fonte-texto: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* (03/12/2026) a fonte do texto (--fonte-texto, no alto) também serve para quem está dentro de algo em outra fonte (a
+     etiqueta da tratativa na coluna OS, que é de máquina) voltar a ela — e passa para dentro do painel de OS */
+  font: 14px/1.45 var(--fonte-texto);
   -webkit-text-size-adjust: 100%;
 }
 
@@ -276,7 +327,9 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .
 }
 #topo .titulo { font-size: 15px; font-weight: 650; }
 #topo .voltar { font-size: 13.5px; color: var(--texto); padding: 5px 10px 5px 6px; margin-left: -6px;
-  max-width: 46vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  max-width: 46vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  /* (16/12/2026) em bloco: como flex, o nome era cortado no meio da letra, sem as reticências ("‹ Avaliaçã") */
+  display: block; flex: 0 1 auto; min-width: 0; }
 #topo .voltar[hidden] { display: none; }
 
 /* o menu do botão direito */
@@ -307,7 +360,10 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .
 #faixa.nova button { padding: 5px 14px; }
 #faixa:empty { display: none; }
 
-main { padding: 16px 18px 28px; flex: 1 1 auto; max-width: 1500px; width: 100%; }
+/* (16/12/2026) na tela grande o conteúdo vai ao centro, até --largura-max (era 1500 px encostado à esquerda: em 1920
+   sobrava uma faixa vazia à direita), e o topo acompanha as bordas dele */
+main { padding: 16px 18px 28px; flex: 1 1 auto; max-width: var(--largura-max); width: 100%; margin-inline: auto; }
+#topo { padding-inline: max(18px, calc((100% - var(--largura-max)) / 2 + 18px)); }
 
 /* celular: menu vira barra embaixo */
 @media (max-width: 860px) {
@@ -325,10 +381,14 @@ main { padding: 16px 18px 28px; flex: 1 1 auto; max-width: 1500px; width: 100%; 
   }
   #menu a.ativo { border-left-color: transparent; border-top-color: var(--marca); background: transparent; }
   #menu a b { font-size: 17px; width: auto; }
+  /* (16/12/2026) no celular estreito (360 px), os cinco lugares com a "Movimentação" passavam da tela e a barra
+     rolava de lado: os lugares encolhem até o rótulo */
+  @media (max-width: 380px) { #menu a { flex-shrink: 1; min-width: 0; padding-left: 3px; padding-right: 3px; } }
   #corpo { margin-left: 0; padding-bottom: calc(var(--nav) + env(safe-area-inset-bottom)); }
   /* No celular quem diz o módulo é o título da própria tela, que é maior e
      está onde o olho cai. A barra de cima guarda só os botões. */
-  #topo { padding: 0 14px; }
+  /* (16/12/2026) o espaço entre os botões menor: com 12 px, o voltar não cabia inteiro ao lado deles em 390 px */
+  #topo { padding: 0 14px; gap: 4px; }
   #topo .titulo { display: none; }
   #quem-topo { display: inline-flex; }
   main { padding: 14px 14px 22px; }
@@ -381,7 +441,7 @@ textarea { min-height: 70px; resize: vertical; }
 .cabec { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
 .cabec h1 { font-size: 17px; }
 /* No computador a barra de cima já diz em que módulo se está. */
-@media (min-width: 861px) { .cabec h1 { display: none; } .cabec .sub { font-size: 13.5px; } }
+@media (min-width: 861px) { .cabec h1 { display: none; } .cabec .sub { font-size: 13.5px; } .cabec-cel { display: none; } }
 .cabec .sub { color: var(--fraco); font-size: 12.5px; }
 .cabec .espaco { flex: 1; }
 .navsem { display: inline-flex; align-items: center; gap: 4px; }
@@ -549,6 +609,7 @@ h2.mini {
   border-radius: 12px 12px 0 0; box-shadow: 0 -8px 40px rgba(0, 0, 0, .6);
 }
 @media (min-width: 620px) { .caixa { border-radius: 12px; } }
+.caixa:focus { outline: none; }   /* no toque a caixa recebe o foco no lugar do campo (ui.js): sem o contorno em volta dela */
 .caixa > header {
   display: flex; align-items: center; gap: 10px;
   padding: 13px 16px; border-bottom: 1px solid var(--linha); flex: 0 0 auto;
@@ -558,7 +619,10 @@ h2.mini {
   border: 0; background: transparent; font-size: 22px; line-height: 1;
   padding: 0 6px; color: var(--fraco);
 }
-.caixa > .corpo { padding: 15px 16px; overflow-y: auto; flex: 1 1 auto; }
+.caixa > .corpo { padding: 15px 16px; overflow-y: auto; flex: 1 1 auto; overscroll-behavior: contain; }
+/* (16/12/2026) com uma caixa aberta, a página de trás fica parada (a roda do mouse e o dedo no fundo escuro rolavam a
+   lista de trás); o `caixa()` põe a classe e guarda o lugar da barra de rolagem */
+html.travado { overflow: hidden; }
 .caixa > footer {
   display: flex; gap: 8px; justify-content: flex-end;
   padding: 11px 16px calc(11px + env(safe-area-inset-bottom));
@@ -1757,43 +1821,7 @@ details.evento.importacao > .itens .evento:last-child { border-bottom: 0; }
    cores das etiquetas são pares (texto escuro sobre o mesmo tom bem claro),
    todos acima de 4,5:1 — e a etiqueta sempre leva o texto, nunca só a cor. */
 
-:root {
-  --ev-azul: #9cc2ff; --ev-azul-f: #1a2a45;
-  --ev-verm: #ffa39e; --ev-verm-f: #3a1a1c;
-  --ev-amb: #ffd27a;  --ev-amb-f: #3a2e12;
-  --ev-roxo: #c9b3ff; --ev-roxo-f: #2c2346;
-  --ev-verde: #8fe0a8; --ev-verde-f: #15301e;
-  --ev-lar: #ffb38a;  --ev-lar-f: #3a2417;
-  --ev-cinza: #c3c2b7; --ev-cinza-f: #262624;
-  --anel-fundo: #2c2c2a;
-}
-:root[data-tema="claro"] {
-  --fundo: #f3f5f9;
-  --papel: #ffffff;
-  --papel2: #f6f7fb;
-  --papel3: #eceff5;
-  --linha: #e6e9f0;
-  --borda: #d5dae4;
-  --texto: #1f2937;
-  --fraco: #5b6474;
-  --muito-fraco: #7b8494;
-  --marca: #2563eb;
-  --marca-clara: #e8efff;
-  --andando: #2563eb; --andando-fundo: #e8efff;
-  --raio: 12px;
-  --seg-fundo: #eef1f6;
-  --sombra-cartao: 0 1px 2px rgba(16, 24, 40, .04), 0 2px 10px rgba(16, 24, 40, .05);
-  --navy: #1b2340; --navy-txt: #c7cde0; --navy-fraco: #8d96b3;
-  --ev-azul: #1d4ed8; --ev-azul-f: #e7efff;
-  --ev-verm: #b42318; --ev-verm-f: #fde8e7;
-  --ev-amb: #92400e;  --ev-amb-f: #fff4d6;
-  --ev-roxo: #6d28d9; --ev-roxo-f: #f1ebff;
-  --ev-verde: #166534; --ev-verde-f: #e3f6e8;
-  --ev-lar: #9a3412;  --ev-lar-f: #ffedd5;
-  --ev-cinza: #475467; --ev-cinza-f: #eef1f6;
-  --anel-fundo: #eceff5;
-}
-:root[data-tema="claro"] body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+/* (as cores das etiquetas, --ev-*, e as do menu, --navy*, estão no alto, com as outras: 16/12/2026) */
 :root[data-tema="claro"] button, :root[data-tema="claro"] .botao { border-radius: 9px; }
 :root[data-tema="claro"] input, :root[data-tema="claro"] select, :root[data-tema="claro"] textarea { border-radius: 9px; }
 :root[data-tema="claro"] button.primario { box-shadow: 0 1px 2px rgba(37, 99, 235, .25); font-weight: 650; }
@@ -2032,6 +2060,12 @@ input.busca:focus { background-color: var(--papel); }
 .pv-mud { font-size: 11.5px; color: var(--fraco); font-weight: 400; min-width: 0; }
 .pv-mud b { color: var(--hoje); font-weight: 750; }
 .pv-mud i { font-style: normal; color: var(--muito-fraco); }
+/* (16/12/2026) a inspeção do plano ao lado do registro dela no módulo Inspeções (a troca Inspeções) */
+.pv-insp { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; font-size: 12px; color: var(--fraco); font-weight: 400; min-width: 0; }
+.pv-insp > span:not(.chip) { min-width: 0; overflow-wrap: anywhere; }
+.pv-insp-mes { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin: 0 0 14px;
+  padding: 9px 12px; font-size: 13px; color: var(--fraco); background: var(--papel); border: 1px solid var(--linha); border-radius: 12px; }
+.pv-insp-mes b { color: var(--texto); }
 .pv-lin.alerta .pv-txt { color: var(--vencida); font-weight: 650; }
 .pv-acoes { display: flex; align-items: center; gap: 4px; justify-content: flex-end; }
 .passo-b { white-space: nowrap; }
@@ -2421,20 +2455,7 @@ button.mini.ja-feita:hover, button.mini.ja-feita:focus-visible { color: var(--ok
 @font-face { font-family: "Metropolis"; font-style: normal; font-weight: 500; font-display: swap; src: url(../vendor/fontes/metropolis-500.woff2) format("woff2"); }
 @font-face { font-family: "Metropolis"; font-style: normal; font-weight: 600; font-display: swap; src: url(../vendor/fontes/metropolis-600.woff2) format("woff2"); }
 @font-face { font-family: "Metropolis"; font-style: normal; font-weight: 700; font-display: swap; src: url(../vendor/fontes/metropolis-700.woff2) format("woff2"); }
-:root {
-  --azul-makro: #13164E;          /* azul-marinho institucional (referência do PCM, 12/11/2026) */
-  --vermelho-makro: #E4002A;      /* vermelho institucional: só alerta */
-  --fonte-marca: "Metropolis", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-}
-:root[data-tema="claro"] {
-  --marca: var(--azul-makro);
-  --marca-clara: #E9EAF3;
-  --vencida: var(--vermelho-makro);
-  --p1: var(--vermelho-makro);
-  --navy: var(--azul-makro);
-  --navy-txt: #D5DCEC;
-  --navy-fraco: #A9B5D3;
-}
+/* (as cores e a fonte da marca, --azul-makro, --vermelho-makro e --fonte-marca, estão no alto: 16/12/2026) */
 :root[data-tema="claro"] button.primario { box-shadow: 0 1px 2px rgba(19, 22, 78, .25); }
 h1, h2, h3, #topo .titulo, .kpi .k-val, .g-tit, .abas .aba, #menu nav a, .cartao-entrar .logo,
 .av-leitura b, .av-titulo { font-family: var(--fonte-marca); }
@@ -2480,4 +2501,52 @@ h1, h2, h3, #topo .titulo, .kpi .k-val, .g-tit, .abas .aba, #menu nav a, .cartao
   .av button.mini { min-height: 40px; padding: 4px 12px; font-size: 13px; }
   .caixa > header .x { min-width: 40px; min-height: 40px; }
   .caixa > footer button { min-height: 40px; }
+  /* (16/12/2026) os campos com 16px no toque: com a letra menor, o iPhone dá zoom sozinho na página ao tocar num campo,
+     e ela fica ampliada, rolando para o lado, depois de digitar */
+  input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]), select, textarea { font-size: 16px !important; }
+}
+
+/* ══ 16/12/2026: os controles com as medidas do alto (revisão visual) ═══════════════════════════════════════════
+   A varredura achou 14 alturas de botão no site, de 21 a 41 px. Agora são três, todas no :root: o controle de sempre
+   (botão, campo, select: --alt-controle, 36 px), o pequeno das listas (button.mini e o ⋯: --alt-compacto, 28 px) e,
+   na tela de toque, todo alvo com --alt-toque (40 px) — antes, só o topo, a Avaliação e as caixas tinham. O que é
+   parte de outra coisa fica como é: o número do dia e a etiqueta do calendário (o alvo é o dia inteiro), os itens do
+   menu (têm o tamanho deles). A letra não diminuiu em lugar nenhum. */
+button:not([class]), button.primario, button.perigo, button.primario-leve, button.grande, .botao,
+input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]), select {
+  min-height: var(--alt-controle);
+}
+button.mini { min-height: var(--alt-compacto); padding: 2px 10px; font-size: 12px; }
+.mais { width: var(--alt-compacto); height: var(--alt-compacto); }
+.segmentos .seg-op { min-height: calc(var(--alt-controle) - 6px); }
+.filtros input, .filtros select, .filtros > button, .mais-filtros > summary { min-height: var(--alt-controle); }
+.nav-mes-b, .nav-mes-in { min-height: calc(var(--alt-controle) - 2px); }
+.cal-seta { width: var(--alt-controle); height: var(--alt-controle); }
+#topo button { min-height: var(--alt-controle); }
+@media (pointer: coarse) {
+  #topo button { min-height: var(--alt-toque); }
+  button:not([class]), button.primario, button.perigo, button.primario-leve, button.discreto, button.mini, .botao,
+  .seg-op, .segmentos .seg-op, .filtros .segmentos .seg-op, .fsit, .mais-filtros > summary, .nav-mes-b, .nav-mes-in,
+  input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]), select { min-height: var(--alt-toque); }
+  button.mini { padding: 4px 12px; font-size: 13px; }
+  .mais, .nav-mes-b, .cal-seta { min-width: var(--alt-toque); min-height: var(--alt-toque); }
+  #menu button, #menu input { min-height: 0; }
+}
+
+/* (16/12/2026) a lista das Preventivas entre o celular e a tela larga (o tablet; a janela estreita): a linha em dois
+   andares — no alto o passo, a frota, o vencimento e os botões; embaixo, o que falta. Numa linha só, o que falta ficava
+   espremido entre a frota e os botões, e o texto passava por cima deles (768 e 1024 px). Vale pela largura da lista,
+   não da janela: com o menu aberto ou recolhido, a conta é a mesma. No celular (até 760 px), o arranjo dele. */
+.pv-lista { container-type: inline-size; }
+@media (min-width: 761px) {
+  @container (max-width: 940px) {
+    .pv-lin { grid-template-columns: 104px minmax(0, 1fr) 96px auto; grid-template-areas: "trilha frota venc acoes" ". falta falta falta"; row-gap: 6px; }
+    .pv-lista.com-sel .pv-lin { grid-template-columns: 20px 104px minmax(0, 1fr) 96px auto; grid-template-areas: "sel trilha frota venc acoes" ". . falta falta falta"; }
+    .pv-sel { grid-area: sel; }
+    .pv-lin > .trilha { grid-area: trilha; }
+    .pv-frota { grid-area: frota; }
+    .pv-venc { grid-area: venc; }
+    .pv-falta { grid-area: falta; }
+    .pv-acoes { grid-area: acoes; }
+  }
 }

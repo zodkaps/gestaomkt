@@ -60,7 +60,10 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     const pintarMais = () => {
       // (03/12/2026) conta na hora: na aba Desempenho, os cartões dos indicadores entram no recolhido do avanço depois
       const n = caixa.querySelectorAll(':scope > .mais-corpo > .cartao').length;
-      const aberto = !!MAIS[chave];
+      // (16/12/2026) enquanto as imagens se montam (o relatório, a imagem para o celular), tudo aberto: fechado, o cartão
+      // fica invisível (visibility: hidden) e o pintarSVG pula o que é invisível — o gráfico saía vazio no PDF. Só no laço
+      // da captura (`abrirTudo`), não no desenho que devolve a tela como estava: o que a pessoa tinha fechado volta fechado
+      const aberto = !!MAIS[chave] || abrirTudo;
       caixa.classList.toggle('aberto', aberto);
       bt.setAttribute('aria-expanded', String(aberto));
       bt.replaceChildren(el('span', { text: aberto ? caixa.dataset.fechar || 'Menos análises' : caixa.dataset.abrir || `Mais análises (${n})` }),
@@ -230,7 +233,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
   // Com "reduzir movimento" no aparelho, nada se mexe; e enquanto as imagens se montam (Relatório, Enviar), nada
   // começa. O número contando é um desenho por cima (data-conta): o texto do número é sempre o de verdade.
   const MOV = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: no-preference)') : { matches: false };
-  let abaDesenhada = null, capturando = false, tEntra = 0;
+  let abaDesenhada = null, capturando = false, abrirTudo = false, tEntra = 0;
   // o período livre (09/11/2026): o começo e o fim escolhidos no calendário — ou andados pelas setas
   const periodo = () => (F.periodo === 'livre' && F.per
     ? { k: 'livre', rot: rotPeriodo(F.per.desde, F.per.ate), desde: F.per.desde, ate: F.per.ate }
@@ -1345,9 +1348,23 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
   // (idade, datas, previsão, quem fecha, horas) e o resto recolhido em "Mais detalhes" ──
   const detalhe = $('#detalhe'), fundo = $('#detalhe-fundo');
   let voltaFoco = null;
+  // (16/12/2026) com o detalhe aberto, a página de trás fica parada: a roda do mouse no fundo escuro rolava a lista de
+  // trás. Sem a barra de rolagem (no Windows ela ocupa espaço) a página andaria para o lado: o lugar dela fica guardado.
+  let travou = null;
+  function travarPagina(travar) {
+    const r = document.documentElement;
+    if (travar && !travou) {
+      travou = { overflow: r.style.overflow, gutter: r.style.scrollbarGutter };
+      if (innerWidth - r.clientWidth > 0) r.style.scrollbarGutter = 'stable';
+      r.style.overflow = 'hidden';
+    } else if (!travar && travou) {
+      r.style.overflow = travou.overflow; r.style.scrollbarGutter = travou.gutter; travou = null;
+    }
+  }
   function fecharDetalhe() {
     detalhe.hidden = true; fundo.hidden = true;
-    if (voltaFoco) voltaFoco.focus();
+    travarPagina(false);
+    if (voltaFoco) voltaFoco.focus({ preventScroll: true });
     // (26/11/2026) a caixa tinha um pedido de tratativa: o que chegou da fita enquanto isso aparece agora
     if (formTrat) formTrat = false;
     if (tratEsperando) { tratEsperando = false; desenhar(); }
@@ -1370,6 +1387,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     detalhe.replaceChildren(...filhos.filter(Boolean));
     fundo.hidden = false;
     detalhe.hidden = false;
+    travarPagina(true);
     detalhe.scrollTop = 0;
     detalhe.querySelector('.fechar').focus();
   }
@@ -1723,7 +1741,8 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
           ind('Abertas depois do serviço', fmtPc(k.abertasDepois), `das fechadas no período, OS aberta no Protheus depois do fim da manutenção (${nf.format(k.nDepois)})`,
             { comp: compara(k.abertasDepois, a.abertasDepois, 'menos', fmtPc) }))),
       cartaoGraf('c-tempo', 'Tempo para fechar', `Mediana de dias até fechar, em cada ${unidI}`, 'c6'),
-      cartaoGraf('c-ader', 'Aderência à programação', `% das programadas encerradas até o domingo da semana delas, em cada ${unidI}`, 'c6'),
+      cartaoGraf('c-ader', 'Aderência à programação', `% das programadas encerradas até o domingo da semana delas, em cada ${unidI}`, 'c6',
+        [['Terminaram na semana', COR.F], ['Não terminaram na semana', COR.ctx]]),
       maisAnalises('indicadores',
         el('article', { class: 'cartao c12', id: 'c-ind-outros', 'data-imagem': true },
           el('div', { class: 'cab' }, el('div', {}, el('h2', { text: 'Também em outras abas' }),
@@ -3788,6 +3807,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     pg.style.maxWidth = largura + 'px';
     // (08/12/2026) as abas se desenham paradas: a imagem não pode sair com a barra pela metade ou o cartão apagado
     capturando = true;
+    abrirTudo = true;
     try {
       for (const [aba, secao, sels] of lista) {
         if (aviso) aviso.textContent = `Montando: ${secao}…`;
@@ -3802,9 +3822,12 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
         }
       }
     } finally {
+      abrirTudo = false;
       pg.style.maxWidth = larguraAntes;
       V.aba = abaAntes;
       desenhar();
+      // e o recolhido das outras abas (desenhadas na captura, agora escondidas) volta ao que a pessoa deixou
+      for (const c of raiz.querySelectorAll('.mais-analises')) if (c.pintarMais) c.pintarMais();
       capturando = false;
       scrollTo({ top: y });
     }
@@ -3843,6 +3866,10 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
         let w = larg, h = (im.h / im.w) * w;
         if (h > H - 30) { h = H - 30; w = (im.w / im.h) * h; }
         const nova = im.secao !== secao;
+        // (16/12/2026) a imagem que quase cabe no resto da folha encolhe um pouco (até 85%), em vez de ir para a folha
+        // seguinte e deixar meia página em branco
+        const resto = H - 12 - y - (nova ? 11 : 0);
+        if (h > resto && h * 0.85 <= resto) { w *= resto / h; h = resto; }
         if (y + (nova ? 11 : 0) + h > H - 12) { doc.addPage(); y = 14; }
         if (nova) {
           secao = im.secao;
@@ -4114,6 +4141,9 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
   const LIG_PDF = new Set(['da', 'de', 'do', 'das', 'dos', 'e']);
   const nomePDF = (n) => n.split(' ').filter((w) => !LIG_PDF.has(w.toLowerCase())).slice(0, 2).join(' ');
   const quemPDF = (o) => (o.grupo === 'T' ? 'Terceirizada' : o.grupo === 'S' ? '-' : o.pessoas.map((q) => nomePDF(q.nome) + (aponta(q.nome) ? '' : ' (não aponta)')).join(', '));
+  // (16/12/2026, revisão visual) a faixa de grupo das folhas (a situação na carteira, a frota na conferência, o executante
+  // na programação): clara, com o texto em azul-marinho — a faixa escura cheia pesava a folha. A mesma nas três folhas.
+  const FAIXA_PDF = { fundo: [234, 237, 244], tinta: [19, 22, 78], fundoLeve: [244, 246, 249] };
   // (08/12/2026, pedido do Mateus: "quero que seja por padrão ter uma descrição do serviço") a descrição da OS nas folhas
   // (a observação do Protheus, já sem documento nem telefone): embaixo do serviço, em letra menor e cinza, numa linha
   // corrida cortada na palavra com "..." se passar do tamanho. `descPDF` faz o texto; `ganchosDesc` reserva o espaço dela
@@ -4195,14 +4225,15 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
           styles: { font: 'helvetica', fontSize: 8.3, cellPadding: 1.7, lineColor: [215, 220, 228], lineWidth: 0.12, textColor: TINTA, valign: 'middle', overflow: 'linebreak' },
           headStyles: { fillColor: [241, 243, 247], textColor: TINTA, fontStyle: 'bold', fontSize: 8, valign: 'middle' }, alternateRowStyles: { fillColor: [248, 249, 251] } };
         const grupo = (rot, n, cols) => ({ os: { content: pdfTxt(`${rot} · ${nf.format(n)}`), colSpan: cols.length,
-          styles: { fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold', fontSize: 8.8, cellPadding: { top: 2, bottom: 2, left: 2.2, right: 2.2 } } } });
+          styles: { fillColor: FAIXA_PDF.fundo, textColor: FAIXA_PDF.tinta, fontStyle: 'bold', fontSize: 8.8, cellPadding: { top: 2, bottom: 2, left: 2.2, right: 2.2 } } } });
         let y = t + 15;
         // as para fechar
         if (fl.lib.length + fl.pend.length) {
           const cols = [{ dataKey: 'os', header: 'OS' }, { dataKey: 'serv', header: 'Serviço e descrição da OS' }, { dataKey: 'sit', header: 'Situação' }, { dataKey: 'ab', header: 'Aberta' },
             { dataKey: 'dias', header: 'Dias' }, { dataKey: 'prog', header: 'Program.' }, { dataKey: 'quem', header: 'Quem fecha' },
             ...(mao ? [{ dataKey: 'p1', header: 'Programar p/' }, { dataKey: 'p2', header: 'Executante' }, { dataKey: 'ok', header: 'Feita' }, { dataKey: 'p3', header: 'Observação' }] : [])];
-          const larg = mao ? { os: 13, serv: 72, sit: 19, ab: 14, dias: 10, prog: 14, quem: 33, p1: 20, p2: 30, ok: 10, p3: 42 } : { os: 14, serv: 149, sit: 19, ab: 16, dias: 11, prog: 16, quem: 52 };
+          // (16/12/2026) a Situação e as datas com a largura delas: "Aguardando" e "21/09/26" quebravam no meio (e o título "Program.")
+          const larg = mao ? { os: 13, serv: 65, sit: 22, ab: 16.5, dias: 10, prog: 16.5, quem: 32, p1: 22, p2: 30, ok: 10, p3: 40 } : { os: 14, serv: 145, sit: 22, ab: 16.5, dias: 11, prog: 16.5, quem: 52 };
           const linha = (o) => ({ _o: o, _desc: descPDF(o, mao ? 150 : 200), os: o.os, serv: pdfTxt(o.servico),
             sit: o.sit === 'A' ? 'Liberada' : 'Aguardando', ab: dma(o.abertura), dias: o.dias == null ? '' : String(o.dias),
             prog: o.progEm && o.progEm !== o.abertura ? dma(o.progEm) : '', quem: pdfTxt(quemPDF(o)), p1: '', p2: '', ok: '', p3: '' });
@@ -4288,9 +4319,9 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
         { dataKey: 'nota', header: 'Anotação' }];
       const larg = { os: 14, serv: 62, sit: 18, ab: 16, datas: 27, quem: 36, outros: 18, sinais: 32, feita: 11, canc: 13, manter: 11, nota: 19 };
       const CAIXAS = new Set(['feita', 'canc', 'manter']);
-      // (03/12/2026) a frota numa faixa escura, como as faixas da folha da programação
+      // (03/12/2026) a frota numa faixa, como as faixas da folha da programação; clara desde 16/12/2026 (FAIXA_PDF)
       const cabFrota = (fl) => ({ os: { content: pdfTxt(`${fl.f}${fl.equip ? ' · ' + fl.equip : ''}   ${contaFrota(fl)}`), colSpan: cols.length,
-        styles: { fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold', fontSize: 8.6, cellPadding: { top: 2, bottom: 2, left: 2, right: 2 } } } });
+        styles: { fillColor: FAIXA_PDF.fundo, textColor: FAIXA_PDF.tinta, fontStyle: 'bold', fontSize: 8.6, cellPadding: { top: 2, bottom: 2, left: 2, right: 2 } } } });
       const tabela = (corpo, startY) => doc.autoTable({ theme: 'grid', startY, margin: { top: 13, left: M, right: M, bottom: 11 }, columns: cols, body: corpo, showHead: 'everyPage',
         rowPageBreak: 'avoid', styles: { font: 'helvetica', fontSize: 7.1, cellPadding: 1.3, lineColor: [215, 220, 228], lineWidth: 0.12, textColor: TINTA, valign: 'top', overflow: 'linebreak' },
         headStyles: { fillColor: [241, 243, 247], textColor: TINTA, fontStyle: 'bold', fontSize: 7, valign: 'middle' }, alternateRowStyles: { fillColor: [248, 249, 251] },
@@ -4498,7 +4529,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
       const JsPDF = await libPDF();
       const doc = new JsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
       const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 10;
-      const TINTA = [17, 24, 39], FRACO = [90, 98, 112], LINHA = [203, 208, 216], ESCURO = [30, 41, 59], CLARO = [226, 232, 240], ZEBRA = [247, 248, 250];
+      const TINTA = [17, 24, 39], FRACO = [90, 98, 112], LINHA = [203, 208, 216], ZEBRA = [247, 248, 250];
       const APAGADO = [120, 128, 140], VERDE = [22, 101, 52], VERMELHO = [185, 28, 28];
       const { prog, prev, sem } = conteudoFolha(f);
       const porExec = IMP_PROG.por === 'exec', filtros = filtrosTxt('sit');
@@ -4552,9 +4583,11 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
         : [['ok', 'Feito', 15], ['serv', 'Serviço e descrição da OS', 124], ['quem', 'Executante', 50], ['os', 'OS', 20], ['obs', 'Observação', 68]];
       // a descrição da OS embaixo do serviço (ganchosDesc); na já feita, mais apagada
       const dsc = ganchosDesc(doc, cols.find(([k]) => k === 'serv')[2], (r) => (r._x.estado === 'feita' ? APAGADO : FRACO));
-      // as faixas: o dia (ou a pessoa) no escuro, a frota no claro. Vão por cima da primeira linha do grupo, no espaço
-      // que ela reserva: a linha não se parte entre páginas, então a faixa nunca fica sozinha no pé da página
-      const BANDA = { dia: { cor: ESCURO, tinta: [255, 255, 255], tam: 10.5, alt: 8 }, frota: { cor: CLARO, tinta: TINTA, tam: 9.5, alt: 6.8 },
+      // as faixas: o dia (ou a pessoa) na faixa da folha, com o fio azul à esquerda, e a frota numa mais leve. Vão por cima
+      // da primeira linha do grupo, no espaço que ela reserva: a linha não se parte entre páginas, então a faixa nunca fica
+      // sozinha no pé da página. (16/12/2026) claras: a faixa escura cheia pesava a folha (FAIXA_PDF)
+      const BANDA = { dia: { cor: FAIXA_PDF.fundo, tinta: FAIXA_PDF.tinta, tam: 10.5, alt: 8, fio: FAIXA_PDF.tinta },
+        frota: { cor: FAIXA_PDF.fundoLeve, tinta: TINTA, tam: 9.5, alt: 6.8 },
         sem: { cor: [254, 226, 226], tinta: VERMELHO, tam: 10, alt: 8 } };
       const banda = (tipo, rot) => ({ ...BANDA[tipo], rot: pdfTxt(rot) });
       const altBandas = (r) => (r._bandas ? d3.sum(r._bandas, (b) => b.alt) : 0);
@@ -4597,6 +4630,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
             for (const b of r._bandas) {
               doc.setFillColor(...b.cor); doc.setDrawColor(...LINHA); doc.setLineWidth(0.15);
               doc.rect(M, y, W - 2 * M, b.alt, 'FD');
+              if (b.fio) { doc.setFillColor(...b.fio); doc.rect(M, y, 1.1, b.alt, 'F'); }
               doc.setFont('helvetica', 'bold'); doc.setFontSize(b.tam); doc.setTextColor(...b.tinta);
               doc.text(b.rot, M + 2.6, y + b.alt / 2, { baseline: 'middle' });
               y += b.alt;
@@ -4992,7 +5026,19 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
   }
   const DESENHO = { geral: desenharGeral, indicadores: desenharIndicadores, programacao: desenharProg, avanco: desenharAvanco, pendentes: desenharPendentes, carteira: desenharCarteiraVisoes, frotas: desenharFrotas, executantes: desenharExecutantes,
     preventivas: desenharPreventivas, auditoria: desenharAuditoria, tratativas: desenharTratativas, desempenho: desenharDesempenho };
+  // (16/12/2026) O desenho refaz as seções e mede os gráficos no meio: a página encolhia nessa hora, o navegador puxava a
+  // rolagem para cima e ela não voltava — no celular, tocar num filtro (Dia, Pendentes, a versão da Auditoria) jogava a
+  // página para o alto, com a mesma altura de antes. A página do painel segura a altura enquanto se refaz, e a rolagem
+  // fica onde estava (trocar de aba continua indo para o alto: o `irPara` faz isso depois).
   function desenhar() {
+    const pg = raiz.querySelector('.pg'), y = scrollY;
+    if (pg && !pg.hidden) pg.style.minHeight = pg.offsetHeight + 'px';
+    try { desenharJa(); } finally {
+      if (pg) pg.style.minHeight = '';
+      if (scrollY !== y) scrollTo({ top: y });
+    }
+  }
+  function desenharJa() {
     cacheSemSit = null;
     if (V.aba === 'tratativas' && !trat) V.aba = 'geral';
     esconderDica();
@@ -5036,6 +5082,10 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     fecharMenu();
     raiz.querySelectorAll('.cartao[data-imagem]').forEach(prepararImagem);
     V.largura = larguraDoPainel();
+    // (16/12/2026) no computador a barra dos filtros fica presa no alto: o que ganha o foco pelo teclado (o Shift+Tab,
+    // subindo) para abaixo dela — o css/os.css usa a altura dela no scroll-margin da página do painel
+    const barraF = $('.barra'), pgF = $('.pg');
+    if (barraF && pgF) pgF.style.setProperty('--alto-barra', getComputedStyle(barraF).position === 'sticky' ? barraF.offsetHeight + 'px' : '0px');
     if (entrar) animarEntrada(vis.map((a) => $('#' + a))); else pararEntrada();
   }
   /** O movimento de entrada (08/12/2026): cada bloco da caixa (cartão, linha de números) ganha o atraso dele, cada coluna
@@ -5111,5 +5161,5 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     redim = setTimeout(desenhar, 150);
   });
   desenhar();
-  return { parar: () => { fim.abort(); clearTimeout(redim); clearTimeout(espera); esconderDica(); if (sairTrat) sairTrat(); barraMarcadas.remove(); } };
+  return { parar: () => { fim.abort(); clearTimeout(redim); clearTimeout(espera); esconderDica(); if (sairTrat) sairTrat(); barraMarcadas.remove(); travarPagina(false); } };
 }

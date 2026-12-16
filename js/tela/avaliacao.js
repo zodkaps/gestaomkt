@@ -220,11 +220,20 @@ export async function montar(raiz, ctx, params = new URLSearchParams()) {
   // ── a tela ───────────────────────────────────────────────────────────────
   // (14/12/2026) O redesenho (um lançamento que chega, um filtro) refaz o painel: o campo com o foco (a busca dos
   // atrasos, marcada com data-foco) volta a ter o foco e o cursor no mesmo lugar — antes, quem digitava perdia a busca.
+  // (16/12/2026) O painel se esvazia antes de se refazer, e os gráficos da Análise medem a largura no meio: a página
+  // encolhia nessa hora, o navegador puxava a rolagem para o alto e ela não voltava — quem estava lendo um gráfico lá
+  // embaixo ia parar no topo quando chegava um lançamento. O painel segura a altura de antes enquanto se refaz, e a
+  // rolagem fica onde estava (trocar de aba continua indo para o alto: o `ir` faz isso depois).
   function pintar() {
     const ativo = document.activeElement;
     const foco = ativo && raiz.contains(ativo) && ativo.dataset ? ativo.dataset.foco : "";
     const cursor = foco && typeof ativo.selectionStart === "number" ? [ativo.selectionStart, ativo.selectionEnd] : null;
-    pintarJa();
+    const antes = corpo, y = window.scrollY;
+    if (antes && !antes.hidden) antes.style.minHeight = antes.offsetHeight + "px";
+    try { pintarJa(); } finally {
+      if (antes) antes.style.minHeight = "";
+      if (window.scrollY !== y) window.scrollTo(0, y);
+    }
     if (!foco) return;
     const novo = raiz.querySelector(`[data-foco="${foco}"]`);
     if (!novo || novo === document.activeElement) return;

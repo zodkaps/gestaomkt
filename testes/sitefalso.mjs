@@ -75,6 +75,9 @@ export const EQUIPE_TESTE = [
   // (15/12/2026) os inspetores: preenchem e concluem as inspeções; não leem a fita nem a equipe (sql/09_inspecoes.sql)
   { email: "igor@makroteste.com.br", nome: "Igor", papel: "inspetor" },
   { email: "iara@makroteste.com.br", nome: "Iara", papel: "inspetor" },
+  // (16/12/2026) o inspetor que também cuida do checklist (inspetor + inspecoes_admin): o acesso pensado para o
+  // David — cadastra e organiza os componentes, mas não trata irregularidade, não vê o painel de OS nem a equipe
+  { email: "dario@makroteste.com.br", nome: "Dario", papel: "inspetor", inspecoes_admin: true },
 ];
 export const emailDoTeste = nome => (EQUIPE_TESTE.find(p => p.nome === nome) || {}).email;
 

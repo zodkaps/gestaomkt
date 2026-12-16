@@ -62,24 +62,26 @@ button, input, select { font: inherit; color: inherit; }
 
 /* ── a barra de filtros ── */
 .barra { position: sticky; top: var(--topo, 0px); z-index: 20; background: var(--fundo); padding-block: 12px 4px; }
+/* (16/12/2026) o foco que chega pelo teclado fica abaixo da barra presa no alto (o painel mede a altura dela) */
+.pg :is(a[href], button, input, select, textarea, summary, [tabindex]) { scroll-margin-top: calc(var(--alto-barra, 0px) + 8px); }
 @media (max-width: 760px) { .barra { position: static; } }
 .barra-cartao { background: var(--papel); border: 1px solid var(--linha); border-radius: 14px; box-shadow: var(--sombra); padding: 10px 12px; display: grid; gap: 10px; }
 .f-linha, .f-mais { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; }
 .f-mais { padding-top: 10px; border-top: 1px solid var(--linha); }
 .campo { display: grid; gap: 3px; min-width: 0; flex: 1 1 9.5rem; max-width: 15rem; }
 .campo > span { font-size: 12.5px; font-weight: 650; color: var(--fraco); }
-.campo input, .campo select { width: 100%; min-width: 0; height: 36px; padding: 0 10px; border: 1px solid var(--borda); border-radius: 9px; background: var(--papel); font-size: 13.5px; }
+.campo input, .campo select { width: 100%; min-width: 0; height: var(--alt-controle, 36px); padding: 0 10px; border: 1px solid var(--borda); border-radius: 9px; background: var(--papel); font-size: 13.5px; }
 .campo.largo { flex: 2 1 14rem; max-width: 24rem; }
 .campo.busca input { padding-left: 32px; background: var(--papel2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a93a6' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") no-repeat 10px 50% / 15px; border-radius: 999px; }
 .campo input[type="date"] { padding-right: 6px; }
-.botao { height: 36px; padding: 0 14px; border: 1px solid var(--borda); border-radius: 9px; background: var(--papel); cursor: pointer; display: inline-flex; align-items: center; gap: 7px;
+.botao { height: var(--alt-controle, 36px); padding: 0 14px; border: 1px solid var(--borda); border-radius: 9px; background: var(--papel); cursor: pointer; display: inline-flex; align-items: center; gap: 7px;
   font-size: 13px; font-weight: 600; white-space: nowrap; }
 @media (hover: hover) { .botao:hover { border-color: var(--marca); color: var(--marca); } }
 .botao.prim { background: var(--marca); border-color: var(--marca); color: var(--marca-texto); }
 @media (hover: hover) { .botao.prim:hover { filter: brightness(1.08); color: var(--marca-texto); } }
 .botao[aria-expanded="true"], .botao[aria-pressed="true"] { border-color: var(--marca); color: var(--marca); background: var(--marca-clara); }
 .botao .cont { background: var(--marca); color: var(--marca-texto); border-radius: 999px; padding: 0 7px; font-size: 11px; }
-.botao.mini { height: 30px; padding: 0 11px; font-size: 12px; }
+.botao.mini { height: var(--alt-compacto, 28px); padding: 0 11px; font-size: 12px; }
 .botao svg { width: 14px; height: 14px; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .chips:empty { display: none; }
@@ -329,7 +331,7 @@ td.data { white-space: nowrap; }
 .barra-cartao { position: relative; }
 .pills { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .pills-multi { display: contents; }
-.pill { height: 34px; padding: 0 12px; border: 1px solid var(--borda); border-radius: 999px; background: var(--papel); cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+.pill { height: var(--alt-controle, 36px); padding: 0 12px; border: 1px solid var(--borda); border-radius: 999px; background: var(--papel); cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
   font-size: 13px; font-weight: 600; color: var(--fraco); white-space: nowrap; max-width: 19rem; }
 .pill .pill-rot { overflow: hidden; text-overflow: ellipsis; }
 .pill .seta { font-size: 10px; color: var(--muito-fraco); }
@@ -343,7 +345,7 @@ td.data { white-space: nowrap; }
 .pill-per .per-rot { font-size: 12.5px; font-weight: 600; color: var(--muito-fraco); }
 .pill-per .pill-rot { font-weight: 650; }
 .pill-per.on .per-rot { color: var(--marca); }
-.pill-busca { flex: 1 1 15rem; max-width: 26rem; height: 34px; padding: 0 12px 0 32px; border: 1px solid var(--borda); border-radius: 999px; font-size: 13.5px;
+.pill-busca { flex: 1 1 15rem; max-width: 26rem; height: var(--alt-controle, 36px); padding: 0 12px 0 32px; border: 1px solid var(--borda); border-radius: 999px; font-size: 13.5px;
   background: var(--papel2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a93a6' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") no-repeat 11px 50% / 15px; }
 .pill-busca:focus { background-color: var(--papel); }
 .pop { position: absolute; z-index: 40; width: min(350px, calc(100vw - 32px)); background: var(--papel); border: 1px solid var(--borda); border-radius: 12px;
@@ -485,7 +487,7 @@ td.obs { max-width: 26rem; }
 /* os filtros: os em uso (e Frota e Situação, sempre à mão) e o "+ Filtro" com todos os campos */
 .pill-g { display: inline-flex; align-items: stretch; max-width: 100%; }
 .pill-g .pill { border-top-right-radius: 0; border-bottom-right-radius: 0; border-right-width: 0; }
-.pill-g .pill-x { height: 34px; width: 30px; border: 1px solid var(--borda); border-left: 0; border-radius: 0 999px 999px 0; background: var(--papel);
+.pill-g .pill-x { height: var(--alt-controle, 36px); width: 30px; border: 1px solid var(--borda); border-left: 0; border-radius: 0 999px 999px 0; background: var(--papel);
   color: var(--muito-fraco); cursor: pointer; font-size: 15px; line-height: 1; display: grid; place-items: center; padding: 0 4px 0 0; }
 .pill-g .pill.on + .pill-x { background: var(--marca-clara); border-color: var(--marca); color: var(--marca); }
 @media (hover: hover) { .pill-g .pill-x:hover { color: var(--alerta-t); } }
@@ -969,18 +971,18 @@ h2, h3, .aba, .kpi .val, .porta-caixa h2 { font-family: var(--fonte-marca, inher
 :host([data-tema="claro"]) .os-cab .botao:not(.prim), :host([data-tema="claro"]) .mais-bt {
   background-color: var(--papel); border-color: transparent; box-shadow: 0 1px 2px rgba(19, 22, 78, .08), 0 1px 4px rgba(19, 22, 78, .05); }
 @media (hover: hover) { :host([data-tema="claro"]) .os-cab .botao:not(.prim):hover, :host([data-tema="claro"]) .mais-bt:hover { background-color: var(--papel); color: var(--marca); } }
-/* o texto de apoio um pouco mais escuro no claro: o cinza de antes ficava abaixo do contraste mínimo para letra
-   pequena (a linha do Protheus, os títulos da tabela, os rótulos dos grupos) */
-:host([data-tema="claro"]) { --muito-fraco: #66707c; }
+/* (o texto de apoio mais escuro no claro, que morava aqui, é o do site desde 16/12/2026: --muito-fraco passa de 4,5:1) */
 
 
 /* ── tablet e celular, com o dedo (24/11/2026) ──
    Os alvos com uns 40 px de altura (antes de 14 a 34) e as caixinhas de marcar maiores. Só em tela de toque:
    com o mouse, nada muda. */
 @media (pointer: coarse) {
-  .pill, .pill-g .pill-x, .pill-busca { height: 40px; }
+  .pill, .pill-g .pill-x, .pill-busca { height: var(--alt-toque, 40px); }
   .per-passo { min-width: 40px; }
-  .botao.mini { height: 38px; }
+  /* (16/12/2026) o pequeno também com 40 px no toque (era 38), e o "Como é contado" com o alvo maior sem mudar o desenho */
+  .botao.mini { height: var(--alt-toque, 40px); }
+  .regra-mais summary, .det-mais summary { padding-block: 11px; margin-block: -11px; }
   .segm button { padding-top: 9px; padding-bottom: 9px; }
   .ctl .seg button { padding: 9px 11px; }
   .ctl select { height: 38px; }
@@ -989,6 +991,8 @@ h2, h3, .aba, .kpi .val, .porta-caixa h2 { font-family: var(--fonte-marca, inher
   .ver-link { padding-block: 9px; margin-block: -9px; }
   .concil-ver { padding-block: 9px; }
   input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; }
+  /* (16/12/2026) os campos com 16px no toque: com a letra menor, o iPhone dá zoom sozinho na página ao tocar num campo */
+  input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]), select, textarea { font-size: 16px !important; }
   .dica { font-size: 13.5px; }
   /* (24/11/2026) a rolagem com o dedo: a tabela e a lista de barras rolavam por dentro (até 70% e 78% da tela), e o
      dedo em cima delas rolava só a caixa — a página não andava. Agora elas crescem com a página; a tabela larga
@@ -999,7 +1003,7 @@ h2, h3, .aba, .kpi .val, .porta-caixa h2 { font-family: var(--fonte-marca, inher
   .graf svg { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   /* (01/12/2026) as tratativas no tablet: os botões (responder, pedir, voltar) com 40 px; o "OS 000000" do cartão e o ×
      que tira uma OS do pedido com o alvo maior, sem mudar o desenho; a caixinha de marcar com 40 px de alvo */
-  .botao { height: 40px; }
+  .botao { height: var(--alt-toque, 40px); }
   /* e o que a varredura do tablet achou baixo: o "Mostrar todas", as pessoas fora do gráfico (Executantes) e as colunas */
   .ver-todas, .fora-lista button, .colunas-lista label { min-height: 40px; }
   .trat-os { padding-block: 10px; margin-block: -10px; }
@@ -1069,7 +1073,8 @@ h2, h3, .aba, .kpi .val, .porta-caixa h2 { font-family: var(--fonte-marca, inher
 .sub-resto { display: block; font-size: 12.5px; color: var(--muito-fraco); }
 .sub-resto .sep { display: none; }
 .os-cab .acoes { gap: 8px; }
-.os-cab .botao { height: 38px; padding: 0 15px; border-radius: 10px; font-weight: 650; }
+.os-cab .botao { height: var(--alt-controle, 36px); padding: 0 15px; border-radius: 10px; font-weight: 650; }
+@media (pointer: coarse) { .os-cab .botao { height: var(--alt-toque, 40px); } }
 .os-cab .botao.prim { box-shadow: 0 1px 2px rgba(19, 22, 78, .25), 0 4px 12px rgba(19, 22, 78, .14); }
 :host([data-tema="escuro"]) .os-cab .botao.prim { box-shadow: none; }
 
@@ -1153,10 +1158,13 @@ button.kpi .pe::after, button.kpi.ind .rot::after { content: "→"; display: inl
 
 /* ── o esqueleto do carregamento: o painel desenhado em cinza enquanto os dados chegam ── */
 .esqueleto { display: grid; gap: 14px; }
-.esq { position: relative; display: block; overflow: hidden; height: 12px; width: var(--w, 100%); border-radius: 7px; background: var(--papel3, var(--linha)); }
-.esq::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%);
+/* (16/12/2026) só dentro do esqueleto (o :where não muda o peso, e o .esq-bt e os outros continuam valendo): a cabeça
+   da coluna Frota (e Executante) das tabelas de barras também é .esq (o texto à esquerda), e o brilho passava por cima
+   da linha dos títulos sem parar — e pegava o clique de ordenar */
+:where(.esqueleto) .esq { position: relative; display: block; overflow: hidden; height: 12px; width: var(--w, 100%); border-radius: 7px; background: var(--papel3, var(--linha)); }
+:where(.esqueleto) .esq::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%);
   background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .6), transparent); }
-:host([data-tema="escuro"]) .esq::after { background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .07), transparent); }
+:host([data-tema="escuro"]) :where(.esqueleto) .esq::after { background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .07), transparent); }
 .esq-cartao { display: grid; gap: 10px; align-content: start; padding: 16px 18px; background: var(--papel); border: 1px solid var(--linha); border-radius: var(--raio-c); box-shadow: var(--sombra-leve); }
 .esq-cab { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .esq-tit { display: grid; gap: 8px; flex: 1 1 18rem; min-width: 0; }
@@ -1212,7 +1220,7 @@ table.img-tabela td { padding: 8px; }
   /* as listas e menus que abrem (filtros, colunas, enviar, o Mais das abas) chegam com um passo curto */
   .pop:not([hidden]), .menu-env:not([hidden]), .aba-menu:not([hidden]), .colunas[open] > .colunas-lista { animation: os-pop .14s ease-out; }
   /* o esqueleto do carregamento tem o brilho passando (só enquanto abre) */
-  .esq::after { animation: os-brilho 1.5s ease-in-out infinite; }
+  :where(.esqueleto) .esq::after { animation: os-brilho 1.5s ease-in-out infinite; }
 }
 @keyframes os-sobe { from { opacity: 0; transform: translateY(6px); } }
 @keyframes os-aparece { from { opacity: 0; } }

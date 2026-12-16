@@ -3821,6 +3821,208 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   }
 }
 
+// ── teclado e rolagem (16/12/2026) ──────────────────────────────────────────
+// O Mateus achou defeitos de teclado e de rolagem em várias abas, no celular e no computador. Uma sonda passou em cada
+// tela e aba (digitar em cada campo, usar cada filtro, abrir a ficha, subir com o Shift+Tab) e estes eram os de verdade.
+{
+  // o que tem o foco, atravessando a área isolada do painel de OS
+  const FOCO = `(() => { let a = document.activeElement; while (a && a.shadowRoot && a.shadowRoot.activeElement) a = a.shadowRoot.activeElement; return a; })()`;
+  const tk = await (await nav.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
+  vigiarCSP(tk);
+  tk.on("pageerror", e => console.log("  [erro na página]", e.message));
+  await tk.goto(site.endereco, { waitUntil: "networkidle" });
+  await entrarComo(tk, "Mateus");
+  const ui = `import(location.origin + "/js/ui.js")`;
+
+  // 1. a caixa (a ficha): o Tab roda dentro dela, a página de trás não rola, o Esc fecha e o foco volta para quem abriu
+  await tk.evaluate(() => { location.hash = "#/avaliacao?a=lista"; });
+  await tk.waitForTimeout(1500);
+  await tk.evaluate(() => { document.body.style.paddingBottom = "2400px"; });   // página comprida, para a roda ter o que rolar
+  const temLinha = await tk.evaluate(() => {
+    const l = [...document.querySelectorAll('#tela [tabindex="0"]:not([role=tab])')].find(n => n.getBoundingClientRect().height > 10);
+    if (!l) return false;
+    l.dataset.abreFicha = "1"; l.scrollIntoView({ block: "center" }); l.focus(); return true;
+  });
+  ok("a lista da Avaliação tem uma linha que abre a ficha pelo teclado", temLinha);
+  if (temLinha) {
+    const y0 = await tk.evaluate(() => Math.round(scrollY));
+    await tk.keyboard.press("Enter");
+    await tk.waitForSelector(".fundo .caixa");
+    await tk.waitForTimeout(100);
+    ok("com a ficha aberta, a página de trás fica travada (html.travado)", await tk.evaluate(() => document.documentElement.classList.contains("travado")));
+    await tk.mouse.move(1260, 400);   // o fundo escuro, ao lado da caixa
+    await tk.mouse.wheel(0, 600);
+    await tk.waitForTimeout(400);
+    ok("e a roda do mouse no fundo escuro não rola a página de trás", await tk.evaluate(() => Math.round(scrollY)) === y0,
+      `${y0} → ${await tk.evaluate(() => Math.round(scrollY))}`);
+    let fora = 0;
+    for (let i = 0; i < 20; i++) { await tk.keyboard.press("Tab"); if (!await tk.evaluate(`!!(${FOCO} && ${FOCO}.closest(".caixa"))`)) fora++; }
+    for (let i = 0; i < 6; i++) { await tk.keyboard.press("Shift+Tab"); if (!await tk.evaluate(`!!(${FOCO} && ${FOCO}.closest(".caixa"))`)) fora++; }
+    ok("o Tab e o Shift+Tab rodam dentro da ficha, sem sair para a página de trás", fora === 0, `${fora} vezes fora`);
+    await tk.keyboard.press("Escape");
+    await tk.waitForTimeout(200);
+    const depois = await tk.evaluate(() => ({ caixa: !!document.querySelector(".fundo .caixa"), travado: document.documentElement.classList.contains("travado"),
+      volta: !!(document.activeElement && document.activeElement.dataset.abreFicha), y: Math.round(scrollY) }));
+    ok("o Esc fecha a ficha, destrava a página e o foco volta para a linha que abriu, sem rolar", !depois.caixa && !depois.travado && depois.volta && depois.y === y0,
+      JSON.stringify({ ...depois, y0 }));
+  }
+  // uma caixa por cima da outra: o Esc fecha só a de cima, e a de baixo continua travando a página
+  await tk.evaluate(async (ui) => {
+    const U = await eval(ui);
+    window.__cxA = U.caixa({ titulo: "A de baixo", corpo: U.el("p", {}, "a de baixo"), acoes: [{ rotulo: "Ok", classe: "primario", valor: "a" }] });
+    await new Promise(r => setTimeout(r, 80));
+    window.__cxB = U.caixa({ titulo: "A de cima", corpo: U.el("p", {}, "a de cima"), acoes: [{ rotulo: "Sim", classe: "primario", valor: "b" }] });
+    await new Promise(r => setTimeout(r, 80));
+  }, ui);
+  await tk.keyboard.press("Escape");
+  await tk.waitForTimeout(150);
+  const umaSo = await tk.evaluate(() => ({ n: document.querySelectorAll(".fundo .caixa").length, titulo: (document.querySelector(".fundo .caixa h2") || {}).textContent,
+    travado: document.documentElement.classList.contains("travado") }));
+  ok("com uma caixa por cima de outra, o Esc fecha só a de cima e a de baixo segue travando a página", umaSo.n === 1 && umaSo.titulo === "A de baixo" && umaSo.travado,
+    JSON.stringify(umaSo));
+  await tk.keyboard.press("Escape");
+  await tk.waitForTimeout(150);
+  ok("e o segundo Esc fecha a de baixo e destrava", await tk.evaluate(() => !document.querySelector(".fundo .caixa") && !document.documentElement.classList.contains("travado")));
+  ok("no computador, a caixa que abre põe o cursor no primeiro campo (como antes)", await tk.evaluate(async () => {
+    const U = await import(location.origin + "/js/ui.js");
+    U.caixa({ titulo: "Um campo", corpo: U.el("input", { type: "text", class: "campo-teste" }), acoes: [{ rotulo: "Ok", classe: "primario", valor: 1 }] });
+    await new Promise(r => setTimeout(r, 120));
+    const noCampo = document.activeElement === document.querySelector(".campo-teste");
+    U.fecharCaixa();
+    return noCampo;
+  }));
+  await tk.evaluate(() => { document.body.style.paddingBottom = ""; });
+
+  // 2. a Análise da Avaliação não pula para o alto quando chega um lançamento
+  await tk.evaluate(() => { location.hash = "#/avaliacao?a=analise"; });
+  await tk.waitForTimeout(1500);
+  const yA = await tk.evaluate(() => { scrollTo(0, Math.round((document.documentElement.scrollHeight - innerHeight) / 2)); return Math.round(scrollY); });
+  await tk.evaluate(() => mkt.ev.forcarAviso());
+  await tk.waitForTimeout(700);
+  const yA2 = await tk.evaluate(() => Math.round(scrollY));
+  ok("a Análise da Avaliação fica onde a pessoa estava quando chega um lançamento (não pula para o alto)", yA > 100 && Math.abs(yA2 - yA) <= 2, `${yA} → ${yA2}`);
+
+  // 3. subindo com o Shift+Tab, o foco não fica atrás do topo preso no alto
+  await tk.evaluate(() => { location.hash = "#/preventivas?v=painel"; });
+  await tk.waitForTimeout(1500);
+  const escondidos = [];
+  const ultimo = await tk.evaluate(() => {
+    scrollTo(0, document.documentElement.scrollHeight);
+    const f = [...document.querySelectorAll("#tela button, #tela a[href], #tela input, #tela select")].filter(n => n.getClientRects().length && !n.disabled);
+    if (f.length) f[f.length - 1].focus();
+    return f.length;
+  });
+  for (let i = 0; i < Math.min(30, ultimo); i++) {
+    await tk.keyboard.press("Shift+Tab");
+    const r = await tk.evaluate(() => {
+      const a = document.activeElement;
+      if (!a || !a.closest("#tela")) return null;
+      const b = a.getBoundingClientRect();
+      if (!b.width || !b.height) return null;
+      const hit = document.elementFromPoint(b.left + Math.min(b.width / 2, 20), Math.max(0, b.top + Math.min(b.height / 2, 10)));
+      return hit && (hit === a || a.contains(hit) || hit.contains(a)) ? null : (a.textContent || a.className).trim().slice(0, 25) + " atrás de " + (hit ? hit.id || hit.className : "nada");
+    });
+    if (r) escondidos.push(r);
+  }
+  ok("subindo com o Shift+Tab, o foco não fica escondido atrás do topo", ultimo > 5 && !escondidos.length, escondidos.slice(0, 3).join("; "));
+  await tk.context().close();
+
+  // 4. no celular, a busca da Movimentação não pula enquanto se digita (a lista encolhe, a página ficava curta)
+  const tc = await (await nav.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage();
+  vigiarCSP(tc);
+  await tc.goto(site.endereco, { waitUntil: "networkidle" });
+  await entrarComo(tc, "Mateus");
+  await tc.evaluate(() => { location.hash = "#/movimentacoes?vista=lista"; });
+  await tc.waitForTimeout(1500);
+  // o campo no meio da tela, com a página rolada (a lista desta passada é comprida: os testes de cima lançaram várias)
+  const ini = await tc.evaluate(() => {
+    const n = document.querySelector("#tela input.busca");
+    if (!n) return null;
+    n.scrollIntoView({ block: "center" });
+    return { top: Math.round(n.getBoundingClientRect().top), y: Math.round(scrollY) };
+  });
+  if (ini && ini.y > 30) {
+    await tc.locator("#tela input.busca").tap();
+    for (const c of "zq9x") { await tc.keyboard.type(c); await tc.waitForTimeout(120); }
+    await tc.waitForTimeout(300);
+    const fim = await tc.evaluate(() => ({ top: Math.round(document.querySelector("#tela input.busca").getBoundingClientRect().top), y: Math.round(scrollY),
+      foco: document.activeElement === document.querySelector("#tela input.busca") }));
+    ok("no celular, a busca da Movimentação fica no lugar enquanto se digita e a lista encolhe", fim.foco && Math.abs(fim.top - ini.top) <= 4,
+      JSON.stringify({ ini, fim }));
+    for (let i = 0; i < 4; i++) await tc.keyboard.press("Backspace");
+  } else ok("a Movimentação tem a busca, no meio de uma página que rola", false, JSON.stringify(ini));
+  // no toque, os campos têm 16px (com menos, o iPhone dá zoom na página ao tocar no campo) e a caixa que abre não põe o
+  // cursor no campo de digitar (o teclado abria sozinho e cobria a caixa); no computador, o cursor vai para o campo
+  ok("no celular, os campos de digitar têm 16px (o iPhone não dá zoom ao tocar)", await tc.evaluate(() =>
+    parseFloat(getComputedStyle(document.querySelector("#tela input.busca")).fontSize) >= 16));
+  const focoNaCaixa = async (pg) => pg.evaluate(async () => {
+    const U = await import(location.origin + "/js/ui.js");
+    U.caixa({ titulo: "Um campo", corpo: U.el("input", { type: "text", class: "campo-teste" }), acoes: [{ rotulo: "Ok", classe: "primario", valor: 1 }] });
+    await new Promise(r => setTimeout(r, 120));
+    const a = document.activeElement, r = a === document.querySelector(".campo-teste") ? "campo" : a && a.classList.contains("caixa") ? "caixa" : a && a.tagName;
+    U.fecharCaixa();
+    return r;
+  });
+  ok("no celular, a caixa que abre não põe o cursor no campo (o teclado não abre sozinho)", await focoNaCaixa(tc) === "caixa");
+
+  // 5. o painel de OS no celular: tocar num filtro não joga a página para o alto
+  await tc.evaluate(() => { location.hash = "#/os?aba=executantes"; });
+  await tc.waitForTimeout(3500);
+  const filtro = await tc.evaluate(() => {
+    const host = [...document.querySelectorAll("#tela *")].find(x => x.shadowRoot);
+    if (!host) return null;
+    const b = [...host.shadowRoot.querySelectorAll("button[aria-pressed]")].find(x => x.getClientRects().length && x.closest(".vista"));
+    if (!b) return null;
+    b.dataset.filtroTeste = "1";
+    b.scrollIntoView({ block: "center" });
+    return { y: Math.round(scrollY), max: document.documentElement.scrollHeight - innerHeight };
+  });
+  if (filtro && filtro.y > 50) {
+    await tc.locator('[data-filtro-teste="1"]').tap();
+    await tc.waitForTimeout(700);
+    const y2 = await tc.evaluate(() => Math.round(scrollY));
+    ok("no celular, tocar num filtro do painel de OS deixa a página onde estava", Math.abs(y2 - filtro.y) <= 2, `${filtro.y} → ${y2}`);
+  } else ok("o painel de OS no celular tem um filtro no meio da página para tocar", false, JSON.stringify(filtro));
+  await tc.context().close();
+
+  // 6. o painel de OS no computador: o brilho do esqueleto não passa pela linha dos títulos, e o detalhe trava a página
+  const to = await (await nav.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
+  vigiarCSP(to);
+  await to.goto(site.endereco, { waitUntil: "networkidle" });
+  await entrarComo(to, "Mateus");
+  await to.evaluate(() => { location.hash = "#/os?aba=frotas"; });
+  await to.waitForTimeout(3500);
+  const cab = await to.evaluate(() => {
+    const host = [...document.querySelectorAll("#tela *")].find(x => x.shadowRoot);
+    const esq = host && host.shadowRoot.querySelector(".bt-cab button.esq");
+    const outro = host && [...host.shadowRoot.querySelectorAll(".bt-cab button:not(.esq)")].find(b => b.getClientRects().length);
+    if (!esq || !outro) return null;
+    outro.scrollIntoView({ block: "center" });
+    const r = outro.getBoundingClientRect();
+    let hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    while (hit && hit.shadowRoot) { const h2 = hit.shadowRoot.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (!h2 || h2 === hit) break; hit = h2; }
+    return { depois: getComputedStyle(esq, "::after").content, acerta: hit === outro };
+  });
+  ok("a coluna Frota da tabela de frotas não leva o brilho do esqueleto (e os outros títulos recebem o clique)", !!cab && cab.depois === "none" && cab.acerta, JSON.stringify(cab));
+  await irAba(to, "carteira");
+  await to.waitForTimeout(800);
+  const abriu = await to.evaluate(() => {
+    const host = [...document.querySelectorAll("#tela *")].find(x => x.shadowRoot);
+    const td = host && host.shadowRoot.querySelector("#carteira tbody tr td:nth-child(3)");
+    if (!td) return false;
+    td.click();
+    const d = host.shadowRoot.querySelector("#detalhe");
+    return !!d && !d.hidden;
+  });
+  if (abriu) {
+    ok("com o detalhe da OS aberto, a página de trás fica parada", await to.evaluate(() => document.documentElement.style.overflow === "hidden"));
+    await to.keyboard.press("Escape");
+    await to.waitForTimeout(150);
+    ok("e fechar o detalhe destrava a página", await to.evaluate(() => document.documentElement.style.overflow === ""));
+  } else ok("a Carteira de OS tem uma linha que abre o detalhe", false);
+  await to.context().close();
+}
+
 // ── a versão nova avisa sem trocar de tela (09/12/2026) ─────────────────────
 // Quem fica numa tela só (o painel de OS, trocando de aba lá dentro) não trocava de tela no menu e seguia com o código
 // velho: a folha da carteira saiu antiga depois de publicada a nova. O site confere a versão também a cada 5 minutos e

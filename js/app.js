@@ -221,7 +221,9 @@ function pintarMenu(id) {
   limpar(nav);
   if (!pessoas.quem()) return;
   const todas = telasDoMenu();
-  const naBarra = TELA_PEQUENA.matches && todas.length > 5 ? todas.filter(t => t.celular) : todas;
+  // Cinco lugares: com mais telas que isso, as do dia (`celular`) até quatro, e o Mais no quinto (16/12/2026: com
+  // as Inspeções, a oficina tinha cinco do dia, e a barra passava da tela)
+  const naBarra = TELA_PEQUENA.matches && todas.length > 5 ? todas.filter(t => t.celular).slice(0, 4) : todas;
   const resto = todas.filter(t => !naBarra.includes(t));
   let grupoAtual = null;
   for (const t of naBarra) {

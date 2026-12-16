@@ -728,56 +728,89 @@ sua conta (escolha do Mateus):
 - A planilha (a aba Preventivas do mês, em Importar) não mexe na inspeção da
   mesma frota.
 
-### Desde 15/12/2026: as Inspeções de frota — o checklist, o tratamento do PCM e o relatório em PDF
+### Desde 15/12/2026: as Inspeções de frota — a inspeção livre, a programação do mês, o tratamento do PCM e o relatório em PDF
 
 **Não confundir com as inspeções do mês** (acima): aquelas são itens do plano de
-preventivas, na fita. Estas são a inspeção técnica feita na frota, componente
-por componente, com fotos — o que antes era um formulário em PDF. Moram nas
-tabelas próprias do `sql/09_inspecoes.sql`, fora da fita, e as fotos e os PDFs
-no bucket privado `inspecoes` (nunca dentro do banco).
+preventivas, na fita — e são a **programação** destas. Estas são a inspeção
+técnica feita na frota, com fotos — o que antes era um formulário em PDF. Moram
+nas tabelas próprias do `sql/09_inspecoes.sql` e do `sql/10_inspecao_livre.sql`,
+fora da fita, e as fotos e os PDFs no bucket privado `inspecoes` (nunca dentro
+do banco).
 
-**Quem vê o quê.** O papel novo **inspetor** abre, preenche e conclui as
-próprias inspeções e lê todas (não lê a fita nem a equipe; o menu dele só tem
-as Inspeções). O **PCM** faz o mesmo e ainda trata as irregularidades e pede as
-versões novas do relatório. A marca **`inspecoes_admin`** (em `pessoas`) cuida
-do checklist. Operação e consulta não veem. O menu só mostra as Inspeções
-quando o banco responde `ve_inspecoes()` — antes do 09 rodar no projeto, nada
-aparece.
+**Quem vê o quê.** O papel **inspetor** abre, preenche e conclui as próprias
+inspeções e lê todas (não lê a fita nem a equipe; o menu dele só tem as
+Inspeções); da fita, só o plano das inspeções, pela função
+`programacao_inspecoes()`. O **PCM** faz o mesmo, programa as inspeções do mês
+(na aba Preventivas), trata as irregularidades e pede as versões novas do
+relatório. A marca **`inspecoes_admin`** (em `pessoas`) cuida do checklist e de
+nada mais — nem tratamento, nem fita, nem equipe, nem painel de OS: o acesso
+pensado para o David é inspetor com a marca. Operação e consulta não veem. O
+menu só mostra as Inspeções quando o banco responde `ve_inspecoes()` — antes do
+09 rodar no projeto, nada aparece.
 
-**A inspeção** (aba *Nova inspeção*, pensada para o tablet no pátio):
+**As abas**: Início, Histórico, Tratamento PCM e Indicadores (do PCM) e
+Checklist (de quem tem a marca).
 
-- A frota vem da lista junta (a da fita com o cadastro antigo de veículos, com
-  o tipo); frota fora da lista pode ser digitada e fica marcada para o PCM ver.
-- Cada componente tem quatro estados: **OK**, **Irregularidade** (descrição,
-  prioridade 1, 2 ou 3, observação técnica e fotos), **Não se aplica** (pede a
-  justificativa) e **Não inspecionado**. *Adicionar irregularidade* registra o
-  que não está no checklist; vai para a mesma fila do PCM.
-- O rascunho fica guardado no aparelho e sobe para o banco quando há sinal (o
-  alto da tela diz "Tudo no banco" ou quantas mudanças faltam subir). Ninguém
-  mexe no rascunho de outro; os outros só leem o que já subiu.
-- A **Conferência** mostra as contas antes de concluir. Concluir pede os
-  componentes obrigatórios respondidos (o N/A com justificativa) e cada
-  irregularidade com descrição e prioridade; irregularidade nunca impede
-  concluir. Concluída, a inspeção ganha o número do banco (`INS-2026-0001`) e
-  não muda mais.
+**O Início** junta o que o inspetor precisa para trabalhar: começar, os
+rascunhos dele e a **programação do mês** — a mesma lista da aba Preventivas
+(troca Inspeções), lida da fita e não copiada: a frota, a data prevista, a
+situação da programação (Pendente, Em andamento, Concluída, Atrasada,
+Reprogramada, com a data de antes), o inspetor, a data efetiva, as
+irregularidades e o PDF. *Começar* numa linha abre a inspeção já ligada àquela
+programação. A inspeção sem programação também vale: fica como **não programada
+(extraordinária)**, fora da conta do mês. Na aba Preventivas, cada inspeção do
+plano mostra o registro dela (a situação, o número, o inspetor, o dia, as
+irregularidades e o botão do relatório) e o alto do mês traz a conta.
+
+**A inspeção** (pensada para o tablet no pátio):
+
+- **Livre** (começa vazia) ou **com o checklist de referência** (os componentes
+  do cadastro aparecem no sistema deles, com as respostas rápidas OK,
+  Irregularidade e Não se aplica). Nada do checklist é obrigatório — e não é só
+  a tela que esconde: o banco deixou de exigir (o 10).
+- Cada **registro** é um componente que o inspetor olhou: o sistema e o
+  componente (escritos à vontade, com sugestões), a condição (OK ou
+  Irregularidade), a descrição, a prioridade e a observação técnica (na
+  irregularidade) e as fotos. Vários por sistema, tudo agrupado por sistema; um
+  registro aberto por vez — com 40 ou 50, a página continua curta.
+- O rascunho fica no aparelho na hora e sobe sozinho quando há sinal (o alto da
+  tela diz "Tudo no banco" ou quantas mudanças faltam subir); a foto entra na
+  fila e sobe depois, sem se perder nem se duplicar. Fechar o site e voltar
+  retoma do banco. Ninguém mexe no rascunho de outro.
+- A **Conferência** mostra as contas antes de concluir. Concluir pede pelo menos
+  um registro e cada irregularidade com descrição e prioridade; irregularidade
+  nunca impede concluir. Concluída, a inspeção ganha o número do banco
+  (`INS-2026-0001`) e não muda mais.
+- Concluída uma inspeção programada, o banco lança **um** "realizada" na fita
+  para aquele item do plano (origem `inspecao`, com o número), se ele ainda não
+  tiver baixa: a aba Preventivas se atualiza pelas regras de sempre. Nenhuma
+  preventiva é criada. O vínculo é o id do item do plano (`programacao_id`),
+  nunca "a frota e o mês": duas inspeções da mesma frota no mês vão cada uma
+  para a sua; uma programação tem no máximo uma inspeção (a descartada libera);
+  reprogramar a parada não mexe no vínculo.
 - Componentes avaliados e irregularidades são contas diferentes e nunca se
   misturam (um componente pode ter duas irregularidades).
 
-**O relatório em PDF** sai sozinho na conclusão (versão 1), desenhado no próprio
-aparelho (jsPDF do `vendor/`): capa com o logo, resumo executivo, o checklist
-completo (os OK também), as irregularidades com as fotos, o registro
-fotográfico e as considerações finais. Só o que foi registrado: nenhuma
-conclusão de segurança, diagnóstico ou recomendação a mais. Cada versão é uma
-linha em `inspecao_relatorios`; a que fica pronta nunca é reescrita. Se a
-geração falha (sem sinal, aba fechada), a inspeção continua concluída e a mesma
-versão tenta de novo — na ficha, no Histórico ou quando o inspetor volta ao
-site. Quando o PCM muda o tratamento, a ficha oferece a **versão nova**; as
-anteriores continuam guardadas. O título de um grupo do checklist nunca fica
-sozinho no pé de uma página.
+**O relatório em PDF** (o modelo corporativo, 16/12/2026) sai sozinho na
+conclusão (versão 1), desenhado no próprio aparelho (jsPDF do `vendor/`): fundo
+branco, a estrutura no azul da Makro, réguas cinza, o vermelho só na prioridade
+1 e nenhuma seção numerada. A identificação compacta (com a **programação mensal
+vinculada**, quando há), a síntese (componentes de um lado, irregularidades do
+outro), os registros sistema por sistema — os OK também — com as fotos ao lado
+do registro, o que ficou sem avaliação no checklist, o **acompanhamento do PCM**
+(só quando o PCM já registrou alguma coisa), o anexo só com as fotos que não
+couberam ao lado e as **considerações finais** como o inspetor escreveu. Só o
+que foi registrado: nenhuma conclusão de segurança, diagnóstico ou recomendação
+a mais. Título nunca sozinho no pé da página; serve para 3 registros e para 50.
+Cada versão é uma linha em `inspecao_relatorios`; a que fica pronta nunca é
+reescrita. Se a geração falha (sem sinal, aba fechada), a inspeção continua
+concluída e a mesma versão tenta de novo — na ficha, no Histórico ou quando o
+inspetor volta ao site. Quando o PCM muda o tratamento, a ficha oferece a
+**versão nova** (v2, v3…); as anteriores continuam guardadas.
 
-**O Histórico** (também o painel de relatórios): filtros de período, frota,
-situação, inspetor, prioridade e tratamento; *Ver* (o PDF na tela, pelo pdf.js)
-e *Baixar* em cada linha; a ficha da inspeção com tudo.
+**O Histórico** (também o painel de relatórios): a busca da frota e os filtros
+de período, situação, inspetor, programação, prioridade e tratamento; o PDF em
+cada linha (*Ver*, pelo pdf.js, e *Baixar*); a ficha da inspeção com tudo.
 
 **O Tratamento PCM**: a fila das irregularidades das inspeções concluídas, a P1
 primeiro. Situação (as sete: Aguardando análise, Em tratativa, Aguardando
@@ -789,23 +822,31 @@ irregularidade (o banco grava, com quem e quando). Se outra pessoa salvou
 enquanto a caixa estava aberta, o site não passa por cima: avisa e abre de novo
 com o que está no banco.
 
-**Os Indicadores** (PCM): inspeções concluídas, frotas, componentes avaliados,
-relatórios que não saíram, rascunhos parados; irregularidades registradas, P1,
-em aberto, concluídas, na próxima parada; por grupo, por situação e as frotas
+**Os Indicadores** (PCM): as contas vêm dos registros, sem contar nada duas
+vezes — inspeções concluídas (programadas e não programadas à parte), registros,
+irregularidades registradas, P1, em aberto, concluídas, na próxima parada; por
+sistema (o nome escrito de dois jeitos conta junto), por situação e as frotas
 com mais irregularidades em aberto.
 
-**O Checklist** (quem tem a marca): os 19 grupos do pedido como ponto de
-partida, com os componentes que estavam no relatório de referência (o grupo
-sem componente avisa que não aparece na inspeção). Renomear, mudar de ordem,
-tornar opcional, desativar e reativar — nada se apaga, e nome repetido no mesmo
-grupo é recusado. Mudar o checklist vale para as inspeções que começarem
-depois. O banco já tem o modelo por tipo de veículo (hoje, um só: Padrão).
+**O Checklist** (quem tem a marca): a referência das inspeções — nada nele é
+obrigatório. Criar, renomear, mudar de ordem (grupos e componentes), desativar e
+reativar, com a busca. Nome repetido no mesmo grupo o banco recusa; o mesmo nome
+em outro grupo aparece marcado ("repetido: também em …"). Nada se apaga, e a
+inspeção começada guarda a própria cópia: mudar o checklist vale para as que
+começarem depois.
 
 **Para ligar no projeto** (o site já publicado não mostra nada até isto):
-rodar o `sql/09_inspecoes.sql` no SQL Editor, cadastrar os inspetores com o
-papel `inspetor` e dar a marca `inspecoes_admin` a quem cuida do checklist (os
-comandos estão no começo do arquivo). **Ainda não feito:** trazer os relatórios
-antigos em PDF (fase 2, com uma tela para conferir antes de gravar).
+rodar no SQL Editor o `sql/09_inspecoes.sql` e **depois** o
+`sql/10_inspecao_livre.sql` (rodou o 09 de novo, rode o 10 depois dele);
+cadastrar os inspetores com o papel `inspetor` e dar a marca `inspecoes_admin` a
+quem cuida do checklist. Os comandos estão no começo dos arquivos — o do David
+no 10, com o e-mail de verdade dele, que nunca entra no repositório; ele mesmo
+cria a senha no site, em "Primeiro acesso da equipe". No projeto da Makro, o 09
+rodou em 15/12/2026 e o 10 em 16/12/2026 — as duas inspeções que já estavam lá
+ficaram iguais (a marca dos dados conferida antes e depois) — e o David foi
+cadastrado no mesmo dia. **Ainda não feito:**
+trazer os relatórios antigos em PDF (fase 2, com uma tela para conferir antes de
+gravar).
 
 ### Desde 05/11/2026: o painel de OS do Protheus, dentro do site — só para quem tem acesso
 
@@ -1321,8 +1362,8 @@ situação vai num **ponto colorido ao lado do rótulo** — ● Vencida, ● Ur
 - **âmbar**: para hoje, atenção
 - **verde**: feito, na meta
 - **magenta**: preventiva (a faixa fina na borda da linha e o ponto do selo)
-- **azul** (no escuro) ou **verde-petróleo** (no claro): só o botão principal
-  da tela, o item do menu em que se está e o que está marcado
+- **azul** (no escuro) ou o **azul-marinho da Makro** (no claro): só o botão
+  principal da tela, o item do menu em que se está e o que está marcado
 
 O que antes era colorido e deixou de ser, de propósito: os números grandes do
 Painel e dos indicadores (o ponto no título já diz se está mal), a data do
@@ -1335,11 +1376,12 @@ nada é: o vermelho só funciona como aviso se for raro.
 Os gráficos de Resultados usam cores de série, porque é preciso distinguir as
 linhas e barras. Passar o mouse mostra o valor.
 
-**O tema claro** (botão ◐ no alto) segue o jeito dos sistemas de manutenção
-como o Melvin: fundo cinza-azulado bem claro, cartão branco com sombra macia,
-texto grafite, a fonte Nunito (guardada no próprio site, em
-`vendor/fontes/`, com a licença livre OFL — funciona sem internet) e o
-verde-petróleo de destaque. É só o jeito: nada do código nem da marca deles.
+**O tema claro** é o padrão desde 21/10/2026 (o escuro fica no botão ◐ do
+alto). Começou no jeito dos sistemas de manutenção como o Melvin, ganhou a
+agenda em 23/10 e a identidade da Makro em 12/11 (o azul-marinho, o vermelho e
+a fonte Metropolis); desde a revisão visual de 16/12/2026 é um bloco só de
+cores no alto do `css/mkt.css` — a seção **Revisão visual (16/12/2026)**, mais
+abaixo, conta como ficou.
 
 ### Trabalhar neste aparelho, quando o banco não responde
 
@@ -2302,6 +2344,134 @@ travas existem de propósito — não tirar sem saber o porquê:
   `sql/05_endurecer.sql`: o que não conferia quem chama não se chama mais pela
   API.
 
+## Teclado e rolagem (16/12/2026)
+
+O Mateus achou defeitos de teclado e de rolagem em várias abas, no celular e no
+computador. Uma sonda passou em cada tela e aba, nos dois tamanhos: rolar até o
+meio e chegar um lançamento, digitar em cada campo, usar cada filtro, abrir a
+ficha e subir com o Shift+Tab. O que ela achou, e como ficou:
+
+- **A página pulava para o alto** quando a tela se refazia: a Análise da
+  Avaliação, quando chegava um lançamento, e o painel de OS no celular, ao tocar
+  num filtro (Dia, Pendentes, a versão da Auditoria). O redesenho esvazia a área
+  e mede os gráficos no meio; a página encolhia nessa hora e o navegador puxava
+  a rolagem. Agora a área segura a altura enquanto se refaz, e a rolagem fica.
+- **A busca pulava enquanto se digitava** (a Movimentação, no celular): a lista
+  encolhia, a página ficava mais curta que a rolagem e o campo descia para trás
+  do teclado. O `semPular` (`js/ui.js`) guarda embaixo o espaço que faltar.
+- **As fichas e caixas**: o Tab saía para a página de trás, o foco não voltava
+  para a linha que abriu a ficha, e a roda do mouse (ou o dedo) no fundo escuro
+  rolava a lista de trás. Agora o Tab roda dentro da caixa, o Esc fecha só a de
+  cima (uma confirmação por cima de uma ficha fechava as duas), o foco volta
+  para quem abriu e a página de trás fica parada (o `html.travado`; no detalhe
+  da OS, o painel faz o mesmo). No celular, a caixa não põe mais o cursor no
+  primeiro campo de digitar: o teclado abria junto e cobria metade dela.
+- **O foco escondido**: subindo com o Shift+Tab, o lugar com o foco ficava atrás
+  do topo preso no alto, do cabeçalho da tabela ou da barra de filtros do painel
+  de OS. A página agora desconta essas barras ao trazer o foco à vista.
+- **O iPhone dava zoom** ao tocar num campo com letra menor que 16 px, e a
+  página ficava ampliada e rolando para o lado depois de digitar. Na tela de
+  toque, os campos têm 16 px.
+- **O brilho do esqueleto** do painel de OS (o desenho cinza de quando abre)
+  também pegava a coluna Frota das tabelas de frotas e de executantes, que tem a
+  mesma classe: passava pela linha dos títulos sem parar e tomava o clique de
+  ordenar das outras colunas.
+- No celular estreito (360 px), os cinco lugares da barra de baixo passavam da
+  tela; agora encolhem.
+
+A sonda simula o celular no navegador do computador (a largura, o toque e a
+altura da janela); **não foi testado num aparelho de verdade**. O teclado do
+celular de verdade encolhe só a parte visível da página, o que o navegador do
+teste não faz — se algum defeito continuar no aparelho, vale dizer em qual tela
+e o que se fez antes.
+
+## Revisão visual (16/12/2026)
+
+O pedido do Mateus: menos poluição visual, mais clareza, mais consistência e
+melhor uso — sem mudar regra, conta, dado nem permissão. Antes de mexer, uma
+varredura passou nas 20 telas e abas em cinco tamanhos (1920×1080, 1366×768, o
+tablet deitado 1024×768 e em pé 768×1024, e o celular 390×844) e mediu a
+rolagem de lado, o que saía da tela, os alvos de toque, a letra miúda e a altura
+de cada botão; os PDFs foram baixados e olhados página a página. O que ela
+achou, e como ficou:
+
+- **As cores do claro estavam em três blocos**, um por cima do outro (o Melvin
+  de 21/10, a agenda de 23/10 e a identidade da Makro de 12/11), e a fonte do
+  texto dentro do painel de OS ainda era a Nunito do primeiro. Agora é **um
+  bloco só**, no alto do `css/mkt.css`: as superfícies (`--fundo`, `--papel`,
+  `--papel2`, `--papel3`, `--linha`, `--borda`), o texto (`--texto`, `--fraco`,
+  `--muito-fraco`), a marca (`--azul-makro`, `--marca`, `--marca-clara`), a
+  situação (`--ok` = sucesso, `--hoje` = atenção, `--vencida` = erro,
+  `--andando` = informação, cada uma com o `-fundo`), a prioridade (`--p1`,
+  `--p2`, `--p3`), as séries dos gráficos (`--s1` a `--s5`) e as medidas
+  (`--alt-controle`, `--alt-compacto`, `--alt-toque`, `--largura-max`). Cor ou
+  medida nova usa um desses nomes, não um código solto.
+- **O branco mandava na tela.** A página agora é cinza bem claro (#eaedf1), o
+  cartão é quase branco (#f9fafb) com borda suave e sombra quase nenhuma, e o
+  branco puro ficou para o que se preenche (campo e botão).
+- **Contraste.** O cinza de apoio dava 3,5:1, o verde 3,2:1, o âmbar 4,2:1 e o
+  vermelho #E4002A 4,2:1 na página — abaixo dos 4,5:1 da letra pequena. Todo
+  texto passa agora de 4,5:1 na página, no cartão e nos cinzas de dentro dele
+  (conta feita, não no olho). O vermelho do texto de alerta é o institucional
+  um pouco mais escuro (#D10028); o #E4002A continua no logo e nas marcas de
+  alerta dos gráficos do painel de OS.
+- **Catorze alturas de botão**, de 21 a 41 px. Agora são três: o controle de
+  sempre (botão, campo, select: 36 px), o pequeno das listas (28 px) e, na tela
+  de toque, todo alvo com 40 px — antes só o topo, a Avaliação, as caixas e o
+  painel de OS tinham. A letra não diminuiu em lugar nenhum.
+- **No tablet** (768 e 1024 px), a lista das Preventivas punha o "Falta a
+  operação dizer…" por cima dos botões. Entre o celular e a tela larga a linha
+  vai em dois andares (no alto o passo, a frota, o vencimento e os botões;
+  embaixo, o que falta), pela largura da própria lista.
+- **No celular**, o voltar do alto cortava a palavra no meio da letra ("‹
+  Avaliaçã"): agora cabe inteiro e, se não couber, termina em reticências. A
+  OS Makro ganhou o título na tela, como as outras.
+- **Em 1920 px**, o conteúdo ficava encostado à esquerda e sobrava uma faixa
+  vazia à direita: agora vai ao centro (até 1600 px), e o topo acompanha.
+- **Inspeções**: o "Começar" cheio em cada linha da programação pesava a lista;
+  é contornado. O cheio ficou para a "Nova inspeção" e o "Continuar".
+
+**Os pontos de quebra**, para o que vier: o quadro da página muda em três
+lugares — até 860 px a barra do menu vai para baixo e o título vem para a tela;
+até 1100 px as grades de duas colunas viram uma; acima de 1600 px mais o menu,
+o conteúdo vai ao centro. O tamanho do alvo é pelo jeito de apontar (`pointer:
+coarse`, o dedo), não pela largura. Lista e grade nova se arrumam pela largura
+**delas** (`@container`, como a programação das Inspeções e a lista das
+Preventivas), não da janela: com o menu aberto ou recolhido, a conta é a mesma.
+As quebras antigas de cada tela ficaram como estavam (a varredura não achou
+defeito nelas).
+
+**Os PDFs.** O da inspeção já estava no modelo corporativo. Nos do painel de OS:
+
+- **O relatório gerencial saía com quatro gráficos vazios** (Entradas e saídas,
+  Novas e encerradas, Saldo da carteira e Encerradas ÷ novas): moram no "Mais
+  análises" e nos Detalhes, fechados, e o desenho da imagem pula o que não está
+  à vista. Enquanto as imagens se montam, tudo fica aberto; depois, cada seção
+  volta a como a pessoa deixou. A imagem que quase
+  cabe no resto da folha encolhe um pouco (até 85%) em vez de deixar meia
+  página em branco, e as imagens saem com o cartão branco e sem sombra (a folha
+  é branca).
+- **As faixas azul-escuras** (a situação na carteira, a frota na conferência, o
+  executante na programação) viraram uma faixa clara com o texto em
+  azul-marinho, a mesma nas três folhas (`FAIXA_PDF`); na programação, um fio
+  azul à esquerda separa a pessoa da frota. A cor ficou só onde informa: a
+  situação, a OS velha, o sinal de serviço feito, o "sem executante".
+- **A aderência à programação** (Indicadores) tinha duas cores e nenhuma
+  legenda: ganhou a legenda, como os outros gráficos de duas cores.
+- **Na carteira**, "Aguardando" quebrava em "Aguardand/o", a data em "21/09/2 6"
+  e o título em "Progra m.": as colunas ganharam a largura delas.
+- Nada saiu de nenhuma folha: as mesmas colunas, as mesmas linhas, a mesma
+  descrição.
+
+A folha de pendências da oficina (`js/tela/imprimir.js`) é das telas que só
+aparecem com `?oficina=1` e não entrou na revisão.
+
+**O que foi conferido e o que não foi.** A varredura dos cinco tamanhos foi
+refeita depois das mudanças, e a bateria inteira de testes passou (os números
+estão no relatório da entrega). Tudo foi no navegador do computador simulando
+cada tamanho e o toque — **nenhuma tela foi validada num aparelho de verdade**
+(tablet ou celular). Os gráficos do painel de OS não mudaram de cor.
+
 ---
 
 ## Os arquivos
@@ -2310,7 +2480,7 @@ travas existem de propósito — não tirar sem saber o porquê:
 |---|---|
 | `index.html` | a casca: topo, navegação, `<main>`. Nenhuma lógica. |
 | `css/mkt.css` | estilo único, celular primeiro, claro e escuro |
-| `vendor/fontes/` | a Metropolis, fonte da marca (livre, `Metropolis-LICENCA.txt`), e a Nunito antiga (OFL, `Nunito-OFL.txt`) |
+| `vendor/fontes/` | a Metropolis, fonte da marca (livre, `Metropolis-LICENCA.txt`), e a Nunito antiga (OFL, `Nunito-OFL.txt`), sem uso desde 16/12/2026 |
 | `img/makro.svg`, `img/makro-branco.svg`, `logo.svg` | o logo da Makro (azul, branco para o menu) e o ícone do site, tirados dos vetores oficiais |
 | `js/app.js` | carrega a fita, escolhe a tela, cuida do aviso de backup |
 | `js/eventos.js` | **a única porta de escrita**: `aplicar`, `reconstruir`, `conferir` |

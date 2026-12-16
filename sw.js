@@ -7,14 +7,13 @@
 // A estratégia é rede primeiro, cache como rede reserva: assim uma versão nova
 // do site chega sem precisar de truque, e a falta de rede não trava nada.
 
-const VERSAO = "mkt-v100";
+const VERSAO = "mkt-v103";
 const ARQUIVOS = [
   "./",
   "./index.html",
   "./manifest.json",
   "./css/mkt.css",
   "./vendor/xlsx.mini.min.js",
-  "./vendor/fontes/nunito-latin.woff2",
   // a identidade da Makro (12/11/2026): a fonte Metropolis e o logo
   "./vendor/fontes/metropolis-400.woff2",
   "./vendor/fontes/metropolis-500.woff2",
@@ -88,12 +87,14 @@ const ARQUIVOS = [
   // as inspeções (15/12/2026, sql/09_inspecoes.sql): o inspetor preenche sem sinal, então a tela tem de abrir sem rede
   "./css/inspecoes.css",
   "./js/tela/inspecoes.js",
+  "./js/tela/insp_editor.js",
   "./js/tela/insp_historico.js",
   "./js/tela/insp_pcm.js",
   "./js/inspecoes/regras.js",
   "./js/inspecoes/local.js",
   "./js/inspecoes/fotos.js",
   "./js/inspecoes/banco.js",
+  "./js/inspecoes/programacao.js",
   "./js/inspecoes/relatorio.js",
   "./vendor/d3.min.js",
   "./vendor/jspdf.umd.min.js",

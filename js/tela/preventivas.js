@@ -27,6 +27,7 @@ import { copiar } from "./contexto.js";
 import { normalizarOSLista } from "../importar.js";
 import { cartaoGrafico, graficoBarras, graficoColunas, graficoLinhas, graficoRosca } from "../graficos.js";
 import { listaDecisoes } from "./decidir.js";
+import * as PI from "../inspecoes/programacao.js";
 import { conciliacao, descrever as descreverLigacao, eventosDaConciliacao } from "../vinculo.js";
 import { OFICINA } from "../foco.js";
 import { calendarioMes, agenda, cartaoTrilho, itemAgenda, anel, diaPorExtenso } from "./calendario.js";
@@ -604,8 +605,12 @@ export function linhaMudanca(m, comFrota = false) {
   const e = m.e;
   const [rot, cor] = TIPO_MUDANCA[m.tipo] || ["Mudança", ""];
   const quando = new Date(e.ts);
+  // o dia no horário daqui, como a hora ao lado (16/12/2026: o dia vinha do UTC, e depois das 21h saía o de amanhã)
+  const dois = n => String(n).padStart(2, "0");
+  const dia = Number.isFinite(quando.getTime())
+    ? `${quando.getFullYear()}-${dois(quando.getMonth() + 1)}-${dois(quando.getDate())}` : String(e.ts || "").slice(0, 10);
   return el("div", { class: "evento mudanca" },
-    el("div", { class: "qdo" }, brCurto(e.ts.slice(0, 10)),
+    el("div", { class: "qdo" }, brCurto(dia),
       el("small", {}, quando.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }))),
     el("div", { class: "oq" },
       chip(rot, "tipo-mud " + cor), " ",
@@ -640,6 +645,7 @@ export async function abrirFichaPrev(id, ctx) {
       linha("Frota", p.frota),
       linha("Equipamento", [p.equipamento, p.local].filter(Boolean).join(" · ")),
       linha(M.ehInspecao(p) ? "Inspeção" : "Preventivas", p.plano ? `${p.plano}${p.qtd > 1 ? ` (${p.qtd})` : ""}` : null),
+      M.ehInspecao(p) && !p.excluida && pessoas.papel() === "pcm" ? linha("Registro da inspeção", registroNaFicha(p, ref, ctx)) : null,
       linha("Vencimento (plano)", p.vence ? br(p.vence) : null),
       linha("Prazo do Service", p.prazo_service ? br(p.prazo_service) : p.prazo_service_texto),
       linha("Liberação (operação)", p.disponivel_agora ? "agora" : (p.disponivel_em ? br(p.disponivel_em) : null)),
@@ -866,7 +872,69 @@ function mudancasDaLinha(p) {
   return pecas.length ? el("div", { class: "pv-muds" }, pecas) : null;
 }
 
-function linhaPrev(p, ref, ctx, sug = "", sel = null) {
+// ── o registro das inspeções do mês (16/12/2026, pedido do Mateus) ─────────
+// Na troca Inspeções, cada inspeção do plano vem com a inspeção registrada no módulo Inspeções (sql/10): a situação
+// da programação, o inspetor, o dia feito, as irregularidades e o relatório. As contas são as de
+// js/inspecoes/programacao.js, as mesmas do Início das Inspeções: uma lista só (o plano), sem cópia. Só o PCM lê o
+// registro (a operação não vê as inspeções).
+const CHIP_SITUACAO = { "Pendente": "", "Em andamento": "andando", "Concluída": "ok", "Atrasada": "vencida", "Reprogramada": "hoje", "Cancelada": "cancelada" };
+const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+const registroInsp = { lista: null, em: 0, buscando: null };
+
+/** As inspeções do módulo que a programação usa, da última busca (null antes da primeira, e para quem não é do PCM).
+ *  Busca de novo depois de um minuto; a resposta chama `aoChegar` (a tela repinta). */
+function registrosDasInspecoes(aoChegar) {
+  if (pessoas.papel() !== "pcm") return null;
+  if (!registroInsp.buscando && Date.now() - registroInsp.em > 60e3) {
+    registroInsp.buscando = import("../inspecoes/banco.js")
+      .then(B => B.inspecoesParaProgramacao())
+      .then(l => { registroInsp.lista = l; }, () => {})
+      .finally(() => { registroInsp.em = Date.now(); registroInsp.buscando = null; if (aoChegar) aoChegar(); });
+  }
+  return registroInsp.lista;
+}
+
+/** A situação de uma inspeção do plano e a inspeção registrada (`l`: uma linha de `PI.programacaoDoMes`). */
+function registroDaInspecao(l, ctx, { ficha = false } = {}) {
+  const i = l.inspecao;
+  const irr = i ? (Number(i.irr_checklist) || 0) + (Number(i.irr_adicionais) || 0) : 0;
+  const p1 = i ? Number(i.irr_p1) || 0 : 0;
+  const detalhe = i ? [i.numero || "rascunho", i.inspetor, l.efetiva ? `feita ${brCurto(l.efetiva)}` : "",
+    irr ? plural(irr, "irregularidade", "irregularidades") : i.situacao === "concluida" ? "nenhuma irregularidade" : ""].filter(Boolean).join(" · ")
+    : l.semRegistro ? "baixa dada sem o registro da inspeção" : ficha ? "nenhuma inspeção registrada para esta programação" : "";
+  return el("div", { class: "pv-insp" },
+    chip(l.situacao, CHIP_SITUACAO[l.situacao] || ""),
+    detalhe ? el("span", { class: i ? "" : "seg" }, detalhe) : null,
+    p1 ? chip(`${p1} P1`, "p1") : null,
+    i ? el("button", { type: "button", class: "mini", title: i.situacao === "concluida" ? "A inspeção, com o relatório" : "A inspeção em andamento",
+      onclick: e => { e.stopPropagation(); if (ficha) fecharCaixa(); if (ctx) ctx.ir("inspecoes", "i=" + i.id); } },
+    i.situacao === "concluida" ? "Relatório" : "Ver") : null);
+}
+
+/** Na ficha: o registro da inspeção, buscado na hora. */
+function registroNaFicha(p, ref, ctx) {
+  const alvo = el("span", { class: "nada" }, "procurando…");
+  import("../inspecoes/banco.js").then(B => B.inspecoesParaProgramacao()).then(lista => {
+    const l = { p, ...PI.situacaoDe(p, PI.inspecoesPorProgramacao(lista).get(p.id) || null, ref) };
+    alvo.replaceWith(registroDaInspecao(l, ctx, { ficha: true }));
+  }, () => { alvo.textContent = "o registro das inspeções não abriu agora"; });
+  return alvo;
+}
+
+/** A conta do mês, a mesma do Início das Inspeções: cada programação numa situação; as não programadas à parte. */
+function resumoDasInspecoes(prog, ctx) {
+  const c = prog.conta;
+  const ordem = [["Concluída", "concluída", "concluídas"], ["Em andamento", "em andamento", "em andamento"], ["Atrasada", "atrasada", "atrasadas"],
+    ["Reprogramada", "reprogramada", "reprogramadas"], ["Pendente", "pendente", "pendentes"]];
+  const np = prog.naoProgramadas.length;
+  return el("div", { class: "pv-insp-mes" },
+    el("span", {}, el("b", {}, "As inspeções do mês: "),
+      ordem.filter(([k]) => c[k]).map(([k, um, v]) => `${c[k]} ${c[k] === 1 ? um : v}`).join(" · ") || "nenhuma programada",
+      np ? el("span", { class: "seg" }, ` · ${plural(np, "feita sem programação", "feitas sem programação")}, fora da conta`) : null),
+    el("button", { type: "button", class: "mini", onclick: () => ctx.ir("inspecoes", "a=inicio") }, "Abrir nas Inspeções"));
+}
+
+function linhaPrev(p, ref, ctx, sug = "", sel = null, reg = null) {
   const t = textoPasso(p, ref);
   const venc = M.preventivaVencida(p, ref);
   const lim = M.venceEfetivo(p);
@@ -885,7 +953,8 @@ function linhaPrev(p, ref, ctx, sug = "", sel = null) {
       el("span", {}, [p.plano || M.nomeDoPlano(p), p.qtd > 1 ? `${p.qtd}×` : "", p.onde_fazer === "Terceiro" ? "terceiro" : ""].filter(Boolean).join(" · "))),
     el("div", { class: "pv-venc" + (venc ? " venceu" : "") + (lim ? "" : " sem"), title: lim ? "" : "Sem vencimento no plano" }, lim ? `${venc ? "venceu" : "vence"} ${brCurto(lim)}` : "—"),
     el("div", { class: "pv-falta" }, el("span", { class: "pv-txt" }, t.texto),
-      datas && t.passo !== "liberar" ? el("span", { class: "pv-datas" }, datas) : null, mudancasDaLinha(p)),
+      datas && t.passo !== "liberar" ? el("span", { class: "pv-datas" }, datas) : null, mudancasDaLinha(p),
+      reg ? registroDaInspecao(reg, ctx) : null),
     el("div", { class: "pv-acoes", onclick: e => e.stopPropagation() }, botaoPasso(p, ref, sug), botaoJaFeita(p), botaoMais("preventiva", p.id, ctx)));
 }
 
@@ -918,7 +987,7 @@ function quadroPassos(plano, ref, atual, ir) {
 
 /** A lista do mês, por passo, na ordem do fluxo. Dentro do passo, o que está
  *  com problema primeiro, depois o que vence antes. */
-function listaPrev(itens, ref, ctx, { agrupar = true, sel = null } = {}) {
+function listaPrev(itens, ref, ctx, { agrupar = true, sel = null, reg = null } = {}) {
   const sug = sugestoesDeParada(itens, ref);
   const ordem = (a, b) => M.passoAtrasado(b, ref) - M.passoAtrasado(a, ref) ||
     String(M.venceEfetivo(a) || "9").localeCompare(String(M.venceEfetivo(b) || "9")) || natural(a.frota, b.frota);
@@ -945,7 +1014,7 @@ function listaPrev(itens, ref, ctx, { agrupar = true, sel = null } = {}) {
       onclick: () => sel.marcar(todos, !todos.every(id => sel.set.has(id))) },
       todos.every(id => sel.set.has(id)) ? "Desmarcar" : `Marcar as ${todos.length}`)) : null;
   return el("div", { class: "pv-lista" + (sel ? " com-sel" : "") }, topo, grupos.flatMap(g => [agrupar ? cab(g) : null,
-    ...g.itens.map(p => linhaPrev(p, ref, ctx, sug.get(p.id) || "", sel))].filter(Boolean)));
+    ...g.itens.map(p => linhaPrev(p, ref, ctx, sug.get(p.id) || "", sel, reg ? reg.get(p.id) || null : null))].filter(Boolean)));
 }
 
 /** O passo a passo da ficha: cada passo com a sua data. */
@@ -1131,6 +1200,11 @@ export async function montar(raiz, ctx, params = new URLSearchParams()) {
       el("div", { class: "k-val" }, String(val)),
       det ? el("div", { class: "k-det" }, det) : null);
 
+  // o registro das inspeções (o módulo Inspeções) é buscado de novo cada vez que a tela abre, e depois de um minuto
+  let vivo = true;
+  const repintar = () => { if (vivo) pintar(); };
+  registroInsp.em = 0;
+
   function pintar() {
     limpar(corpo);
     const ref = M.hoje();
@@ -1164,6 +1238,11 @@ export async function montar(raiz, ctx, params = new URLSearchParams()) {
 
     // ── a linha do mês, no lugar das oito caixas (que continuam no Painel)
     corpo.append(linhaDoMes(r, estado.mes, ref, plano.filter(p => p.adiada && M.preventivaVencida(p, ref)).length));
+    // ── as inspeções: a situação de cada uma no módulo Inspeções (o PCM; as mesmas contas do Início de lá)
+    const regs = insp() ? registrosDasInspecoes(repintar) : null;
+    const progInsp = regs ? PI.programacaoDoMes(todas, regs, estado.mes, ref) : null;
+    const regPorId = progInsp ? new Map(progInsp.linhas.map(l => [l.p.id, l])) : null;
+    if (progInsp) corpo.append(resumoDasInspecoes(progInsp, ctx));
 
     // ── o que dá para ligar à Programação (o que existia antes da ligação)
     if (OFICINA && !insp() && pessoas.pode("parada")) {
@@ -1208,7 +1287,7 @@ export async function montar(raiz, ctx, params = new URLSearchParams()) {
     for (const id of [...sel.set]) if (!naTela.has(id)) sel.set.delete(id);
     const comSel = naTela.size > 0 && LOTES.some(l => pessoas.pode(l.pode));
     if (comSel) { corpo.append(barraSel); pintarBarra(); }
-    corpo.append(visiveis.length ? listaPrev(visiveis, ref, ctx, { agrupar: !estado.passo || estado.passo === "livre", sel: comSel ? sel : null })
+    corpo.append(visiveis.length ? listaPrev(visiveis, ref, ctx, { agrupar: !estado.passo || estado.passo === "livre", sel: comSel ? sel : null, reg: regPorId })
       : vazio(estado.passo === "livre" ? "Nenhuma frota liberada agora."
         : estado.passo ? `Nenhuma frota no passo ${(x || {}).nome || NOME_PASSO[estado.passo] || ""}.` : "Nada com esta busca."));
 
@@ -1542,5 +1621,6 @@ export async function montar(raiz, ctx, params = new URLSearchParams()) {
   }
 
   pintar();
-  return { desmontar: ev.ouvir(pintar) };
+  const pararDeOuvir = ev.ouvir(pintar);
+  return { desmontar: () => { vivo = false; pararDeOuvir(); } };
 }

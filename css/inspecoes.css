@@ -1,8 +1,8 @@
-/* As inspeções (15/12/2026, js/tela/inspecoes.js, insp_historico.js e insp_pcm.js).
-   Tablet primeiro: o inspetor preenche em pé, no pátio, com o dedo. As três respostas de cada componente são
-   botões grandes (48 px), o que a resposta pede abre logo embaixo, e o alto do rascunho fica preso na tela
-   (o andamento e se está tudo no banco). Só as cores do site (css/mkt.css), nos dois temas. O :hover fica dentro
-   de @media (hover: hover): no tablet ele prendia no último lugar tocado. */
+/* As inspeções (15/12/2026, js/tela/inspecoes.js, insp_editor.js, insp_historico.js e insp_pcm.js).
+   Tablet primeiro: o inspetor registra em pé, no pátio, com o dedo. Os registros por sistema, um aberto por vez; as
+   condições e as prioridades em botões grandes (48 px); o alto do rascunho preso em cima (a frota e se está tudo no
+   banco) e a barra do Novo registro presa embaixo. Só as cores do site (css/mkt.css), nos dois temas. O :hover fica
+   dentro de @media (hover: hover): no tablet ele prendia no último lugar tocado. Toda classe começa com insp-. */
 
 .insp { --insp-toque: 44px; }
 .insp-abas { margin: 6px 0 16px; }
@@ -15,6 +15,8 @@
 .insp-bloco { background: var(--papel); border: 1px solid var(--linha); border-radius: var(--raio); padding: 14px 16px; margin: 0 0 14px;
   box-shadow: var(--sombra-cartao, none); }
 .insp-h2 { font-size: 14.5px; font-weight: 700; margin: 0 0 10px; color: var(--texto); display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.insp-h3 { font-size: 13.5px; font-weight: 700; margin: 16px 0 8px; }
+.insp-titulo { font-family: var(--fonte-marca, inherit); font-size: 21px; font-weight: 750; margin: 2px 0 12px; }
 .insp-nota { color: var(--muito-fraco); font-size: 12.5px; line-height: 1.45; margin: 4px 0 10px; }
 .insp-fraco { color: var(--fraco); }
 .insp-ok { background: var(--ok-fundo); border: 1px solid var(--linha); border-left: 3px solid var(--ok); border-radius: var(--raio);
@@ -29,8 +31,12 @@
 button.insp-link { border: 0; background: transparent; color: var(--marca); padding: 2px 0; text-decoration: underline;
   text-underline-offset: 2px; white-space: normal; text-align: left; font-size: 13.5px; }
 .insp-destaque { outline: 3px solid var(--marca); outline-offset: 2px; transition: outline-color .6s; }
+.insp .kpi .k-rot { font-size: 12.5px; font-weight: 650; letter-spacing: 0; text-transform: none; color: var(--fraco); }
+button.primario.insp-grande { min-height: 50px; padding: 12px 24px; font-size: 15.5px; }
 
-/* ── a aba Nova inspeção ── */
+/* ── o Início ── */
+.insp-comecar { display: flex; align-items: center; gap: 10px 16px; flex-wrap: wrap; margin: 0 0 14px; }
+.insp-comecar .insp-nota { flex: 1 1 280px; margin: 0; }
 .insp-cartoes { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
 .insp-cartao { display: flex; flex-direction: column; align-items: stretch; gap: 6px; text-align: left; white-space: normal;
   padding: 12px 14px; border-radius: var(--raio); background: var(--papel2); border: 1px solid var(--linha); min-height: 120px; }
@@ -38,53 +44,121 @@ button.insp-link { border: 0; background: transparent; color: var(--marca); padd
 .insp-cartao-sub { font-size: 12.5px; color: var(--fraco); }
 .insp-cartao-pe { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 12px; color: var(--fraco); }
 .insp-cartao-acao { margin-top: auto; color: var(--marca); font-weight: 650; font-size: 13.5px; }
-.insp-progresso { height: 6px; border-radius: 99px; background: var(--papel3); overflow: hidden; }
-.insp-progresso > span { display: block; height: 100%; background: var(--marca); border-radius: 99px; transition: width .3s; }
-.insp-progresso.insp-prog-grande { height: 9px; flex: 1 1 auto; min-width: 120px; }
-.insp-nova { background: var(--papel); border: 1px solid var(--linha); border-radius: var(--raio); padding: 16px; max-width: 760px;
+.insp-prog-cab { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.insp-prog-cab .insp-h2 { flex: 1 1 auto; margin: 0; }
+select.insp-mes { width: auto; min-height: 36px; }
+.insp-prog-kpis { grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); margin-bottom: 12px; }
+/* a programação: linha no computador (pela largura da lista, como o Histórico); no tablet de pé e no celular, um
+   cartão corrido — a frota, a situação e o botão na primeira linha, o resto embaixo, sem as células vazias */
+.insp-prog-lista { display: flex; flex-direction: column; gap: 6px; container-type: inline-size; }
+.insp-pl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; background: var(--papel); border: 1px solid var(--linha);
+  border-radius: 8px; padding: 9px 12px; font-size: 13px; }
+.insp-pl::after { content: ""; order: 3; flex-basis: 100%; height: 0; }
+.insp-pl.cancelada { opacity: .65; }
+.insp-pl > .vazia, .insp-pl-cab { display: none; }
+.insp-pl-frota { order: 1; font-size: 14.5px; }
+.insp-pl-sit { order: 2; display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+.insp-pl-acao { order: 3; margin-left: auto; display: flex; justify-content: flex-end; }
+.insp-pl-data, .insp-pl-efetiva, .insp-pl-insp, .insp-pl-irr, .insp-pl-rel { order: 4; }
+.insp-pl-insp { overflow-wrap: anywhere; }
+.insp-pl-irr, .insp-pl-rel { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+.insp-pl-acao button { min-height: 36px; padding: 4px 16px; font-size: 13px; }
+/* (16/12/2026) o "Começar" de cada linha contornado no azul da marca: cheio em todas as linhas, a coluna pesava */
+.insp-pl-acao button.insp-comecar { background: transparent; border-color: var(--marca); color: var(--marca); font-weight: 650; }
+@media (hover: hover) { .insp-pl-acao button.insp-comecar:hover { background: var(--marca-clara); } }
+.insp-pl-rel .insp-l-rel { justify-content: flex-start; }
+
+/* ── a Nova inspeção ── */
+.insp-nova { background: var(--papel); border: 1px solid var(--linha); border-radius: var(--raio); padding: 16px; max-width: 820px;
   box-shadow: var(--sombra-cartao, none); }
 .insp-form-linha { display: grid; gap: 0 12px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
-.insp-nova input { min-height: var(--insp-toque); font-size: 15px; }
+.insp-nova input, .insp-nova select { min-height: var(--insp-toque); font-size: 15px; }
 .insp-campo-frota input { font-size: 17px; font-weight: 650; text-transform: uppercase; }
 .insp-campo-frota input::placeholder { text-transform: none; font-weight: 400; font-size: 15px; }
 .insp-dica-frota { min-height: 20px; margin-top: 5px; font-size: 12.5px; color: var(--fraco); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.insp-formas { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.insp-forma { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--borda); border-radius: var(--raio);
+  background: var(--papel2); cursor: pointer; }
+.insp-forma input { width: 20px; height: 20px; min-height: 0; margin: 2px 0 0; flex: none; accent-color: var(--marca); }
+.insp-forma:has(input:checked) { border-color: var(--marca); background: var(--marca-clara); box-shadow: inset 0 0 0 1px var(--marca); }
+.insp-forma:has(input:disabled) { opacity: .6; cursor: not-allowed; }
+.insp-forma:has(input:focus-visible) { outline: 2px solid var(--marca); outline-offset: 2px; }
+.insp-forma-txt { display: flex; flex-direction: column; gap: 3px; font-size: 14.5px; }
+.insp-forma-txt small { color: var(--fraco); font-size: 12.5px; line-height: 1.4; }
 .insp-nova button.primario { min-height: 48px; padding: 10px 22px; font-size: 15px; }
 
 /* ── o rascunho: o alto preso na tela ── */
 .insp-topo { background: var(--papel); border: 1px solid var(--linha); border-radius: var(--raio); padding: 10px 14px; margin: 0 0 12px;
-  display: flex; flex-direction: column; gap: 8px; box-shadow: var(--sombra-cartao, none); }
+  display: flex; flex-direction: column; gap: 7px; box-shadow: var(--sombra-cartao, none); }
 .insp-editor .insp-topo { position: sticky; top: var(--topo); z-index: 20; box-shadow: var(--sombra); }
-.insp-topo-linha { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.insp-topo-frota { font-family: var(--fonte-marca, inherit); font-size: 22px; font-weight: 750; letter-spacing: .01em; }
+.insp-topo-linha { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; }
+.insp-topo-frota { font-family: var(--fonte-marca, inherit); font-size: 22px; font-weight: 750; letter-spacing: .01em; margin: 0; }
 .insp-topo-dados { flex: 1 1 200px; min-width: 0; font-size: 13px; line-height: 1.35; }
+.insp-topo-contas { gap: 6px 10px; }
 .insp-topo-num { font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .insp-sinal { gap: 6px; }
-.insp-sinal .chip { font-size: 11.5px; padding: 3px 8px; }
-.insp-acoes-grupos { display: flex; gap: 6px; justify-content: flex-end; margin: 0 0 6px; }
+.insp-sinal .chip { font-size: 11.5px; padding: 3px 8px; white-space: normal; }
+.insp-guia { margin: 0 2px 12px; }
+.insp-acoes-grupos { display: flex; gap: 6px; justify-content: flex-end; margin: 0 0 -4px; }
 
-/* os grupos, como sanfona */
-.insp-checklist { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+/* os sistemas */
+.insp-registros { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
 .insp-grupo { background: var(--papel); border: 1px solid var(--linha); border-radius: var(--raio); overflow: hidden;
   box-shadow: var(--sombra-cartao, none); }
 .insp-grupo-cab { width: 100%; min-height: 54px; border: 0; border-radius: 0; background: transparent; padding: 10px 14px;
   display: flex; align-items: center; gap: 10px; text-align: left; white-space: normal; font-size: 15px; }
 .insp-grupo-cab:focus-visible { outline: 2px solid var(--marca); outline-offset: -3px; }
-.insp-grupo-nome { flex: 1 1 auto; font-weight: 700; font-family: var(--fonte-marca, inherit); }
+.insp-grupo-cab.fixo { min-height: 48px; }
+.insp-grupo-nome { flex: 1 1 auto; font-weight: 700; font-family: var(--fonte-marca, inherit); font-size: 15px; margin: 0; }
 .insp-grupo-conta { font-size: 12.5px; color: var(--fraco); font-variant-numeric: tabular-nums; background: var(--papel2);
-  border: 1px solid var(--linha); border-radius: 99px; padding: 1px 9px; }
+  border: 1px solid var(--linha); border-radius: 99px; padding: 1px 9px; white-space: nowrap; }
 .insp-grupo-conta.completo { color: var(--ok); border-color: var(--ok); background: var(--ok-fundo); }
-.insp-seta { color: var(--muito-fraco); font-size: 14px; width: 14px; text-align: center; }
-.insp-grupo-itens { border-top: 1px solid var(--linha); padding: 8px; display: flex; flex-direction: column; gap: 8px; }
+.insp-seta { color: var(--muito-fraco); font-size: 14px; width: 14px; text-align: center; flex: none; }
+.insp-grupo-itens { border-top: 1px solid var(--linha); padding: 8px; display: flex; flex-direction: column; gap: 6px; }
 .insp-grupo-itens[hidden] { display: none; }
+.insp-grupo.sem-sistema { border-style: dashed; }
+button.insp-outro { align-self: flex-start; min-height: 40px; color: var(--marca); }
 
-/* um item */
-.insp-item { border: 1px solid var(--linha); border-left: 4px solid var(--borda); border-radius: 8px; padding: 10px 12px; background: var(--papel); }
-.insp-item.r-ok { border-left-color: var(--ok); }
-.insp-item.r-irregular { border-left-color: var(--hoje); background: linear-gradient(90deg, var(--hoje-fundo), var(--papel) 40%); }
-.insp-item.r-na { border-left-color: var(--muito-fraco); }
-.insp-item-cab { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; }
-.insp-item-nome { flex: 1 1 220px; min-width: 0; font-size: 15px; font-weight: 600; line-height: 1.3; }
-.insp-resp { display: flex; gap: 6px; flex: 0 1 auto; }
+/* um registro: fechado numa linha, aberto com tudo */
+.insp-reg { border: 1px solid var(--linha); border-left: 4px solid var(--borda); border-radius: 8px; background: var(--papel);
+  /* (16/12/2026) o topo do site já entra pelo scroll-padding da página (css/mkt.css): aqui só a barra do rascunho */
+  scroll-margin-top: 138px; scroll-margin-bottom: 96px; }
+.insp-reg.r-ok { border-left-color: var(--ok); }
+.insp-reg.r-irregular { border-left-color: var(--hoje); }
+.insp-reg.r-irregular.p1 { border-left-color: var(--p1); }
+.insp-reg.r-na { border-left-color: var(--muito-fraco); }
+.insp-reg.r-pendente { border-left-style: dashed; }
+.insp-reg.rapido { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; padding: 8px 10px 8px 12px; }
+.insp-reg.rapido .insp-reg-nome { flex: 1 1 200px; }
+button.insp-reg-resumo { width: 100%; border: 0; border-radius: 0 7px 7px 0; background: transparent; padding: 10px 12px;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 10px; align-items: center; text-align: left;
+  white-space: normal; min-height: 52px; color: var(--texto); }
+button.insp-reg-resumo:focus-visible { outline: 2px solid var(--marca); outline-offset: -2px; }
+.insp-reg-linha1 { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; min-width: 0; }
+.insp-reg-nome { font-weight: 650; font-size: 14.5px; line-height: 1.3; overflow-wrap: anywhere; }
+.insp-reg-chips { display: inline-flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+.insp-reg-desc { grid-column: 1; color: var(--fraco); font-size: 13px; line-height: 1.4; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.insp-reg-resumo .insp-seta { grid-column: 2; grid-row: 1 / span 2; }
+.insp-reg-nfotos { display: inline-flex; gap: 3px; align-items: center; font-size: 12px; color: var(--fraco); font-variant-numeric: tabular-nums; }
+.insp-reg.aberto { padding: 12px 14px 10px; border-color: var(--borda); box-shadow: var(--sombra); }
+.insp-reg-cab { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.insp-reg-tit { flex: 1 1 auto; margin: 0; font-size: 16px; font-weight: 700; overflow-wrap: anywhere; }
+.insp-reg-tit:focus:not(:focus-visible) { outline: none; }
+.insp-reg-nomes { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 12px; }
+.insp-reg-onde { margin: -4px 0 10px; font-size: 13px; color: var(--fraco); }
+.insp-reg input[type="text"] { min-height: var(--insp-toque); font-size: 15px; }
+.insp-reg textarea { font-size: 15px; min-height: 64px; }
+.insp-reg .campo > span { font-size: 12.5px; }
+.insp-reg-falta { margin: 8px 0 0; font-size: 12.5px; color: var(--vencida); line-height: 1.4; }
+.insp-reg-falta[hidden] { display: none; }
+.insp-reg-pe { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--linha); }
+.insp-reg-pe .espaco { flex: 1; }
+button.insp-pronto { min-height: 44px; min-width: 104px; justify-content: center; font-weight: 650; }
+button.insp-perigo-texto { color: var(--vencida); }
+
+/* as condições e as prioridades: botões grandes, o escolhido com a cor da condição */
+.insp-resp { display: flex; gap: 6px; flex: 0 1 auto; flex-wrap: wrap; }
 .insp-r { min-height: 48px; min-width: 64px; padding: 8px 14px; font-size: 14.5px; font-weight: 650; justify-content: center;
   border-radius: 8px; background: var(--papel2); color: var(--texto); }
 .insp-r.on { color: var(--texto); }
@@ -96,32 +170,15 @@ button.insp-link { border: 0; background: transparent; color: var(--marca); padd
 .insp-r-ok.on::before { background: var(--ok); }
 .insp-r-irregular.on::before { background: var(--hoje); }
 .insp-r:focus-visible, .insp-p:focus-visible { outline: 2px solid var(--marca); outline-offset: 2px; }
-.insp-just { margin-top: 10px; }
-.insp-item-mais { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
-.insp-item-mais button { min-height: 36px; }
-.insp-item-extra { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--linha); }
-.insp-item textarea, .insp-irr textarea { font-size: 14.5px; min-height: 64px; }
-
-/* a irregularidade */
-.insp-irrs { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
-.insp-irr { border: 1px solid var(--linha); border-radius: 8px; padding: 10px 12px; background: var(--papel); }
-.insp-irr.adicional { margin-bottom: 8px; }
-.insp-irr-cab { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
-.insp-irr-cab > b { flex: 1 1 auto; font-size: 14px; }
-button.insp-perigo-texto { color: var(--vencida); }
 .insp-prio { display: inline-flex; gap: 6px; }
 .insp-p { min-height: 44px; min-width: 64px; justify-content: center; font-weight: 700; font-size: 14.5px; border-radius: 8px; }
 .insp-p.on { color: var(--texto); }
 .insp-p1.on { background: var(--p1-fundo); border-color: var(--p1); box-shadow: inset 0 0 0 1px var(--p1); }
-.insp-p2.on { background: var(--hoje-fundo); border-color: var(--hoje); box-shadow: inset 0 0 0 1px var(--hoje); }
-.insp-p3.on { background: var(--andando-fundo); border-color: var(--andando); box-shadow: inset 0 0 0 1px var(--andando); }
-.insp-outra { align-self: flex-start; min-height: 40px; }
-.insp-adic-cab { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
-.insp-adic-cab .insp-h2 { flex: 1 1 auto; margin: 0; }
-.insp-adic-novo { min-height: 44px; font-weight: 650; }
+.insp-p2.on { background: var(--p2-fundo); border-color: var(--p2); box-shadow: inset 0 0 0 1px var(--p2); }
+.insp-p3.on { background: var(--p3-fundo); border-color: var(--p3); box-shadow: inset 0 0 0 1px var(--p3); }
 
 /* as fotos */
-.insp-fotos { margin-top: 6px; }
+.insp-fotos { margin-top: 4px; }
 .insp-miniaturas { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
 .insp-miniaturas:empty { display: none; }
 .insp-mini { width: 84px; height: 84px; padding: 0; border-radius: 8px; overflow: hidden; background: var(--papel3);
@@ -130,29 +187,42 @@ button.insp-perigo-texto { color: var(--vencida); }
 .insp-mini.so-aqui::after { content: ""; position: absolute; right: 5px; top: 5px; width: 10px; height: 10px; border-radius: 50%;
   background: var(--hoje); box-shadow: 0 0 0 2px var(--papel); }
 .insp-fotos-botoes { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.insp-fotos-estado { font-size: 12.5px; }
 .insp-foto-bt { min-height: 44px; font-weight: 650; }
 .insp-arquivo { display: none; }
 .insp-foto-grande { display: block; max-width: 100%; max-height: 70vh; max-height: 70dvh; margin: 0 auto; border-radius: 6px; }
 
-.insp-pe { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 6px 0 24px; }
-button.primario.insp-grande { min-height: 50px; padding: 12px 24px; font-size: 15.5px; }
-.insp-editor > .insp-pe { justify-content: flex-end; }
+/* o vazio, as considerações finais e a barra de baixo (presa: o Novo registro sempre à mão) */
+.insp-vazio-reg p { margin: 0 0 8px; }
+.insp-consid textarea { min-height: 80px; font-size: 14.5px; }
+.insp-barra { position: sticky; bottom: 0; z-index: 15; display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+  margin: 0 0 18px; background: var(--papel); border: 1px solid var(--linha); border-radius: var(--raio); box-shadow: var(--sombra); }
+.insp-barra .espaco { flex: 1; }
+button.insp-novo { min-height: 50px; padding: 10px 18px; font-size: 15px; font-weight: 650; }
 
 /* ── a conferência ── */
 .insp-conferir .kpis { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
-/* os rótulos dos números em letra normal, como na Avaliação (.av .kpi): em maiúsculas espaçadas eles quebravam em duas linhas */
-.insp .kpi .k-rot { font-size: 12.5px; font-weight: 650; letter-spacing: 0; text-transform: none; color: var(--fraco); }
 .insp-faltas { border-left: 3px solid var(--vencida); }
 .insp-faltas ul { margin: 8px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
-.insp-lista-irr { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.insp-lista-irr li { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; padding: 8px 0; border-bottom: 1px solid var(--linha); font-size: 13.5px; }
-.insp-lista-irr li:last-child { border-bottom: 0; }
+.insp-sugestao { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.insp-sugestao > span { flex: 1 1 260px; }
+.insp-sugestao button { min-height: 40px; }
+.insp-conf-sis h3 { font-size: 13.5px; margin: 12px 0 2px; }
+.insp-conf-sis:first-of-type h3 { margin-top: 0; }
+.insp-lista-reg { list-style: none; margin: 0; padding: 0; }
+button.insp-conf-reg { width: 100%; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; text-align: left; white-space: normal;
+  border: 0; border-bottom: 1px solid var(--linha); border-radius: 0; background: transparent; padding: 8px 4px; min-height: 44px; }
+.insp-lista-reg li:last-child button.insp-conf-reg { border-bottom: 0; }
+.insp-conf-desc { flex-basis: 100%; color: var(--fraco); font-size: 12.5px; line-height: 1.4; }
+.insp-pe { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 6px 0 24px; }
+.insp-pe .espaco { flex: 1; }
 
 /* ── o Histórico: uma lista, linha no computador e cartão no tablet de pé e no celular ── */
 .insp-filtros { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; background: var(--papel); border: 1px solid var(--linha);
   border-radius: var(--raio); padding: 8px; margin-bottom: 8px; box-shadow: var(--sombra-cartao, none); }
 .insp-filtros select, .insp-filtros input { width: auto; min-height: 36px; }
 .insp-filtros .busca-frota { flex: 1 1 160px; max-width: 220px; }
+.insp-filtros .insp-adm-busca { max-width: 320px; }
 .insp-datas { display: inline-flex; gap: 6px; align-items: center; }
 .insp-datas[hidden] { display: none; }
 .insp-resumo-lista { margin: 4px 2px 10px; }
@@ -164,6 +234,7 @@ button.primario.insp-grande { min-height: 50px; padding: 12px 24px; font-size: 1
 .insp-linha.descartada { opacity: .7; }
 .insp-linha-cab { display: none; }
 .insp-l-num { grid-area: num; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.insp-l-prog { font-size: 11.5px; flex-basis: 100%; }
 .insp-l-frota { grid-area: frota; display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
 .insp-l-frota b { font-size: 15px; }
 .insp-l-data { grid-area: data; display: flex; flex-direction: column; }
@@ -176,7 +247,7 @@ button.primario.insp-grande { min-height: 50px; padding: 12px 24px; font-size: 1
    deixa uns 900 px para ela, e a coluna do relatório saía da tela. Navegador sem @container fica com os cartões. */
 .insp-lista { container-type: inline-size; }
 @container (min-width: 880px) {
-  .insp-linha { grid-template-columns: 128px minmax(96px, 1fr) minmax(128px, 1.2fr) minmax(110px, .9fr) minmax(110px, 1fr) 112px 140px;
+  .insp-linha { grid-template-columns: 136px minmax(96px, 1fr) minmax(128px, 1.2fr) minmax(120px, 1fr) minmax(110px, 1fr) 112px 140px;
     grid-template-areas: "num frota data comp irr trat rel"; gap: 4px 10px; padding: 9px 12px; }
   .insp-linha-cab { display: grid; cursor: default; background: transparent; border: 0; box-shadow: none; padding: 0 12px;
     font-size: 11.5px; color: var(--muito-fraco); font-weight: 650; }
@@ -184,11 +255,27 @@ button.primario.insp-grande { min-height: 50px; padding: 12px 24px; font-size: 1
   .insp-linha-cab > span:nth-child(3) { grid-area: data; } .insp-linha-cab > span:nth-child(4) { grid-area: comp; }
   .insp-linha-cab > span:nth-child(5) { grid-area: irr; } .insp-linha-cab > span:nth-child(6) { grid-area: trat; }
   .insp-linha-cab > span:nth-child(7) { grid-area: rel; text-align: right; }
-  .insp-rot-cel { display: none; }
+  .insp-linha .insp-rot-cel { display: none; }
+}
+@container (min-width: 920px) {
+  .insp-pl { display: grid; gap: 4px 10px; grid-template-columns: minmax(80px, .8fr) 104px minmax(116px, 1fr) minmax(140px, 1.6fr) 88px minmax(96px, 1fr) 96px 100px;
+    grid-template-areas: "frota data sit insp efetiva irr rel acao"; }
+  .insp-pl::after { display: none; }
+  .insp-pl > .vazia { display: block; }
+  .insp-pl-frota { grid-area: frota; } .insp-pl-data { grid-area: data; } .insp-pl-sit { grid-area: sit; }
+  .insp-pl-insp { grid-area: insp; } .insp-pl-efetiva { grid-area: efetiva; } .insp-pl-irr { grid-area: irr; }
+  .insp-pl-rel { grid-area: rel; } .insp-pl-acao { grid-area: acao; margin-left: 0; }
+  .insp-pl.insp-pl-cab { display: grid; background: transparent; border: 0; padding: 0 12px; font-size: 11.5px; color: var(--muito-fraco); font-weight: 650; }
+  .insp-pl-cab > span:nth-child(1) { grid-area: frota; } .insp-pl-cab > span:nth-child(2) { grid-area: data; }
+  .insp-pl-cab > span:nth-child(3) { grid-area: sit; } .insp-pl-cab > span:nth-child(4) { grid-area: insp; }
+  .insp-pl-cab > span:nth-child(5) { grid-area: efetiva; } .insp-pl-cab > span:nth-child(6) { grid-area: irr; }
+  .insp-pl-cab > span:nth-child(7) { grid-area: rel; } .insp-pl-cab > span:nth-child(8) { grid-area: acao; }
+  .insp-pl .insp-rot-cel { display: none; }
 }
 
 /* ── a ficha ── */
 .insp-ficha .insp-topo { margin-top: 4px; }
+.insp-ficha-chips { display: inline-flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .insp-rel .insp-versoes { list-style: none; margin: 0; padding: 0; }
 .insp-versao { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--linha); }
 .insp-versao:last-child { border-bottom: 0; }
@@ -201,20 +288,22 @@ button.primario.insp-grande { min-height: 50px; padding: 12px 24px; font-size: 1
 .insp-rel-nova { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 10px; padding: 10px 12px;
   border-radius: 8px; background: var(--marca-clara); }
 .insp-rel-nova p { margin: 0; flex: 1 1 240px; font-size: 13.5px; }
-.insp-irr-ficha { margin-bottom: 10px; border-left: 4px solid var(--borda); }
-.insp-irr-ficha.p1 { border-left-color: var(--p1); }
-.insp-irr-ficha.p2 { border-left-color: var(--hoje); }
-.insp-irr-ficha.p3 { border-left-color: var(--andando); }
-.insp-trat-linha { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 6px 0; font-size: 12.5px; }
 .insp-ficha-grupo { margin: 0 0 12px; }
-.insp-ficha-grupo h3 { font-size: 13.5px; margin: 8px 0 4px; }
+.insp-ficha-grupo h3 { font-size: 13.5px; margin: 10px 0 4px; }
 .insp-ficha-itens { list-style: none; margin: 0; padding: 0; }
-.insp-ficha-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; padding: 7px 0; border-bottom: 1px solid var(--linha); font-size: 13.5px; }
+.insp-ficha-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; padding: 8px 0 8px 10px; border-bottom: 1px solid var(--linha);
+  border-left: 3px solid transparent; font-size: 13.5px; }
 .insp-ficha-item:last-child { border-bottom: 0; }
-.insp-ficha-nota { grid-column: 1 / -1; color: var(--fraco); font-size: 12.5px; }
-.insp-ficha-nota:empty { display: none; }
+.insp-ficha-item.r-irregular { border-left-color: var(--hoje); }
+.insp-ficha-item.r-irregular.p1 { border-left-color: var(--p1); }
+.insp-ficha-comp { font-weight: 600; overflow-wrap: anywhere; }
+.insp-ficha-desc { grid-column: 1 / -1; margin: 2px 0; }
+.insp-ficha-trat { grid-column: 1 / -1; }
 .insp-ficha-item .insp-miniaturas { grid-column: 1 / -1; }
-.insp-ficha-item.r-pendente .chip { border-style: dashed; }
+.insp-trat-linha { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 4px 0; font-size: 12.5px; }
+.insp-irr-num { font-size: 12px; font-weight: 650; color: var(--fraco); }
+.insp-nao-avaliados summary { cursor: pointer; font-weight: 650; min-height: 32px; }
+.insp-nao-avaliados ul { margin: 8px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.5; color: var(--fraco); }
 
 /* o PDF dentro do site */
 .insp-pdf-acoes { display: flex; justify-content: flex-end; margin: 0 0 10px; }
@@ -227,8 +316,8 @@ button.primario.insp-grande { min-height: 50px; padding: 12px 24px; font-size: 1
 .insp-fila-item { background: var(--papel); border: 1px solid var(--linha); border-left: 4px solid var(--borda); border-radius: var(--raio);
   padding: 10px 12px; cursor: pointer; box-shadow: var(--sombra-cartao, none); }
 .insp-fila-item.p1 { border-left-color: var(--p1); }
-.insp-fila-item.p2 { border-left-color: var(--hoje); }
-.insp-fila-item.p3 { border-left-color: var(--andando); }
+.insp-fila-item.p2 { border-left-color: var(--p2); }
+.insp-fila-item.p3 { border-left-color: var(--p3); }
 .insp-fila-item:focus-visible { outline: 2px solid var(--marca); outline-offset: 2px; }
 .insp-fila-cab { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .insp-fila-frota { font-size: 15px; }
@@ -260,40 +349,64 @@ button.primario.insp-grande { min-height: 50px; padding: 12px 24px; font-size: 1
 .insp-adm-comps[hidden] { display: none; }
 .insp-adm-comp { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 4px; border-bottom: 1px dashed var(--linha); }
 .insp-adm-nome { flex: 1 1 220px; display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 13.5px; }
+button.insp-adic-novo { min-height: 44px; font-weight: 650; }
 
 /* ── o mouse ── */
 @media (hover: hover) {
   .insp-cartao:hover { border-color: var(--marca); }
   .insp-linha:hover, .insp-fila-item:hover { border-color: var(--borda); background: var(--papel2); }
-  .insp-grupo-cab:hover { background: var(--papel2); }
+  .insp-grupo-cab:not(.fixo):hover, button.insp-reg-resumo:hover, button.insp-conf-reg:hover { background: var(--papel2); }
   .insp-r:hover, .insp-p:hover { border-color: var(--marca); }
   .insp-mini:hover { border-color: var(--marca); }
+  .insp-forma:hover { border-color: var(--marca); }
 }
 
 /* ── o dedo: alvo de 40 px no mínimo (o resto do site faz igual, no fim do css/mkt.css) ── */
 @media (pointer: coarse) {
-  .insp button.mini, .insp-tratar button, .insp-filtros select, .insp-filtros input { min-height: 40px; }
+  .insp button.mini, .insp-tratar button, .insp-filtros select, .insp-filtros input, select.insp-mes { min-height: 40px; }
   .insp button.discreto { min-height: 40px; }
   .insp-abas .aba { min-height: 44px; }
   .insp-check input { width: 22px; height: 22px; }
+  /* (16/12/2026) o site põe os campos com 16px no toque (o zoom do iPhone, fim do css/mkt.css); a frota é maior */
+  .insp-campo-frota input { font-size: 17px !important; }
 }
 
-/* ── tela estreita: as respostas embaixo do nome, cada uma com um terço da largura ── */
+/* ── tela estreita: as condições embaixo do nome, cada uma com uma parte igual da largura ── */
 @media (max-width: 720px) {
-  .insp-resp { flex: 1 1 100%; }
-  .insp-r { flex: 1 1 0; padding: 8px 6px; }
+  .insp-resp { flex: 1 1 100%; flex-wrap: nowrap; }
+  .insp-r { flex: 1 1 0; padding: 8px 6px; min-width: 0; white-space: normal; text-align: center; line-height: 1.2; }
   .insp-topo-frota { font-size: 19px; }
-  .insp-editor .insp-topo { padding: 8px 10px; }
+  .insp-editor .insp-topo { padding: 8px 10px; gap: 5px; }
+  .insp-editor .insp-topo-dados { flex-basis: 100%; order: 3; font-size: 12.5px; }
   .insp-abas .aba { padding: 11px 8px 10px; font-size: 13.5px; }
   .insp-prio { display: flex; }
   .insp-p { flex: 1 1 0; }
+  .insp-reg.aberto { padding: 10px 10px 8px; }
+  .insp-barra { padding: 8px; gap: 8px; }
+  button.insp-novo, .insp-barra button.primario.insp-grande { flex: 1 1 0; justify-content: center; padding: 10px 8px; font-size: 14.5px; white-space: normal; }
+  .insp-barra .espaco { display: none; }
   .insp-versao { grid-template-columns: 1fr; }
   .insp-versao-acoes button { flex: 1 1 0; justify-content: center; }
   .insp-fila-origem { margin-left: 0; flex-basis: 100%; }
+  /* os seis números da programação em três colunas, menores (em duas, tomavam a tela inteira do celular) */
+  .insp-prog-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .insp-prog-kpis .kpi { padding: 8px 10px; }
+  .insp-prog-kpis .kpi .k-rot { font-size: 11.5px; }
+  .insp-prog-kpis .kpi .k-val { font-size: 21px; }
   /* os filtros em duas colunas iguais (empilhados com a largura de cada texto, tomavam meia tela do celular);
      a busca e as datas na linha inteira */
   .insp-filtros { display: grid; grid-template-columns: 1fr 1fr; }
   .insp-filtros > * { min-width: 0; width: 100%; max-width: none; }
   .insp-filtros select { min-width: 0; }
   .insp-filtros .busca-frota, .insp-filtros .insp-datas, .insp-filtros .insp-check, .insp-filtros .insp-nota { grid-column: 1 / -1; max-width: none; }
+}
+@media (max-width: 400px) {
+  .insp-prog-kpis .kpi { padding: 8px; }
+  .insp-prog-kpis .kpi .k-rot { font-size: 10.5px; }
+}
+
+/* no celular o menu do site vira a barra de baixo: a barra do rascunho fica em cima dela */
+@media (max-width: 860px) {
+  .insp-barra { bottom: calc(var(--nav) + env(safe-area-inset-bottom) + 6px); }
+  .insp-reg { scroll-margin-bottom: 92px; }   /* com o scroll-padding da página, que já desconta a barra de baixo */
 }

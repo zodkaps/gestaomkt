@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Um Postgres local com as migrações do site, para o servidor de mentira testar as inspeções contra as regras de
 # verdade (15/12/2026): o testes/supabase_falso.mjs, com PG_LOCAL apontando para o socket, manda para cá o que é do
-# sql/09_inspecoes.sql (testes/postgrest_local.mjs). Nada aqui fala com o Supabase do projeto.
+# sql/09_inspecoes.sql e do sql/10_inspecao_livre.sql (testes/postgrest_local.mjs). Nada aqui fala com o Supabase do
+# projeto.
 #
 #     bash testes/banco_local.sh          # sobe (se já estiver de pé, só diz onde)
 #     bash testes/banco_local.sh --novo   # apaga e sobe do zero
@@ -44,7 +45,7 @@ grant usage on schema storage to anon, authenticated;
 grant select, insert, update, delete on storage.objects to authenticated;
 grant usage, select on sequence storage.objects_id_seq to authenticated;
 SQL
-for f in 01_esquema 02_acesso 04_painel_os 06_painel_os_so_ver 07_consulta 08_tratativas 09_inspecoes; do
+for f in 01_esquema 02_acesso 04_painel_os 06_painel_os_so_ver 07_consulta 08_tratativas 09_inspecoes 10_inspecao_livre; do
   $P -f "$AQUI/sql/$f.sql" 2>&1 | grep -v NOTICE >&2 || true
 done
 echo "$D/sock"

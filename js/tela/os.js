@@ -74,7 +74,8 @@ const baixar = {
 
 export async function montar(raiz, ctx, params = new URLSearchParams()) {
   const host = el("div", { class: "os-host" });
-  raiz.append(host);
+  // (16/12/2026) no celular o topo só tem o voltar: o nome da tela vem aqui, como nas outras (no computador, o topo diz)
+  raiz.append(el("div", { class: "cabec cabec-cel" }, el("h1", {}, "OS Makro")), host);
   const sombra = host.attachShadow({ mode: "open" });
   // o tema é o do site: copia a escolha e acompanha o ◐
   const tema = () => { host.dataset.tema = document.documentElement.dataset.tema === "claro" ? "claro" : "escuro"; };
@@ -169,12 +170,18 @@ export async function montar(raiz, ctx, params = new URLSearchParams()) {
     painel = iniciarPainel(aviso ? { ...D, aviso } : D, { baixar, raiz: sombra, aba: params.get("aba") || "", meta, trat: tratativas(),
       // as cópias guardadas de cada atualização: a Auditoria compara duas
       fontes: fontes(podeAtualizar),
-      // o relatório sai no tema claro: o site fica claro só enquanto os cartões viram imagem
+      // o relatório sai no tema claro: o site fica claro só enquanto os cartões viram imagem. (16/12/2026) E com o papel
+      // branco (`data-captura`, css/mkt.css): na tela o claro tem o cartão quase branco, e a imagem vai para a folha branca
+      // do PDF — sairia um retângulo cinza em volta de cada uma
       temaClaro: async (fn) => {
-        const antes = document.documentElement.dataset.tema;
-        document.documentElement.dataset.tema = "claro";
+        const r = document.documentElement, antes = r.dataset.tema;
+        r.dataset.tema = "claro";
+        r.dataset.captura = "";
         await new Promise((ok) => setTimeout(ok, 30));
-        try { return await fn(); } finally { if (antes === undefined) delete document.documentElement.dataset.tema; else document.documentElement.dataset.tema = antes; }
+        try { return await fn(); } finally {
+          delete r.dataset.captura;
+          if (antes === undefined) delete r.dataset.tema; else r.dataset.tema = antes;
+        }
       },
       // a aba vai para o endereço sem trocar de tela (recarregar volta nela)
       aoTrocarAba: (aba) => history.replaceState(null, "", "#/os" + (aba && aba !== "geral" ? "?aba=" + aba : "")) });

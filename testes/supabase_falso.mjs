@@ -13,7 +13,12 @@ const PESSOAS = EQUIPE_TESTE;
 // (testes/postgrest_local.mjs). Sem PG_LOCAL, o servidor responde como um banco sem o 09.
 const PG = process.env.PG_LOCAL ? criarPostgrest({ sock: process.env.PG_LOCAL }) : null;
 if (PG) {
-  await PG.zerar(PESSOAS, readFileSync(new URL("../sql/09_inspecoes.sql", import.meta.url), "utf8"));
+  // o 10 depois do 09, sempre (rodar o 09 desfaz o que o 10 trocou nos gatilhos e nas vistas)
+  await PG.zerar(PESSOAS, readFileSync(new URL("../sql/09_inspecoes.sql", import.meta.url), "utf8") + "\n"
+    + readFileSync(new URL("../sql/10_inspecao_livre.sql", import.meta.url), "utf8"));
+  // (15/12/2026) a fita daqui começa vazia, a do Postgres também: o plano das inspeções (programacao_inspecoes) e a
+  // baixa que a conclusão lança são de lá
+  await PG.direto("truncate public.eventos restart identity");
   // frotas inventadas, para a Nova inspeção ter lista: duas da fita e duas do cadastro antigo (uma nas duas)
   await PG.direto(`create table if not exists public.veiculos (frota text, tipo text, placa text, ativo boolean default true);
     delete from public.veiculos; delete from public.eventos where id like 'falso-insp-%';
@@ -23,7 +28,29 @@ if (PG) {
       ('falso-insp-2', 'Mateus', 'criada', 'movimentacao', 'M-T3', '{"frota":"F-TESTE-3"}')`);
   process.stderr.write(`[falso] inspeções no Postgres local (${process.env.PG_LOCAL})\n`);
 }
-const INSPECOES = /^\/rest\/v1\/(checklist_modelos|checklist_grupos|checklist_componentes|inspecoes|inspecao_itens|inspecao_irregularidades|inspecao_fotos|irregularidade_historico|inspecao_relatorios|inspecoes_resumo|irregularidades_pcm|rpc\/(ve_inspecoes|admin_inspecoes|frotas_inspecao))$/;
+const INSPECOES = /^\/rest\/v1\/(checklist_modelos|checklist_grupos|checklist_componentes|inspecoes|inspecao_itens|inspecao_irregularidades|inspecao_fotos|irregularidade_historico|inspecao_relatorios|inspecoes_resumo|irregularidades_pcm|rpc\/(ve_inspecoes|admin_inspecoes|frotas_inspecao|programacao_inspecoes))$/;
+
+// (15/12/2026) A fita fica aqui, na memória, mas o 10 lê e escreve nela no Postgres: o plano das inspeções
+// (programacao_inspecoes) e a baixa que a conclusão de uma inspeção programada lança (origem 'inspecao'). Então cada
+// lançamento aceito aqui vai também para lá, e o que o banco lançou volta para cá antes de cada leitura da fita.
+async function fitaParaOBanco(e) {
+  if (!PG) return;
+  const lit = (v) => (v === null || v === undefined ? "null" : `'${String(v).replace(/'/g, "''")}'`);
+  await PG.direto(`insert into public.eventos (id, ${e.ts ? "ts, " : ""}autor, tipo, alvo_tipo, alvo, dados, motivo, origem)
+    values (${lit(e.id)}, ${e.ts ? lit(e.ts) + ", " : ""}${lit(e.autor)}, ${lit(e.tipo)}, ${lit(e.alvo_tipo)}, ${lit(e.alvo)},
+      ${lit(JSON.stringify(e.dados || {}))}::jsonb, ${lit(e.motivo || "")}, ${lit(e.origem || "manual")}) on conflict (id) do nothing`)
+    .catch((err) => process.stderr.write(`[falso] a fita não foi ao Postgres: ${err.message}\n`));
+}
+async function fitaDoBanco() {
+  if (!PG) return;
+  const txt = await PG.direto(`select coalesce(json_agg(e order by e.seq), '[]') from (select id, ts, autor, tipo, alvo_tipo,
+    alvo, dados, motivo, origem, seq from public.eventos where origem = 'inspecao') e`).catch(() => "[]");
+  for (const e of JSON.parse(txt || "[]")) {
+    if (porId.has(e.id)) continue;
+    const g = { ...e, seq: eventos.length + 1 };
+    eventos.push(g); porId.set(e.id, g);
+  }
+}
 
 // O Supabase de verdade recusa domínio de teste — "Example and test domains
 // are currently not supported". Foi isso que barrou o primeiro acesso da
@@ -306,6 +333,7 @@ createServer(async (req, res) => {
     }
     // (19/11/2026) a consulta não lê a fita, como no banco (sql/07_consulta.sql)
     // (15/12/2026) nem o inspetor: a fita é do PCM e da operação (sql/07_consulta.sql)
+    if (req.method === "GET") await fitaDoBanco();
     const visiveis = eu && ["pcm", "operacao"].includes(eu.papel) ? eventos.filter(e => !segurados.has(e.id)) : [];
     if (req.method === "GET") {
       if ((req.headers.prefer || "").includes("count=exact")) {
@@ -355,6 +383,7 @@ createServer(async (req, res) => {
         }
         const g = { ...e, seq: eventos.length + 1 };
         eventos.push(g); porId.set(e.id, g); add++;
+        await fitaParaOBanco(g);
         if (segurarProximos > 0) { segurados.add(e.id); segurarProximos--; }
       }
       process.stderr.write(`[falso] ${eu.nome}: +${add} (total ${eventos.length})\n`);

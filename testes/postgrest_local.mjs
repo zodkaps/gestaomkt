@@ -3,7 +3,7 @@
 // `authenticated` e com o e-mail de quem chamou em `request.jwt.claims` — o mesmo jeito do Supabase. Assim o teste
 // do navegador passa pelas regras de verdade (os gatilhos e a RLS do 09), e não por uma cópia delas em JavaScript.
 //
-// Cobre o que o site usa, e só: select com colunas simples, filtros (eq, neq, gt, gte, lt, lte, in, is, ilike),
+// Cobre o que o site usa, e só: select com colunas simples, filtros (eq, neq, gt, gte, lt, lte, in, is, ilike, or),
 // order, limit e offset; insert com on_conflict (ignore/merge-duplicates); update; delete; rpc; e o bucket
 // `inspecoes` do Storage (a linha em storage.objects passa pela política; o arquivo fica na memória).
 //
@@ -22,27 +22,46 @@ const dolar = (t) => { let k = "j"; while (t.includes(`$${k}$`)) k += "x"; retur
 
 const OPS = { eq: "=", neq: "<>", gt: ">", gte: ">=", lt: "<", lte: "<=", like: "like", ilike: "ilike" };
 
+/** Uma condição do PostgREST (`coluna`, `op.valor`, com o `not.` na frente) em SQL. */
+function condicao(k, v) {
+  const col = id(k);
+  let neg = false, op = v.slice(0, v.indexOf(".")), val = v.slice(v.indexOf(".") + 1);
+  if (op === "not") { neg = true; op = val.slice(0, val.indexOf(".")); val = val.slice(val.indexOf(".") + 1); }
+  let cond;
+  if (op === "in") {
+    const itens = val.replace(/^\(|\)$/g, "").split(",").filter((x) => x !== "").map((x) => x.replace(/^"|"$/g, ""));
+    cond = itens.length ? `${col}::text in (${itens.map(lit).join(",")})` : "false";
+  } else if (op === "is") {
+    if (!["null", "true", "false"].includes(val)) throw Object.assign(new Error("is." + val), { http: 400, code: "PGRST100" });
+    cond = `${col} is ${val}`;
+  } else if (OPS[op]) {
+    const valor = op.endsWith("like") ? val.replace(/\*/g, "%") : val;
+    cond = `${col} ${OPS[op]} ${lit(valor)}`;
+  } else {
+    throw Object.assign(new Error(`operador desconhecido: ${op}`), { http: 400, code: "PGRST100" });
+  }
+  return neg ? `not (${cond})` : cond;
+}
+
+/** `or=(a.eq.1,b.eq.2)`: as condições separadas pelas vírgulas de fora dos parênteses (a do `in.(…)` fica). */
+function ou(v) {
+  if (!/^\(.*\)$/.test(v)) throw Object.assign(new Error("or sem parênteses"), { http: 400, code: "PGRST100" });
+  const partes = [];
+  let fundo = 0, atual = "";
+  for (const ch of v.slice(1, -1)) {
+    if (ch === "(") fundo++;
+    if (ch === ")") fundo--;
+    if (ch === "," && fundo === 0) { partes.push(atual); atual = ""; } else atual += ch;
+  }
+  partes.push(atual);
+  return "(" + partes.map((x) => { const i = x.indexOf("."); return condicao(x.slice(0, i), x.slice(i + 1)); }).join(" or ") + ")";
+}
+
 function filtros(params) {
   const onde = [];
   for (const [k, v] of params) {
     if (["select", "order", "limit", "offset", "on_conflict", "columns"].includes(k)) continue;
-    const col = id(k);
-    let neg = false, op = v.slice(0, v.indexOf(".")), val = v.slice(v.indexOf(".") + 1);
-    if (op === "not") { neg = true; op = val.slice(0, val.indexOf(".")); val = val.slice(val.indexOf(".") + 1); }
-    let cond;
-    if (op === "in") {
-      const itens = val.replace(/^\(|\)$/g, "").split(",").filter((x) => x !== "").map((x) => x.replace(/^"|"$/g, ""));
-      cond = itens.length ? `${col}::text in (${itens.map(lit).join(",")})` : "false";
-    } else if (op === "is") {
-      if (!["null", "true", "false"].includes(val)) throw Object.assign(new Error("is." + val), { http: 400, code: "PGRST100" });
-      cond = `${col} is ${val}`;
-    } else if (OPS[op]) {
-      const valor = op.endsWith("like") ? val.replace(/\*/g, "%") : val;
-      cond = `${col} ${OPS[op]} ${lit(valor)}`;
-    } else {
-      throw Object.assign(new Error(`operador desconhecido: ${op}`), { http: 400, code: "PGRST100" });
-    }
-    onde.push(neg ? `not (${cond})` : cond);
+    onde.push(k === "or" ? ou(v) : condicao(k, v));
   }
   return onde.length ? " where " + onde.join(" and ") : "";
 }

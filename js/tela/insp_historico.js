@@ -1,20 +1,20 @@
 // Inspeções: o Histórico (que é também o painel dos relatórios) e a ficha de uma inspeção (15/12/2026).
 //
-// O Histórico é uma lista só (escolha do Mateus): cada inspeção com os números dela e o relatório, para ver ou
-// baixar ali mesmo, sem uma segunda tela de relatórios. A ficha mostra tudo de uma inspeção — o checklist inteiro
-// (os OK também), as irregularidades com as fotos e o tratamento — e as versões do relatório.
+// O Histórico é uma lista só (escolha do Mateus): cada inspeção com os números dela, a programação a que está ligada e
+// o relatório, para ver ou baixar ali mesmo, sem uma segunda tela de relatórios. A ficha mostra tudo de uma inspeção —
+// os registros por sistema (os OK também), as irregularidades com as fotos e o tratamento — e as versões do relatório.
 
 import * as pessoas from "../pessoas.js";
 import * as R from "../inspecoes/regras.js";
 import * as B from "../inspecoes/banco.js";
-import { el, limpar, br, quando, avisar, erro, caixa, vazio, chip } from "../ui.js";
+import { el, limpar, br, brCurto, quando, avisar, erro, caixa, vazio, chip } from "../ui.js";
 
 const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 const souPCM = () => pessoas.papel() === "pcm";
 const relatorio = () => import("../inspecoes/relatorio.js");
 
 // os filtros ficam enquanto a aba está aberta (voltar da ficha volta como estava)
-const filtro = { periodo: "90", de: "", ate: "", frota: "", inspetor: "", situacao: "", prioridade: "", tratamento: "" };
+const filtro = { periodo: "90", de: "", ate: "", frota: "", inspetor: "", situacao: "", prioridade: "", tratamento: "", programada: "" };
 
 const PERIODOS = [["30", "Últimos 30 dias"], ["90", "Últimos 90 dias"], ["ano", "Este ano"], ["tudo", "Tudo"], ["datas", "Escolher as datas"]];
 
@@ -51,12 +51,15 @@ export async function abaHistorico(p, { ir }) {
       .map(([v, t]) => el("option", { value: v, selected: v === filtro.situacao }, t)));
   const fPrioridade = el("select", { "aria-label": "Prioridade", onchange: () => { filtro.prioridade = fPrioridade.value; pintar(); } },
     [["", "Qualquer prioridade"], ["1", "Com P1"], ["2", "Com P2"], ["3", "Com P3"]].map(([v, t]) => el("option", { value: v, selected: v === filtro.prioridade }, t)));
+  const fProgramada = el("select", { "aria-label": "Programação", onchange: () => { filtro.programada = fProgramada.value; pintar(); } },
+    [["", "Programadas e não programadas"], ["sim", "Programadas"], ["nao", "Não programadas"]]
+      .map(([v, t]) => el("option", { value: v, selected: v === filtro.programada }, t)));
   const fTratamento = el("select", { "aria-label": "Tratamento", onchange: () => { filtro.tratamento = fTratamento.value; pintar(); } },
     [["", "Qualquer tratamento"], ["aberto", "Com irregularidade em aberto"], ["tratado", "Tudo tratado"], ["sem", "Sem irregularidade"]]
       .map(([v, t]) => el("option", { value: v, selected: v === filtro.tratamento }, t)));
 
   limpar(p).append(
-    el("div", { class: "filtros insp-filtros" }, fFrota, fPeriodo, datas, fSituacao, fInspetor, fPrioridade, fTratamento),
+    el("div", { class: "filtros insp-filtros" }, fFrota, fPeriodo, datas, fSituacao, fInspetor, fProgramada, fPrioridade, fTratamento),
     resumo, lista);
 
   async function carregar() {
@@ -98,7 +101,7 @@ export async function abaHistorico(p, { ir }) {
       return;
     }
     lista.append(el("div", { class: "insp-linha insp-linha-cab", "aria-hidden": "true" },
-      el("span", {}, "Inspeção"), el("span", {}, "Frota"), el("span", {}, "Data e inspetor"), el("span", {}, "Componentes"),
+      el("span", {}, "Inspeção"), el("span", {}, "Frota"), el("span", {}, "Data e inspetor"), el("span", {}, "Registros"),
       el("span", {}, "Irregularidades"), el("span", {}, "Tratamento"), el("span", {}, "Relatório")));
     for (const l of ls.slice(0, 300)) lista.append(linhaInspecao(l, ir));
     if (ls.length > 300) lista.append(el("p", { class: "insp-nota" }, `Mostrando 300 de ${ls.length}. Use os filtros para achar as outras.`));
@@ -119,12 +122,15 @@ function linhaInspecao(l, ir) {
     onkeydown: (e) => { if ((e.key === "Enter" || e.key === " ") && e.target === e.currentTarget) { e.preventDefault(); abrir(); } } },
     el("div", { class: "insp-l-num" },
       el("b", {}, l.numero || "Sem número"),
-      chip(R.SITUACOES_INSPECAO[l.situacao] || l.situacao, l.situacao === "concluida" ? "ok" : l.situacao === "rascunho" ? "andando" : "cancelada")),
+      chip(R.SITUACOES_INSPECAO[l.situacao] || l.situacao, l.situacao === "concluida" ? "ok" : l.situacao === "rascunho" ? "andando" : "cancelada"),
+      el("span", { class: "insp-fraco insp-l-prog" }, l.programacao_id ? `Programação ${l.programacao_mes || ""}` : l.origem === "importada" ? "" : "Não programada")),
     el("div", { class: "insp-l-frota" }, el("b", {}, l.frota),
       el("span", { class: "insp-fraco" }, l.tipo_veiculo || ""), l.frota_na_lista ? null : chip("fora da lista", "hoje")),
     el("div", { class: "insp-l-data" }, el("span", {}, br(l.data) + (l.local ? ` · ${l.local}` : "")), el("span", { class: "insp-fraco" }, l.inspetor)),
-    el("div", { class: "insp-l-comp" }, el("span", { class: "insp-rot-cel" }, "Componentes "),
-      `${c.avaliados} de ${c.total} avaliados`, c.na ? el("span", { class: "insp-fraco" }, ` · ${c.na} N/A`) : null),
+    el("div", { class: "insp-l-comp" }, el("span", { class: "insp-rot-cel" }, "Registros "),
+      plural(c.registros, "registro", "registros"),
+      el("span", { class: "insp-fraco" }, (l.modo || "checklist") === "checklist" && c.checklistTotal
+        ? ` · checklist ${c.checklistAvaliados}/${c.checklistTotal}` : ` · ${R.rotuloModo(l).toLowerCase()}`)),
     el("div", { class: "insp-l-irr" }, el("span", { class: "insp-rot-cel" }, "Irregularidades "),
       c.irregularidades ? [el("b", {}, String(c.irregularidades)), " ", ...ps] : el("span", { class: "insp-fraco" }, "nenhuma")),
     el("div", { class: "insp-l-trat" }, el("span", { class: "insp-rot-cel" }, "Tratamento "),
@@ -132,7 +138,11 @@ function linhaInspecao(l, ir) {
     rel);
 }
 
-function colunaRelatorio(l) {
+/** O relatório de uma linha da vista `inspecoes_resumo`: a versão e os botões Ver e Baixar (o Histórico e a
+ *  programação do mês no Início). */
+/** O relatório de uma inspeção numa linha de lista. `curto` (a programação do Início): só o Ver (a janela do PDF tem
+ *  o Baixar), para a linha caber no tablet deitado. */
+export function colunaRelatorio(l, { curto = false } = {}) {
   const raiz = el("div", { class: "insp-l-rel" });
   if (l.situacao !== "concluida") { raiz.append(el("span", { class: "insp-fraco" }, l.situacao === "rascunho" ? "sai na conclusão" : "—")); return raiz; }
   if (!l.relatorio_situacao) { raiz.append(chip("ainda não saiu", "hoje")); return raiz; }
@@ -142,6 +152,11 @@ function colunaRelatorio(l) {
   }
   const linha = { caminho: l.relatorio_caminho, versao: l.relatorio_versao };
   const nome = R.nomeDoPDF(l, l.relatorio_versao);
+  if (curto) {
+    raiz.append(el("button", { type: "button", class: "mini", title: `Relatório, versão ${l.relatorio_versao}`,
+      onclick: (e) => abrirPDF(linha, nome, e.currentTarget) }, "Ver PDF"));
+    return raiz;
+  }
   raiz.append(el("span", { class: "insp-fraco" }, `v${l.relatorio_versao}`),
     el("button", { type: "button", class: "mini", onclick: (e) => abrirPDF(linha, nome, e.currentTarget) }, "Ver"),
     el("button", { type: "button", class: "mini", onclick: (e) => baixarPDF(linha, nome, e.currentTarget) }, "Baixar"));
@@ -219,7 +234,7 @@ export function gerarDepoisDeConcluir(id) {
 
 // ── a ficha ────────────────────────────────────────────────────────────────
 
-export async function ficha(raiz, id, { ir, desmontes }) {
+export async function ficha(raiz, id, { ir, desmontes, voltarPara = "a=historico" }) {
   const area = el("div", { class: "insp insp-ficha" }, el("p", { class: "insp-carregando" }, "Carregando a inspeção…"));
   raiz.append(area);
   const m = await relatorio();
@@ -230,10 +245,10 @@ export async function ficha(raiz, id, { ir, desmontes }) {
     try {
       insp = await B.inspecaoCompleta(id);
     } catch (e) {
-      limpar(area).append(voltar(ir), vazio(e.message));
+      limpar(area).append(voltar(ir, voltarPara), vazio(e.message));
       return;
     }
-    if (!insp) { limpar(area).append(voltar(ir), vazio("Inspeção não encontrada (ou não é do seu acesso).")); return; }
+    if (!insp) { limpar(area).append(voltar(ir, voltarPara), vazio("Inspeção não encontrada (ou não é do seu acesso).")); return; }
     if (insp.situacao === "rascunho" && insp.registrada_por === pessoas.nome()) { ir("r=" + id); return; }
     pintar(insp);
     // a v1 que não saiu (ou parou no meio) sai agora, uma vez por visita
@@ -254,35 +269,43 @@ export async function ficha(raiz, id, { ir, desmontes }) {
 
   function pintar(insp) {
     const c = R.contar(insp);
+    const ck = (insp.modo || "checklist") === "checklist" && insp.origem !== "importada";
     const kpi = (rot, val, det = "", cls = "") => el("div", { class: "kpi " + cls }, el("div", { class: "k-rot" }, rot),
       el("div", { class: "k-val" }, String(val)), det ? el("div", { class: "k-det" }, det) : null);
-    const irregs = ordenar(insp);
     limpar(area).append(
-      voltar(ir),
+      voltar(ir, voltarPara),
       el("header", { class: "insp-topo insp-ficha-topo" },
         el("div", { class: "insp-topo-linha" },
           el("div", { class: "insp-topo-frota" }, insp.frota),
           el("div", { class: "insp-topo-dados" },
-            el("div", {}, el("b", {}, insp.numero || "Sem número"), " · ", R.SITUACOES_INSPECAO[insp.situacao] || insp.situacao),
+            el("div", {}, el("b", {}, insp.numero || "Sem número"), " · ", R.SITUACOES_INSPECAO[insp.situacao] || insp.situacao, " · ", R.rotuloModo(insp)),
             el("div", { class: "insp-fraco" }, `${br(insp.data)}${insp.local ? " · " + insp.local : ""} · ${insp.inspetor}${insp.tipo_veiculo ? " · " + insp.tipo_veiculo : ""}`)),
-          insp.frota_na_lista ? null : chip("frota fora da lista", "hoje"))),
+          el("span", { class: "insp-ficha-chips" },
+            insp.programacao_id ? chip(`Programação ${insp.programacao_mes || ""}${insp.programacao_dia ? " · prevista " + brCurto(insp.programacao_dia) : ""}`, "andando")
+              : insp.origem === "importada" ? null : chip("Não programada"),
+            insp.frota_na_lista ? null : chip("frota fora da lista", "hoje")))),
       ...(insp.situacao === "rascunho" ? [el("p", { class: "insp-alerta" },
         `Rascunho em andamento: só ${insp.registrada_por} preenche e conclui. Aqui aparece o que já subiu para o banco.`)] : []),
       ...(insp.situacao === "descartada" ? [el("p", { class: "insp-alerta" }, "Esta inspeção foi descartada: não vai para o PCM nem tem relatório.")] : []),
-      el("h2", { class: "insp-h2" }, "Componentes"),
+      el("h2", { class: "insp-h2" }, "Registros"),
       el("div", { class: "kpis" },
-        kpi("No checklist", c.total), kpi("Avaliados", c.avaliados, "OK + com irregularidade"), kpi("OK", c.ok, "", "ok"),
-        kpi("Com irregularidade", c.irregulares, "", c.irregulares ? "hoje" : ""), kpi("Não se aplica", c.na),
-        kpi("Não inspecionados", c.naoInspecionados)),
-      el("h2", { class: "insp-h2" }, "Irregularidades registradas"),
+        kpi("Registros", c.registros, ck && c.registrosLivres ? `${c.registrosLivres} fora do checklist` : ""),
+        kpi("OK", c.registrosOk, "", "ok"),
+        kpi("Com irregularidade", c.registrosIrregulares, "", c.registrosIrregulares ? "hoje" : ""),
+        ...(ck || c.registrosNA ? [kpi("Não se aplica", c.registrosNA)] : [])),
+      ...(ck ? [el("h2", { class: "insp-h2" }, "Checklist de referência"),
+        el("div", { class: "kpis" },
+          kpi("Avaliados", `${c.checklistAvaliados} de ${c.checklistTotal}`, "OK + irregularidade"),
+          kpi("Não se aplica", c.checklistNA), kpi("Não avaliados", c.checklistNaoAvaliados))] : []),
+      el("h2", { class: "insp-h2" }, "Irregularidades"),
       el("div", { class: "kpis" },
-        kpi("Total", c.irregularidades, `${c.irrChecklist} do checklist · ${c.irrAdicionais} fora dele`),
+        kpi("Irregularidades", c.irregularidades),
         kpi("P1", c.p1, "", c.p1 ? "vencida" : ""), kpi("P2", c.p2), kpi("P3", c.p3), kpi("Fotos", c.fotos)),
       ...(insp.situacao === "concluida" ? [blocoRelatorio(insp)] : []),
-      blocoIrregularidades(insp, irregs, { aoMudar: carregar }),
-      blocoChecklist(insp, irregs),
-      el("section", { class: "insp-bloco" }, el("h2", { class: "insp-h2" }, "Observações gerais"),
-        insp.obs_gerais ? el("p", { class: "insp-texto" }, insp.obs_gerais) : el("p", { class: "insp-nota" }, "O inspetor não registrou observações gerais.")));
+      blocoRegistros(insp, { aoMudar: carregar }),
+      ...(ck ? [blocoNaoAvaliados(insp)].filter(Boolean) : []),
+      el("section", { class: "insp-bloco" }, el("h2", { class: "insp-h2" }, "Considerações finais"),
+        insp.obs_gerais ? el("p", { class: "insp-texto" }, insp.obs_gerais) : el("p", { class: "insp-nota" }, "O inspetor não registrou considerações finais.")));
   }
 
   function blocoRelatorio(insp) {
@@ -346,73 +369,76 @@ function versaoResumo(r) {
   return ` · ${i.concluidas || 0} de ${plural(i.total, "irregularidade concluída", "irregularidades concluídas")} na hora`;
 }
 
-function voltar(ir) {
-  return el("button", { type: "button", class: "discreto insp-voltar", onclick: () => ir("a=historico") }, "‹ Histórico");
+function voltar(ir, para = "a=historico") {
+  return el("button", { type: "button", class: "discreto insp-voltar", onclick: () => ir(para) }, para === "a=historico" ? "‹ Histórico" : "‹ Inspeções");
 }
 
-/** As irregularidades na ordem do relatório (a mesma numeração). */
-function ordenar(insp) {
-  const pos = new Map(R.ordenarItens(insp.itens || []).map((x, i) => [x.componente_id, i]));
-  return (insp.irregularidades || []).slice().sort((a, b) =>
-    (R.prioridadeValida(a.prioridade) || 9) - (R.prioridadeValida(b.prioridade) || 9) ||
-    Number(a.origem === "adicional") - Number(b.origem === "adicional") ||
-    (pos.has(a.componente_id) ? pos.get(a.componente_id) : 1e9) - (pos.has(b.componente_id) ? pos.get(b.componente_id) : 1e9) ||
-    String(a.criada_em || "").localeCompare(String(b.criada_em || ""))).map((r, i) => ({ ...r, n: i + 1 }));
+const CURTO = { ok: "OK", irregular: "Irregularidade", na: "Não se aplica", pendente: "Não avaliado" };
+const CHIP = { ok: "ok", irregular: "hoje", na: "cancelada", pendente: "" };
+
+/** Os registros por sistema (os OK também), cada um com a descrição, as fotos e, na irregularidade, o número dela (o
+ *  mesmo do relatório) e o tratamento do PCM. */
+function blocoRegistros(insp, { aoMudar }) {
+  const sec = el("section", { class: "insp-bloco" }, el("h2", { class: "insp-h2" }, "Registros por sistema"));
+  const gs = R.emSistemas(R.registros(insp));
+  if (!gs.length) { sec.append(el("p", { class: "insp-nota" }, "Nenhum registro.")); return sec; }
+  const nums = R.numerosDasIrregularidades(insp);
+  const ck = (insp.modo || "checklist") === "checklist";
+  for (const g of gs) {
+    sec.append(el("div", { class: "insp-ficha-grupo" },
+      el("h3", {}, g.sistema, el("span", { class: "insp-fraco" }, ` · ${plural(g.registros.length, "registro", "registros")}` +
+        (g.irregularidades ? ` · ${plural(g.irregularidades, "irregularidade", "irregularidades")}` : ""))),
+      el("ul", { class: "insp-ficha-itens" }, g.registros.map((r) => registroDaFicha(insp, r, { nums, ck, aoMudar })))));
+  }
+  return sec;
 }
 
-function blocoIrregularidades(insp, irregs, { aoMudar }) {
-  const sec = el("section", { class: "insp-bloco" }, el("h2", { class: "insp-h2" }, "Irregularidades"));
-  if (!irregs.length) { sec.append(el("p", { class: "insp-nota" }, "Nenhuma irregularidade registrada.")); return sec; }
-  for (const r of irregs) {
-    const fotos = insp.fotos.filter((f) => f.irregularidade_id === r.id);
-    const trat = [];
-    if (r.responsavel) trat.push(`Responsável: ${r.responsavel}`);
-    if (r.fornecedor) trat.push(`Fornecedor: ${r.fornecedor}`);
-    if (r.os_protheus) trat.push(`OS no Protheus: ${r.os_protheus}`);
-    if (r.encaminhamento) trat.push(`Encaminhamento: ${r.encaminhamento}`);
-    const cartao = el("article", { class: "insp-irr insp-irr-ficha p" + (R.prioridadeValida(r.prioridade) || 0), id: "irr-" + r.id },
-      el("div", { class: "insp-irr-cab" },
-        el("b", {}, `${r.n}. ${r.grupo ? r.grupo + " · " : ""}${r.componente}`),
-        chip(R.rotuloPrioridade(r.prioridade), r.prioridade === 1 ? "p1" : ""),
-        r.origem === "adicional" ? chip("fora do checklist") : null),
-      el("p", { class: "insp-texto" }, r.descricao || "Sem descrição."),
-      r.observacao ? el("p", { class: "insp-texto insp-fraco" }, `Observação técnica: ${r.observacao}`) : null,
-      ...(insp.situacao === "concluida" ? [el("div", { class: "insp-trat-linha" },
-        chip(R.rotuloSituacao(r.situacao), r.situacao === "concluida" ? "ok" : r.situacao === "aguardando_analise" ? "hoje" : "andando"),
-        r.proxima_parada ? chip("próxima parada", "andando") : null,
+function registroDaFicha(insp, r, { nums, ck, aoMudar }) {
+  const irr = r.irregularidades;
+  const prio = r.prioridade;
+  return el("li", { class: "insp-ficha-item r-" + r.resultado + (prio ? " p" + prio : ""), id: irr[0] ? "irr-" + irr[0].id : null },
+    el("span", { class: "insp-ficha-comp" }, r.componente || "Sem componente",
+      ck && r.livre ? el("span", { class: "insp-opc" }, "fora do checklist") : null),
+    el("span", { class: "insp-ficha-chips" },
+      chip(CURTO[r.resultado] || r.resultado, CHIP[r.resultado]),
+      prio ? chip("P" + prio, prio === 1 ? "p1" : "") : null),
+    r.descricao ? el("p", { class: "insp-texto insp-ficha-desc" }, r.resultado === "na" ? `Por que não se aplica: ${r.descricao}` : r.descricao) : null,
+    r.observacaoTecnica ? el("p", { class: "insp-texto insp-fraco insp-ficha-desc" }, `Observação técnica: ${r.observacaoTecnica}`) : null,
+    r.obsItem ? el("p", { class: "insp-texto insp-fraco insp-ficha-desc" }, `Observação: ${r.obsItem}`) : null,
+    ...irr.map((i) => blocoTratamento(insp, i, nums.get(i.id), { aoMudar, mostrarDescricao: irr.length > 1 })),
+    r.fotos.length ? miniaturas(r.fotos) : null);
+}
+
+/** O número da irregularidade e o tratamento dela (o PCM trata daqui). */
+function blocoTratamento(insp, i, n, { aoMudar, mostrarDescricao }) {
+  const trat = [];
+  if (i.responsavel) trat.push(`Responsável: ${i.responsavel}`);
+  if (i.encaminhamento) trat.push(`Encaminhamento: ${i.encaminhamento}`);
+  if (i.fornecedor) trat.push(`Fornecedor: ${i.fornecedor}`);
+  if (i.os_protheus) trat.push(`OS no Protheus: ${i.os_protheus}`);
+  return el("div", { class: "insp-ficha-trat" },
+    el("div", { class: "insp-trat-linha" },
+      el("span", { class: "insp-irr-num" }, `Irregularidade ${n || ""}`.trim()),
+      ...(insp.situacao === "concluida" ? [
+        chip(R.rotuloSituacao(i.situacao), i.situacao === "concluida" ? "ok" : i.situacao === "aguardando_analise" ? "hoje" : "andando"),
+        i.proxima_parada ? chip("próxima parada", "andando") : null,
         trat.length ? el("span", { class: "insp-fraco" }, trat.join(" · ")) : null,
         souPCM() ? el("button", { type: "button", class: "mini", onclick: async () => {
           const { tratar } = await import("./insp_pcm.js");
-          tratar(r.id, { aoSalvar: aoMudar });
-        } }, "Tratar") : null)] : []),
-      ...(r.analise && insp.situacao === "concluida" ? [el("p", { class: "insp-texto insp-fraco" }, `Análise do PCM: ${r.analise}`)] : []),
-      ...(fotos.length ? [miniaturas(fotos)] : []));
-    sec.append(cartao);
-  }
-  return sec;
+          tratar(i.id, { aoSalvar: aoMudar });
+        } }, "Tratar") : null] : [])),
+    mostrarDescricao && i.descricao ? el("p", { class: "insp-texto" }, i.descricao) : null,
+    i.analise && insp.situacao === "concluida" ? el("p", { class: "insp-texto insp-fraco" }, `Análise do PCM: ${i.analise}`) : null);
 }
 
-function blocoChecklist(insp, irregs) {
-  const porItem = new Map();
-  for (const r of irregs) if (r.componente_id) porItem.set(r.componente_id, [...(porItem.get(r.componente_id) || []), r]);
-  const sec = el("section", { class: "insp-bloco" }, el("h2", { class: "insp-h2" }, "Checklist completo"));
-  for (const g of R.emGrupos(insp.itens || [])) {
-    sec.append(el("div", { class: "insp-ficha-grupo" },
-      el("h3", {}, g.grupo, el("span", { class: "insp-fraco" }, ` · ${g.respondidos} de ${g.total} respondidos`)),
-      el("ul", { class: "insp-ficha-itens" }, g.itens.map((x) => {
-        const rs = porItem.get(x.componente_id) || [];
-        const fotos = insp.fotos.filter((f) => !f.irregularidade_id && f.componente_id === x.componente_id);
-        const cls = x.resultado === "ok" ? "ok" : x.resultado === "irregular" ? "hoje" : x.resultado === "na" ? "cancelada" : "";
-        return el("li", { class: "insp-ficha-item r-" + x.resultado },
-          el("span", { class: "insp-ficha-comp" }, x.componente, x.obrigatorio ? null : el("span", { class: "insp-opc" }, "opcional")),
-          chip(R.RESULTADOS[x.resultado] || x.resultado, cls),
-          el("span", { class: "insp-ficha-nota" },
-            [x.resultado === "na" && x.justificativa ? `Justificativa: ${x.justificativa}` : "",
-              x.observacao || "", rs.length ? `Irregularidade ${rs.map((r) => r.n).join(", ")}` : ""].filter(Boolean).join(" · ")),
-          ...(fotos.length ? [miniaturas(fotos)] : []));
-      }))));
-  }
-  return sec;
+/** No modo checklist, os componentes que ficaram sem avaliação (fechado: não é falta, é o que não foi olhado). */
+function blocoNaoAvaliados(insp) {
+  const faltam = R.emGrupos(insp.itens || []).map((g) => [g.grupo, g.itens.filter((x) => x.resultado === "pendente")]).filter(([, xs]) => xs.length);
+  const n = faltam.reduce((s, [, xs]) => s + xs.length, 0);
+  if (!n) return null;
+  return el("details", { class: "insp-bloco insp-nao-avaliados" },
+    el("summary", {}, `Do checklist, não avaliados (${n})`),
+    el("ul", {}, faltam.map(([g, xs]) => el("li", {}, el("b", {}, g), ": ", xs.map((x) => x.componente).join(", ")))));
 }
 
 function miniaturas(fotos) {

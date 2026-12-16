@@ -2425,7 +2425,7 @@ titulo("os/indicadores.js — as semanas congeladas (02/12/2026)");
     [r49.prog.length, r49.sem.length, x49.n, x49.semExec, x49.antes], [4, 1, 4, 1, 1]);
 }
 
-titulo("Inspeções (15/12/2026): as regras do site, as mesmas do banco (sql/09_inspecoes.sql)");
+titulo("Inspeções (15/12/2026; livre desde 16/12/2026): as regras do site, as mesmas do banco (sql/09 e sql/10)");
 {
   const R = await import("../js/inspecoes/regras.js");
   // as frotas: a fita e o cadastro antigo juntos, uma por frota (pelo número, como as telas), com a grafia da fita
@@ -2442,7 +2442,7 @@ titulo("Inspeções (15/12/2026): as regras do site, as mesmas do banco (sql/09_
   igual("achar a frota digitada na lista (\"f 101\" é a 101; a 555 não está)", [R.acharFrota("f 101", fr)?.frota, R.acharFrota("555", fr)], ["101", null]);
   igual("a frota digitada fica limpa, sem inventar: espaços e maiúsculas", R.limparFrota("  t   9a "), "T 9A");
 
-  // o modelo do checklist: o do tipo do veículo, senão o geral; o inativo não vale
+  // o checklist de referência: o do tipo do veículo, senão o geral; o inativo não vale
   const modelos = [{ id: "g", nome: "Padrão", tipo_veiculo: null, ativo: true }, { id: "c", nome: "Cavalo", tipo_veiculo: "Cavalo mecânico", ativo: true },
     { id: "x", nome: "Antigo", tipo_veiculo: "Implemento", ativo: false }];
   igual("o modelo: Cavalo mecânico → o dele; Implemento (o dele está inativo) e sem tipo → o Padrão; sem modelo ativo → nenhum",
@@ -2457,59 +2457,99 @@ titulo("Inspeções (15/12/2026): as regras do site, as mesmas do banco (sql/09_
     { id: "c5", grupo_id: "g3", nome: "Do grupo inativo", ordem: 10, obrigatorio: true, ativo: true },
     { id: "c6", grupo_id: "g4", nome: "De outro modelo", ordem: 10, obrigatorio: true, ativo: true }];
   const itens = R.itensDoModelo("g", grupos, comps);
-  igual("os itens da inspeção nova: só os componentes ativos dos grupos ativos do modelo, na ordem do checklist, sem resposta",
-    itens.map((x) => [x.grupo, x.componente, x.obrigatorio, x.resultado]),
-    [["Motor", "Nível de óleo", false, "pendente"], ["Motor", "Sensor de fase", true, "pendente"], ["Freios", "Lonas", true, "pendente"]]);
+  igual("os itens de referência da inspeção nova: só os componentes ativos dos grupos ativos do modelo, na ordem do checklist, sem resposta",
+    itens.map((x) => [x.grupo, x.componente, x.resultado]),
+    [["Motor", "Nível de óleo", "pendente"], ["Motor", "Sensor de fase", "pendente"], ["Freios", "Lonas", "pendente"]]);
 
-  // as contas: componentes avaliados × irregularidades registradas — duas contas que não se misturam
-  const resp = (x, resultado, extra = {}) => ({ ...x, resultado, ...extra });
-  const insp = {
-    itens: [resp(itens[0], "na", { justificativa: "Motor sem esse nível" }), resp(itens[1], "irregular"), resp(itens[2], "ok")],
+  // os registros: os itens do checklist que alguém olhou e os registros livres, cada um com a irregularidade e as fotos dele
+  const doCk = (id, cid, grupo, og, componente, o, resultado, extra = {}) => ({ id, componente_id: cid, grupo, componente, ordem_grupo: og, ordem: o,
+    obrigatorio: true, resultado, justificativa: "", observacao: "", ...extra });
+  const livre = (id, grupo, componente, resultado, em, extra = {}) => ({ id, componente_id: null, grupo, componente, ordem_grupo: 0, ordem: 0,
+    obrigatorio: false, resultado, justificativa: "", observacao: "", criado_em: em, ...extra });
+  const doc = {
+    itens: [
+      doCk("c1", "k1", "Freios", 1, "Lonas", 1, "ok"),
+      doCk("c2", "k2", "Freios", 1, "Tambor", 2, "pendente"),
+      doCk("c3", "k3", "Elétrica", 2, "Bornes", 1, "irregular"),
+      livre("l1", "Suspensão", "Amortecedor dianteiro", "irregular", "2026-12-15T10:00:00Z"),
+      livre("l2", "elétrica", "Bateria", "ok", "2026-12-15T10:01:00Z", { observacao: "Saúde de 113%, CCA 950" }),
+      livre("l3", "", "", "pendente", "2026-12-15T10:02:00Z"),
+    ],
     irregularidades: [
-      { id: "r1", origem: "checklist", componente_id: "c1", grupo: "Motor", componente: "Sensor de fase", descricao: "Chicote solto", prioridade: 1 },
-      { id: "r2", origem: "checklist", componente_id: "c1", grupo: "Motor", componente: "Sensor de fase", descricao: "Conector oxidado", prioridade: 3 },
-      { id: "r3", origem: "adicional", componente_id: null, grupo: "", componente: "Para-brisa", descricao: "Trinca", prioridade: 2 }],
-    fotos: [{ id: "f1" }, { id: "f2" }],
+      { id: "r1", item_id: "l1", origem: "adicional", grupo: "Suspensão", componente: "Amortecedor dianteiro", descricao: "Buchas com desgaste",
+        observacao: "Necessária substituição", prioridade: 1 },
+      { id: "r2", item_id: null, componente_id: "k3", origem: "checklist", grupo: "Elétrica", componente: "Bornes", descricao: "", observacao: "", prioridade: null },
+      // a adicional de antes do registro livre (sem item): um registro sozinha
+      { id: "r3", item_id: null, componente_id: null, origem: "adicional", grupo: "Carroceria", componente: "Lona", descricao: "Rasgada", observacao: "",
+        prioridade: 3, criada_em: "2026-12-01" },
+    ],
+    fotos: [{ id: "f1", item_id: "l1" }, { id: "f2", item_id: "l1" }, { id: "f3", componente_id: "k3" }, { id: "f4", irregularidade_id: "r3" }, { id: "f5", item_id: "c1" }],
   };
-  const c = R.contar(insp);
-  igual("as contas: 3 componentes, 2 avaliados (o OK e o irregular; o N/A à parte), 1 com irregularidade; 3 irregularidades (2 do checklist no mesmo componente, 1 adicional), uma de cada prioridade",
-    [c.total, c.avaliados, c.ok, c.irregulares, c.na, c.naoInspecionados, c.irregularidades, c.irrChecklist, c.irrAdicionais, c.p1, c.p2, c.p3, c.fotos],
-    [3, 2, 1, 1, 1, 0, 3, 2, 1, 1, 1, 1, 2]);
-  const doResumo = R.contarDoResumo({ itens_total: 3, itens_ok: 1, itens_irregulares: 1, itens_na: 1, itens_pendentes: 0, itens_obrigatorios_pendentes: 0,
+  const regs = R.registros(doc);
+  igual("os registros: o checklist primeiro (o item que ninguém olhou não é registro), os livres na ordem em que nasceram, a adicional de antes no fim; " +
+    "cada um com a descrição dele (a da irregularidade; no OK, a observação), a prioridade e as fotos",
+    regs.map((r) => [r.chave, r.sistema, r.componente, r.resultado, r.descricao, r.prioridade, r.fotos.length, r.irregularidades.length]),
+    [["c:k1", "Freios", "Lonas", "ok", "", null, 1, 0], ["c:k3", "Elétrica", "Bornes", "irregular", "", null, 1, 1],
+      ["i:l1", "Suspensão", "Amortecedor dianteiro", "irregular", "Buchas com desgaste", 1, 2, 1], ["i:l2", "elétrica", "Bateria", "ok", "Saúde de 113%, CCA 950", null, 0, 0],
+      ["i:l3", "", "", "pendente", "", null, 0, 0], ["s:r3", "Carroceria", "Lona", "irregular", "Rasgada", 3, 1, 1]]);
+  igual("em sistemas: os do checklist na ordem dele, os outros na ordem em que apareceram; \"elétrica\" e \"Elétrica\" são o mesmo sistema",
+    R.emSistemas(regs).map((g) => [g.sistema, g.registros.length, g.irregularidades]),
+    [["Freios", 1, 0], ["Elétrica", 2, 1], ["Suspensão", 1, 1], ["Sem sistema", 1, 0], ["Carroceria", 1, 1]]);
+  igual("o número de cada irregularidade (o mesmo no relatório, na ficha e na fila do PCM): na ordem dos registros, sistema por sistema",
+    [...R.numerosDasIrregularidades(doc)], [["r2", 1], ["r1", 2], ["r3", 3]]);
+  const c = R.contar(doc);
+  igual("as contas em três partes que não se somam: os registros (o incompleto à parte), o checklist de referência e as irregularidades",
+    c, { registros: 5, registrosOk: 2, registrosIrregulares: 3, registrosNA: 0, registrosLivres: 3, incompletos: 1,
+      checklistTotal: 3, checklistAvaliados: 2, checklistNA: 0, checklistNaoAvaliados: 1,
+      irregularidades: 3, irrChecklist: 1, irrAdicionais: 2, p1: 1, p2: 0, p3: 1, semPrioridade: 1, fotos: 5 });
+  // a vista inspecoes_resumo do sql/10 (o banco só tem o que subiu: o registro incompleto fica no aparelho)
+  const doResumo = R.contarDoResumo({ registros: 4, irr_soltas: 1, itens_ok: 2, itens_irregulares: 2, itens_na: 0, registros_livres: 2,
+    checklist_total: 3, checklist_avaliados: 2, irr_checklist: 1, irr_adicionais: 2, irr_p1: 1, irr_p2: 0, irr_p3: 1, fotos: 5, irr_concluidas: 0 });
+  const chaves = ["registros", "registrosOk", "registrosIrregulares", "registrosNA", "registrosLivres", "checklistTotal", "checklistAvaliados",
+    "irregularidades", "irrChecklist", "irrAdicionais", "p1", "p2", "p3", "semPrioridade", "fotos"];
+  igual("e as mesmas contas a partir da linha da vista inspecoes_resumo (a lista do Histórico)", chaves.map((k) => doResumo[k]), chaves.map((k) => c[k]));
+  const antigo = R.contarDoResumo({ itens_total: 3, itens_ok: 1, itens_irregulares: 1, itens_na: 1, itens_pendentes: 0,
     irr_checklist: 2, irr_adicionais: 1, irr_p1: 1, irr_p2: 1, irr_p3: 1, fotos: 2 });
-  igual("e as mesmas contas a partir da linha da vista inspecoes_resumo (a lista do Histórico)",
-    ["total", "avaliados", "ok", "irregulares", "na", "irregularidades", "irrChecklist", "irrAdicionais", "p1", "p2", "p3", "fotos"].map((k) => doResumo[k]),
-    ["total", "avaliados", "ok", "irregulares", "na", "irregularidades", "irrChecklist", "irrAdicionais", "p1", "p2", "p3", "fotos"].map((k) => c[k]));
-  const grs = R.emGrupos(insp.itens);
-  igual("os grupos da tela, com o andamento de cada um", grs.map((g) => [g.grupo, g.total, g.respondidos, g.irregulares, g.faltam]),
-    [["Motor", 2, 2, 1, 0], ["Freios", 1, 1, 0, 0]]);
+  igual("a linha de antes do sql/10 (a inspeção do checklist inteiro): os itens respondidos e as adicionais são os registros",
+    [antigo.registros, antigo.registrosLivres, antigo.checklistTotal, antigo.checklistAvaliados, antigo.irregularidades, antigo.semPrioridade],
+    [4, 1, 3, 2, 3, 0]);
 
-  // o que falta para concluir: as cinco regras do gatilho, e a frase com as palavras do banco
-  igual("tudo respondido e registrado: dá para concluir (a irregularidade não impede)", [R.faltasParaConcluir(insp), R.fraseDasFaltas(R.faltasParaConcluir(insp))], [[], ""]);
-  const ruim = {
-    itens: [resp(itens[0], "na"), resp(itens[1], "pendente"), resp(itens[2], "irregular"),
-      { componente_id: "c9", grupo: "Freios", componente: "Opcional", ordem_grupo: 20, ordem: 30, obrigatorio: false, resultado: "pendente" }],
-    irregularidades: [
-      { id: "r1", origem: "checklist", componente_id: "c1", grupo: "Motor", componente: "Sensor de fase", descricao: "Solto", prioridade: 1 },
-      { id: "r3", origem: "adicional", componente_id: null, grupo: "", componente: "Para-brisa", descricao: "  ", prioridade: null }],
-  };
-  const fal = R.faltasParaConcluir(ruim);
-  igual("o que falta: o N/A sem justificativa, o obrigatório sem resposta (o opcional não conta), o irregular sem registro, a adicional sem descrição e prioridade, a do checklist presa a item que não está irregular",
-    fal.map((f) => f.tipo), ["na_sem_justificativa", "sem_resposta", "irregular_sem_registro", "irregularidade_solta", "irregularidade_incompleta"]);
-  igual("a frase é a do banco (\"Ainda não dá para concluir: …\"), com o plural certo",
-    R.fraseDasFaltas(fal), 'Ainda não dá para concluir: 1 item obrigatório sem resposta; 1 "não se aplica" sem justificativa; 1 item com irregularidade sem o registro dela; 1 irregularidade sem descrição ou prioridade; 1 irregularidade presa a item que não está irregular.');
-  igual("e no plural", R.fraseDasFaltas([{ tipo: "sem_resposta" }, { tipo: "sem_resposta" }, { tipo: "irregular_sem_registro" }, { tipo: "irregular_sem_registro" }, { tipo: "irregularidade_solta" }, { tipo: "irregularidade_solta" }]),
-    "Ainda não dá para concluir: 2 itens obrigatórios sem resposta; 2 itens com irregularidade sem o registro dela; 2 irregularidades presas a item que não está irregular.");
-  ok("a justificativa só de espaços não vale", R.faltasParaConcluir({ itens: [resp(itens[2], "na", { justificativa: "   " })], irregularidades: [] }).length === 1);
+  // o que falta para concluir: as regras do gatilho do sql/10, e a do aparelho (o registro livre incompleto)
+  const fal = R.faltasParaConcluir(doc);
+  igual("o que falta: a irregularidade sem descrição e prioridade, o registro livre sem sistema, componente e condição — o item do checklist sem avaliação não impede",
+    fal.map((f) => [f.tipo, f.chave, f.curto]),
+    [["irregularidade_incompleta", "c:k3", "falta a descrição e a prioridade da irregularidade"], ["registro_incompleto", "i:l3", "falta o sistema, o componente e a condição"]]);
+  igual("a frase é a do banco (\"Ainda não dá para concluir: …\")", R.fraseDasFaltas(fal),
+    "Ainda não dá para concluir: 1 registro sem sistema, componente ou condição; 1 irregularidade sem descrição ou prioridade.");
+  igual("o checklist pela metade conclui: um OK já é registro", R.faltasParaConcluir({ itens: [doCk("c1", "k1", "Freios", 1, "Lonas", 1, "ok"),
+    doCk("c2", "k2", "Freios", 1, "Tambor", 2, "pendente")], irregularidades: [] }), []);
+  igual("sem nenhum registro, não conclui", R.fraseDasFaltas(R.faltasParaConcluir({ itens: [doCk("c2", "k2", "Freios", 1, "Tambor", 2, "pendente")] })),
+    "Ainda não dá para concluir: a inspeção ainda não tem nenhum registro.");
+  igual("o \"não se aplica\" sem o porquê, o irregular sem a irregularidade e a irregularidade presa a registro que não está irregular",
+    [R.faltasParaConcluir({ itens: [doCk("c1", "k1", "Freios", 1, "Lonas", 1, "na", { justificativa: "  " })] }).map((f) => f.tipo),
+      R.faltasParaConcluir({ itens: [livre("l9", "Cabine", "Saia lateral", "irregular", "x")] }).map((f) => f.tipo),
+      R.faltasParaConcluir({ itens: [livre("l9", "Cabine", "Saia lateral", "ok", "x")],
+        irregularidades: [{ id: "r9", item_id: "l9", origem: "adicional", descricao: "Solta", prioridade: 2 }] }).map((f) => f.tipo)],
+    [["na_sem_justificativa"], ["irregular_sem_registro"], ["irregularidade_solta"]]);
+  igual("e no plural", R.fraseDasFaltas(["registro_incompleto", "registro_incompleto", "na_sem_justificativa", "na_sem_justificativa", "irregular_sem_registro",
+    "irregular_sem_registro", "irregularidade_incompleta", "irregularidade_incompleta", "irregularidade_solta", "irregularidade_solta"].map((tipo) => ({ tipo }))),
+  "Ainda não dá para concluir: 2 registros sem sistema, componente ou condição; 2 \"não se aplica\" sem o porquê; 2 registros irregulares sem a descrição da irregularidade; " +
+    "2 irregularidades sem descrição ou prioridade; 2 irregularidades presas a registro que não está irregular.");
+  const sql10 = await readFile(resolve(RAIZ, "sql/10_inspecao_livre.sql"), "utf8");
+  const frasesDoBanco = ["Ainda não dá para concluir: %.", "a inspeção ainda não tem nenhum registro", "\"não se aplica\" sem o porquê",
+    "sem a descrição da irregularidade", "'registro irregular' else 'registros irregulares'", "sem descrição ou prioridade", "a registro que não está irregular"];
+  const semFrase = frasesDoBanco.filter((f) => !sql10.includes(f));
+  ok("o banco diz as mesmas palavras (o gatilho do sql/10)", !semFrase.length, semFrase.join(" | "));
 
   // o Histórico: filtros da tela
-  const linhas = [{ frota: "F-101", inspetor: "Igor", situacao: "concluida", irr_p1: 1, irr_p2: 0, irr_p3: 0 },
-    { frota: "1010", inspetor: "Iara", situacao: "rascunho", irr_p1: 0, irr_p2: 2, irr_p3: 0 },
+  const linhas = [{ frota: "F-101", inspetor: "Igor", situacao: "concluida", irr_p1: 1, irr_p2: 0, irr_p3: 0, programacao_id: "P1" },
+    { frota: "1010", inspetor: "Iara", situacao: "rascunho", irr_p1: 0, irr_p2: 2, irr_p3: 0, programacao_id: null },
     { frota: "T-202", inspetor: "Igor", situacao: "concluida", irr_p1: 0, irr_p2: 0, irr_p3: 0 }];
-  igual("os filtros do Histórico: frota pelo número (101 acha a F-101 e a 1010), inspetor, situação e prioridade",
+  igual("os filtros do Histórico: frota pelo número (101 acha a F-101 e a 1010), inspetor, situação, prioridade, programada ou não",
     [R.filtrarInspecoes(linhas, { frota: "101" }).length, R.filtrarInspecoes(linhas, { inspetor: "Igor" }).length,
       R.filtrarInspecoes(linhas, { situacao: "rascunho" }).length, R.filtrarInspecoes(linhas, { prioridade: "1" }).map((l) => l.frota),
-      R.filtrarInspecoes(linhas, { prioridade: "2", inspetor: "Igor" }).length], [2, 2, 1, ["F-101"], 0]);
+      R.filtrarInspecoes(linhas, { prioridade: "2", inspetor: "Igor" }).length, R.filtrarInspecoes(linhas, { programada: "sim" }).map((l) => l.frota),
+      R.filtrarInspecoes(linhas, { programada: "nao" }).length], [2, 2, 1, ["F-101"], 0, ["F-101"], 2]);
   igual("o caminho do relatório no bucket (relatorios/<inspeção>/…, como a política do Storage pede) e o nome do arquivo baixado",
     [R.caminhoRelatorio("abc", "INS-2026-0007", 2, 3), R.nomeDoPDF({ numero: "INS-2026-0007", frota: "F 101/A" }, 2)],
     ["relatorios/abc/INS-2026-0007-v2-3.pdf", "INS-2026-0007-frota-F-101-A-v2.pdf"]);
@@ -2518,6 +2558,9 @@ titulo("Inspeções (15/12/2026): as regras do site, as mesmas do banco (sql/09_
     [2, null, null, null, "P1", "Sem prioridade"]);
   igual("as sete situações do tratamento, na ordem do pedido", R.SITUACOES.map((s) => s[1]),
     ["Aguardando análise", "Em tratativa", "Aguardando material", "Aguardando fornecedor", "Aguardando programação", "Concluída", "Em observação"]);
+  igual("a forma da inspeção, para mostrar (a de antes do sql/10 era a do checklist)",
+    [R.rotuloModo({ modo: "livre" }), R.rotuloModo({ modo: "checklist" }), R.rotuloModo({}), R.rotuloModo({ origem: "importada", modo: "livre" })],
+    ["Livre", "Checklist de referência", "Checklist de referência", "Relatório antigo"]);
 
   // as regras do banco e as do site dizem a mesma coisa: os limites do sql/09 são os da tela
   const sql09 = await readFile(resolve(RAIZ, "sql/09_inspecoes.sql"), "utf8");
@@ -2531,122 +2574,228 @@ titulo("Inspeções (15/12/2026): as regras do site, as mesmas do banco (sql/09_
   // o rascunho no aparelho (sem banco: os testes não falam com a rede)
   await entrarComo("Mateus");
   const B = await import("../js/inspecoes/banco.js");
-  const ck = { modelos, grupos, componentes: comps };
-  const r = await B.Rascunho.nova({ frota: " f-101 ", frota_na_lista: true, tipo_veiculo: "", data: "2026-12-15", local: "Pátio" }, ck);
-  igual("a inspeção nova nasce no aparelho: a frota limpa, o inspetor é quem entrou, os 3 itens do Padrão, e 1 mudança para subir (ela mesma)",
-    [r.doc.frota, r.doc.inspetor, r.doc.registrada_por, r.doc.itens.length, r.doc.no_banco, r.pendentes(), r.doc.situacao], ["F-101", "Mateus", "Mateus", 3, false, 1, "rascunho"]);
-  const aberta = r.responder("c1", { resultado: "irregular" });
-  igual("marcar Irregularidade abre o registro dela, em branco (a descrição e a prioridade a pessoa preenche)",
-    [aberta.origem, aberta.componente_id, aberta.componente, aberta.descricao, aberta.prioridade, r.faltas().map((f) => f.tipo).sort()],
-    ["checklist", "c1", "Sensor de fase", "", null, ["irregularidade_incompleta", "sem_resposta"]]);
+  const lv = await B.Rascunho.nova({ frota: " f-101 ", frota_na_lista: true, data: "2026-12-15", local: "Pátio",
+    programacao: { id: "P1", mes: "Dez-26", dia_parada: "2026-12-20", vence: "2026-12-31" } });
+  igual("a inspeção livre nasce no aparelho: sem checklist, ligada à programação (com a data prevista dela: o dia da parada), o inspetor é quem entrou",
+    [lv.doc.frota, lv.doc.modo, lv.doc.itens.length, lv.doc.inspetor, lv.doc.programacao_id, lv.doc.programacao_mes, lv.doc.programacao_dia, lv.doc.no_banco, lv.doc.situacao],
+    ["F-101", "livre", 0, "Mateus", "P1", "Dez-26", "2026-12-20", false, "rascunho"]);
+  const a = lv.novoRegistro({ sistema: "Suspensão", componente: "Amortecedor dianteiro", resultado: "irregular" });
+  lv.mudarRegistro(a, { descricao: "Buchas com desgaste", observacaoTecnica: "Necessária substituição", prioridade: "1" });
+  const b = lv.novoRegistro({ sistema: "Elétrica", componente: "Bateria", resultado: "ok" });
+  lv.mudarRegistro(b, { descricao: "Saúde de 113%, CCA 950" });
+  const s = lv.novoRegistro({ sistema: "Estrutura da cabine" });
+  igual("os registros livres: a irregularidade com a descrição, a observação técnica e a prioridade; o OK com a descrição; o que ainda não tem componente nem condição espera no aparelho",
+    [lv.registro(a).descricao, lv.registro(a).observacaoTecnica, lv.registro(a).prioridade, lv.doc.irregularidades[0].origem, lv.registro(b).descricao,
+      lv.incompletos(), lv.faltas().map((f) => f.tipo)],
+    ["Buchas com desgaste", "Necessária substituição", 1, "adicional", "Saúde de 113%, CCA 950", 1, ["registro_incompleto"]]);
+  lv.mudarRegistro(s, { componente: "Saia lateral", resultado: "irregular" });
+  lv.mudarRegistro(s, { descricao: "Fixação comprometida" });
+  igual("a irregularidade sem prioridade ainda não conclui (e a tela diz o que falta dentro do registro)", lv.faltas().map((f) => [f.tipo, f.chave, f.curto]),
+    [["irregularidade_incompleta", s, "falta a prioridade da irregularidade"]]);
+  lv.mudarRegistro(s, { prioridade: 2 });
+  igual("completos: nada falta, e as contas não misturam registros e irregularidades",
+    [lv.faltas().length, lv.contas().registros, lv.contas().registrosOk, lv.contas().irregularidades, lv.contas().p1, lv.contas().p2], [0, 3, 1, 2, 1, 1]);
   let pediu = null;
-  try { r.responder("c1", { resultado: "ok" }); } catch (e) { pediu = e.precisaConfirmar; }
-  igual("tirar a marca de um item com irregularidade registrada pede confirmação (apaga o registro e as fotos)", pediu, 1);
-  r.mudarIrregularidade(aberta.id, { descricao: "Chicote solto", prioridade: "1" });
-  r.responder("c2", { resultado: "na", justificativa: "Sem o sensor neste modelo" });
-  let semComp = "";
-  try { r.novaAdicional({ descricao: "x" }); } catch (e) { semComp = e.message; }
-  const ad = r.novaAdicional({ componente: "Para-brisa", descricao: "Trinca no canto", prioridade: 2 });
-  igual("a irregularidade adicional pede o componente; com ele, entra à parte do checklist", [!!semComp, ad.origem, ad.componente_id, ad.prioridade], [true, "adicional", null, 2]);
-  r.responder("c3", { resultado: "ok" });
-  igual("tudo respondido: nada falta, e as contas não misturam componentes e irregularidades",
-    [r.faltas().length, r.contas().avaliados, r.contas().na, r.contas().irregularidades], [0, 2, 1, 2]);
-  r.responder("c1", { resultado: "ok", apagarIrregularidades: true });
-  igual("confirmado, a marca sai e o registro da irregularidade do item também (a adicional fica)",
-    [r.irregularidadesDo("c1").length, r.doc.irregularidades.length, r.doc.irregularidades[0].origem], [0, 1, "adicional"]);
-  r.responder("c2", { resultado: "ok" });
-  igual("trocar o N/A por OK tira a justificativa (ela era do N/A)", r.item("c2").justificativa, "");
+  try { lv.mudarRegistro(s, { resultado: "ok" }); } catch (e) { pediu = e.precisaConfirmar; }
+  igual("tirar a Irregularidade de um registro preenchido pede confirmação (a tela pergunta)", pediu, true);
+  lv.mudarRegistro(s, { resultado: "ok" }, { confirmar: true });
+  igual("confirmado, a irregularidade sai e a descrição fica no registro (no campo Descrição do OK)",
+    [lv.registro(s).resultado, lv.registro(s).descricao, lv.doc.irregularidades.length], ["ok", "Fixação comprometida", 1]);
+  lv.apagarRegistro(s);
+  igual("apagar o registro livre: ele sai da inspeção", [lv.registros().length, lv.contas().registros], [2, 2]);
+  let livreNA = "";
+  try { lv.mudarRegistro(b, { resultado: "na" }); } catch (e) { livreNA = e.message; }
+  igual("o registro livre é OK ou Irregularidade (o \"não se aplica\" é do checklist)", livreNA, "O registro livre é OK ou Irregularidade.");
+  lv.mudarProgramacao(null);
+  igual("desligar da programação: a inspeção fica como não programada", [lv.doc.programacao_id, lv.doc.programacao_mes, lv.doc.programacao_dia], [null, "", null]);
+  await lv.soltar();
+
+  const lc = await B.Rascunho.nova({ frota: "F-101", data: "2026-12-15", modo: "checklist" }, { modelos, grupos, componentes: comps });
+  igual("com o checklist de referência: os itens do Padrão vêm sem resposta e não precisam estar todos avaliados",
+    [lc.doc.modo, lc.doc.itens.length, lc.doc.programacao_id, R.fraseDasFaltas(lc.faltas())],
+    ["checklist", 3, null, "Ainda não dá para concluir: a inspeção ainda não tem nenhum registro."]);
+  lc.mudarRegistro("c:c3", { resultado: "ok" });
+  igual("um OK no checklist já conclui (os outros ficam sem avaliação, à parte nas contas)",
+    [lc.faltas().length, lc.contas().checklistAvaliados, lc.contas().checklistNaoAvaliados], [0, 1, 2]);
+  lc.mudarRegistro("c:c2", { resultado: "na" });
+  igual("o \"não se aplica\" sem o porquê não conclui", lc.faltas().map((f) => f.tipo), ["na_sem_justificativa"]);
+  lc.mudarRegistro("c:c2", { descricao: "Sem o sensor neste modelo" });
+  const fora = lc.novoRegistro({ sistema: "motor", componente: "Coxim", resultado: "irregular" });
+  lc.mudarRegistro(fora, { descricao: "Coxim trincado", prioridade: 3 });
+  igual("o componente que não está no checklist entra no mesmo sistema, como registro livre (\"motor\" é o Motor)",
+    [lc.contas().registros, lc.contas().registrosLivres, lc.contas().irrAdicionais, R.emSistemas(lc.registros()).map((g) => [g.sistema, g.registros.length])],
+    [3, 1, 1, [["Motor", 2], ["Freios", 1]]]);
+  lc.mudarRegistro("c:c2", { descricao: "" });
   let falta = "";
-  r.responder("c3", { resultado: "pendente" });
-  try { await r.concluir(); } catch (e) { falta = e.message; }
-  igual("concluir com obrigatório sem resposta: recusado aqui, antes do banco, com a frase dele", falta, "Ainda não dá para concluir: 1 item obrigatório sem resposta.");
-  await r.soltar();
+  try { await lc.concluir(); } catch (e) { falta = e.message; }
+  igual("concluir com o que falta: recusado aqui, antes do banco, com a frase dele", falta, "Ainda não dá para concluir: 1 \"não se aplica\" sem o porquê.");
+  await lc.soltar();
+}
+
+titulo("Inspeções × Preventivas (16/12/2026): a programação mensal das inspeções (js/inspecoes/programacao.js)");
+{
+  const P = await import("../js/inspecoes/programacao.js");
+  const plano = [
+    { id: "P1", frota: "T-101", mes: "Dez-26", inspecao: true, dia_parada: "2026-12-10", parada_orig: "2026-12-10", reprog_parada: 0 },
+    { id: "P2", frota: "T-101", mes: "Dez-26", inspecao: true, dia_parada: "2026-12-20", parada_orig: "2026-12-12", reprog_parada: 1 },
+    { id: "P3", frota: "T-202", mes: "Dez-26", inspecao: true, dia_parada: "2026-12-05", reprog_parada: 0 },
+    { id: "P4", frota: "T-303", mes: "Dez-26", inspecao: true, realizada_em: "2026-12-02" },
+    { id: "P5", frota: "T-404", mes: "Dez-26", inspecao: true, cancelada: true },
+    { id: "P6", frota: "T-505", mes: "Dez-26", inspecao: true, dia_parada: "2026-12-18" },
+    { id: "P7", frota: "T-606", mes: "Dez-26", inspecao: true, adiada: true },
+    { id: "PX", frota: "T-101", mes: "Dez-26", inspecao: false },
+    { id: "P9", frota: "T-101", mes: "Jan-27", inspecao: true, vence: "2027-01-31" },
+  ];
+  const insps = [
+    { id: "i1", programacao_id: "P1", situacao: "concluida", concluida_em: "2026-12-11T13:00:00Z", data: "2026-12-10" },
+    { id: "i2", programacao_id: "P6", situacao: "rascunho", data: "2026-12-15" },
+    { id: "i3", programacao_id: null, situacao: "concluida", data: "2026-12-14", concluida_em: "2026-12-14T12:00:00Z" },
+    { id: "i4", programacao_id: "P3", situacao: "descartada" },
+  ];
+  const pm = P.programacaoDoMes(plano, insps, "Dez-26", "2026-12-15");
+  igual("cada inspeção do plano numa situação só, na ordem da data prevista (a cancelada no fim, à parte); a prevista fica, a efetiva é à parte",
+    pm.linhas.map((l) => [l.p.id, l.situacao, l.prevista, l.efetiva, l.original]),
+    [["P3", "Atrasada", "2026-12-05", "", ""], ["P1", "Concluída", "2026-12-10", "2026-12-11", ""], ["P6", "Em andamento", "2026-12-18", "", ""],
+      ["P2", "Reprogramada", "2026-12-20", "", "2026-12-12"], ["P4", "Concluída", "", "2026-12-02", ""], ["P7", "Reprogramada", "", "", ""], ["P5", "Cancelada", "", "", ""]]);
+  igual("a conta do mês: as cinco somam o total, sem contar duas vezes; a cancelada à parte; a feita sem programação, à parte também",
+    [pm.conta, pm.naoProgramadas.map((i) => i.id)],
+    [{ total: 6, "Pendente": 0, "Em andamento": 1, "Concluída": 2, "Atrasada": 1, "Reprogramada": 2, canceladas: 1 }, ["i3"]]);
+  igual("o vínculo é a programação, não a frota no mês: a T-101 tem duas no mês e só a ligada ficou concluída; a baixa dada à mão vem marcada sem o registro",
+    [pm.linhas.find((l) => l.p.id === "P2").inspecao, pm.linhas.find((l) => l.p.id === "P4").semRegistro, pm.linhas.find((l) => l.p.id === "P1").inspecao.id],
+    [null, true, "i1"]);
+  igual("as programações abertas da frota para ligar a inspeção que vai começar: a do mês primeiro, depois as outras (a concluída e a de outra frota não)",
+    P.abertasDaFrota(plano, insps, "t101", texto.chaveFrota, "2026-12-15").map((l) => l.p.id), ["P2", "P9"]);
+  igual("a situação pelo dia: pendente antes do dia previsto, atrasada depois; o mês que acabou sem conclusão também atrasa",
+    [P.situacaoDe({ mes: "Dez-26", dia_parada: "2026-12-20" }, null, "2026-12-15").situacao, P.situacaoDe({ mes: "Dez-26", dia_parada: "2026-12-20" }, null, "2026-12-21").situacao,
+      P.situacaoDe({ mes: "Nov-26" }, null, "2026-12-01").situacao], ["Pendente", "Atrasada", "Atrasada"]);
+  igual("a data prevista: o dia da parada; sem ele, o prazo (o do service, senão o vencimento)",
+    [P.dataPrevista({ vence: "2026-12-31", prazo_service: "2026-12-28", dia_parada: "2026-12-20" }), P.dataPrevista({ vence: "2026-12-31", prazo_service: "2026-12-28" }),
+      P.dataPrevista({ vence: "2026-12-31" }), P.dataPrevista(null)], ["2026-12-20", "2026-12-28", "2026-12-31", ""]);
+  const sql10 = await readFile(resolve(RAIZ, "sql/10_inspecao_livre.sql"), "utf8");
+  ok("o banco guarda na conclusão a mesma data prevista que a tela mostra (o dia da parada; sem ele, o prazo)",
+    /coalesce\(nullif\(v_dia, ''\), nullif\(v_prazo, ''\), v_vence\)/.test(sql10));
+  igual("o dia da conclusão no horário de Mossoró (UTC−3), como o banco", [P.diaLocal("2026-12-16T02:00:00Z"), P.diaLocal("")], ["2026-12-15", ""]);
+  igual("com uma concluída e um rascunho na mesma programação, vale a concluída; a descartada solta a programação",
+    [P.inspecoesPorProgramacao([{ id: "a", programacao_id: "P1", situacao: "rascunho" }, { id: "b", programacao_id: "P1", situacao: "concluida" },
+      { id: "c", programacao_id: "P2", situacao: "descartada" }])].map((m) => [m.get("P1").id, m.has("P2")])[0], ["b", false]);
+  igual("os meses do plano que têm inspeção, do mais novo para o mais antigo", P.mesesDoPlano(plano), ["Jan-27", "Dez-26"]);
 }
 
 titulo("Inspeções: o Relatório Técnico em PDF (js/inspecoes/relatorio.js), só com o que foi registrado");
 {
   const M = await import("../js/inspecoes/relatorio.js");
-  // uma inspeção inventada: 2 grupos, um item com duas irregularidades, um N/A, um opcional sem resposta, uma adicional
-  const item = (componente_id, grupo, og, componente, o, resultado, extra = {}) =>
-    ({ componente_id, grupo, ordem_grupo: og, componente, ordem: o, obrigatorio: true, resultado, observacao: "", justificativa: "", ...extra });
-  const insp = {
-    id: "i1", numero: "INS-2026-0042", frota: "F-TESTE-7", tipo_veiculo: "Cavalo mecânico", data: "2026-12-14", local: "Pátio", inspetor: "Fulano",
-    situacao: "concluida", concluida_em: "2026-12-14T12:00:00Z", obs_gerais: "",
-    itens: [
-      item("c4", "Freios", 20, "Maneco", 20, "pendente", { obrigatorio: false }),
-      item("c1", "Motor", 10, "Sensor de fase", 10, "irregular"),
-      item("c3", "Freios", 20, "Lonas", 10, "na", { justificativa: "Freio a disco" }),
-      item("c2", "Motor", 10, "Correia", 20, "ok", { observacao: "Tensão boa" }),
-    ],
-    irregularidades: [
-      { id: "r1", componente_id: "c1", origem: "checklist", grupo: "Motor", componente: "Sensor de fase", descricao: "Chicote solto", prioridade: 2,
-        criada_em: "2026-12-14T10:01:00Z", situacao: "concluida", tratada_por: "Lucas", tratada_em: "2026-12-15T15:00:00Z" },
-      { id: "r2", componente_id: "c1", origem: "checklist", grupo: "Motor", componente: "Sensor de fase", descricao: "Conector oxidado", prioridade: 1,
-        criada_em: "2026-12-14T10:02:00Z", situacao: "em_tratativa", proxima_parada: true, os_protheus: "123456", tratada_por: "Mateus", tratada_em: "2026-12-15T16:00:00Z" },
-      { id: "r3", componente_id: null, origem: "adicional", grupo: "", componente: "Para-brisa", descricao: "Trinca", prioridade: 1,
-        criada_em: "2026-12-14T09:00:00Z", situacao: "aguardando_analise" },
-    ],
-    fotos: [
-      { id: "f1", irregularidade_id: "r1", componente_id: "c1", criada_em: "2026-12-14T10:05:00Z" },
-      { id: "f2", irregularidade_id: "r2", componente_id: "c1", criada_em: "2026-12-14T10:07:00Z" },
-      { id: "f3", irregularidade_id: "r2", componente_id: "c1", criada_em: "2026-12-14T10:06:00Z" },
-      { id: "f4", irregularidade_id: null, componente_id: "c2", criada_em: "2026-12-14T10:08:00Z" },
-    ],
-    relatorios: [],
-  };
-  igual("a ordem das irregularidades: P1 primeiro; na mesma prioridade, as do checklist (na ordem dele) antes das de fora",
-    M.ordenarIrregularidades(insp).map((r) => r.id), ["r2", "r3", "r1"]);
-  const k = M.conteudoDoRelatorio(insp, { versao: 2, geradoEm: "2026-12-15T17:00:00Z" });
-  igual("as fotos numeradas: as das irregularidades (na ordem delas, cada uma pela hora), depois as dos itens",
-    k.fotos.map((f) => [f.n, f.foto.id]), [[1, "f3"], [2, "f2"], [3, "f1"], [4, "f4"]]);
-  igual("a legenda diz de onde é cada foto (a irregularidade com a prioridade; o item com o resultado)",
-    [k.fotos[0].legenda, k.fotos[3].legenda], ["Foto 1 · Irregularidade 1 · Motor · Sensor de fase (P1)", "Foto 4 · Motor · Correia (OK)"]);
-  igual("e cada irregularidade sabe as fotos dela", k.irregularidades.map((r) => [r.n, r.id, r.fotos]), [[1, "r2", [1, 2]], [2, "r3", []], [3, "r1", [3]]]);
-  igual("o checklist completo, com os OK: grupo a grupo, na ordem do checklist",
-    k.grupos.map((g) => [g.grupo, g.resumo, g.itens.map((x) => x.componente)]),
-    [["Motor", "2 de 2 respondidos · 1 com irregularidade", ["Sensor de fase", "Correia"]], ["Freios", "1 de 2 respondidos", ["Lonas", "Maneco"]]]);
-  igual("o item com duas irregularidades diz quantas, as prioridades e onde ver; o OK leva a observação e a foto; o N/A, a justificativa",
-    k.grupos.flatMap((g) => g.itens.map((x) => [x.rotulo, x.nota, x.obrigatorio])),
-    [["2 irregularidades · P1, P2", "Ver irregularidade 1 e 3.", true], ["OK", "Tensão boa Foto 4 no registro fotográfico.", true],
-      ["Não se aplica", "Justificativa: Freio a disco", true], ["Não inspecionado", "", false]]);
-  igual("o resumo executivo só com as contas: componentes e irregularidades não se misturam",
-    k.frases, [
-      "A frota F-TESTE-7 (Cavalo mecânico) foi inspecionada em 14/12/2026, em Pátio, por Fulano.",
-      "Do checklist de 4 componentes, 2 foram avaliados: 1 OK e 1 com irregularidade. 1 não se aplica e 1 não foi inspecionado (opcional).",
-      "Foram registradas 3 irregularidades (2 do checklist e 1 fora dele): 2 P1 e 1 P2.",
-      "Foram registradas 4 fotos.",
-      "No tratamento do PCM, 1 de 3 irregularidades está concluída; em aberto: 1 aguardando análise e 1 em tratativa.",
-    ]);
-  igual("as prioridade 1 em destaque", k.p1.map((r) => r.id), ["r2", "r3"]);
-  igual("o tratamento de cada uma, como estava na hora (sem inventar o que ninguém preencheu)",
-    k.irregularidades[0].tratamento.slice(0, 4), [["Situação", "Em tratativa"], ["OS no Protheus", "123456"],
-      ["Próxima parada", "sim, vai na próxima parada da frota"], ["Atualizado por", `Mateus em ${M.dataHoraBR("2026-12-15T16:00:00Z")}`]]);
-  igual("a irregularidade sem tratamento ainda diz só a situação", k.irregularidades[1].tratamento, [["Situação", "Aguardando análise"]]);
-  igual("as considerações finais: as observações do inspetor, o que não foi inspecionado, o tratamento e a versão — nada a mais",
-    k.consideracoes.map(([t]) => t), ["Observações gerais do inspetor", "Componentes não inspecionados", "Tratamento", "Versão", ""]);
-  igual("o que não foi inspecionado vai com o grupo", k.consideracoes[1][1], "Maneco (Freios).");
-  igual("o tratamento na hora da geração, com a parada e a OS do Protheus contadas",
-    k.consideracoes[2][1], `Na geração deste relatório (${M.dataHoraBR("2026-12-15T17:00:00Z")}), as 3 irregularidades estavam assim no tratamento do PCM: ` +
-      "1 aguardando análise, 1 em tratativa e 1 concluída. 1 está marcada para a próxima parada da frota. 1 tem o número da OS do Protheus informado.");
-  igual("a versão 2 diz até quando vai o tratamento e que a 1 continua guardada",
-    k.consideracoes[3][1], `Versão 2 do relatório: inclui o tratamento do PCM registrado até ${M.dataHoraBR("2026-12-15T16:00:00Z")}. A versão 1 continua guardada no Gestão MKT.`);
-  igual("os números da hora ficam na linha da versão (a ficha compara uma com a outra)",
-    [k.resumoJSON.componentes, k.resumoJSON.irregularidades.total, k.resumoJSON.irregularidades.concluidas, k.resumoJSON.fotos],
-    [{ total: 4, avaliados: 2, ok: 1, irregulares: 1, na: 1, nao_inspecionados: 1 }, 3, 1, 4]);
+  let seq = 0;
+  const em = () => new Date(Date.UTC(2026, 11, 16, 12, 0, seq)).toISOString();
+  const livre = (grupo, componente, resultado, extra = {}) => ({ id: `it-${++seq}`, componente_id: null, grupo, componente, ordem_grupo: 0, ordem: 0,
+    obrigatorio: false, resultado, observacao: "", justificativa: "", criado_em: em(), ...extra });
+  const doCk = (cid, grupo, og, componente, o, resultado, extra = {}) => ({ id: `it-${++seq}`, componente_id: cid, grupo, componente, ordem_grupo: og, ordem: o,
+    obrigatorio: true, resultado, observacao: "", justificativa: "", criado_em: em(), ...extra });
+  const irr = (item, descricao, prioridade, extra = {}) => ({ id: `ir-${++seq}`, item_id: item.id, componente_id: item.componente_id,
+    origem: item.componente_id ? "checklist" : "adicional", grupo: item.grupo, componente: item.componente, descricao, observacao: "", prioridade,
+    situacao: "aguardando_analise", criada_em: em(), ...extra });
+  const fotos = (item, n) => Array.from({ length: n }, () => ({ id: `fo-${++seq}`, item_id: item.id, criada_em: em() }));
+  const base = { situacao: "concluida", frota: "F-TESTE-1", tipo_veiculo: "Cavalo mecânico", data: "2026-12-16", local: "Pátio de teste", inspetor: "Fulano",
+    concluida_em: "2026-12-16T14:20:00Z", relatorios: [] };
 
-  // as frases com uma só e sem nenhuma (o plural e o que não há)
-  const uma = M.conteudoDoRelatorio({ ...insp, itens: [item("c2", "Motor", 10, "Correia", 20, "irregular")], fotos: [],
-    irregularidades: [{ id: "r9", componente_id: "c2", origem: "checklist", grupo: "Motor", componente: "Correia", descricao: "Gasta", prioridade: 3,
-      criada_em: "2026-12-14T10:00:00Z", situacao: "aguardando_material", tratada_em: "2026-12-15T10:00:00Z", tratada_por: "Lucas" }] }, { versao: 2 });
-  igual("uma irregularidade, nenhuma foto: o singular, e a situação dela no tratamento",
-    uma.frases.slice(1), ["Do checklist de 1 componente, 1 foi avaliado: 0 OK e 1 com irregularidade.",
-      "Foi registrada 1 irregularidade (do checklist): 1 P3.", "Nenhuma foto foi registrada.",
-      "No tratamento do PCM, a irregularidade está em aberto (aguardando material)."]);
-  const nada = M.conteudoDoRelatorio({ ...insp, itens: [item("c2", "Motor", 10, "Correia", 20, "ok")], irregularidades: [], fotos: [], obs_gerais: "Tudo certo" }, { versao: 1 });
-  igual("sem irregularidade: a frase diz que não houve, e as considerações não falam de tratamento",
-    [nada.frases[2], nada.consideracoes.map(([t, x]) => t || x.slice(0, 20))],
-    ["Nenhuma irregularidade foi registrada.", ["Observações gerais do inspetor", "Versão", "Este relatório repro"]]);
-  igual("a versão 1 diz de quando é a conclusão", nada.consideracoes[1][1], `Versão 1 do relatório, da inspeção concluída em ${M.dataHoraBR(insp.concluida_em)}.`);
+  // a inspeção livre com os exemplos do pedido, programada
+  const a1 = livre("Suspensão", "Amortecedor dianteiro", "irregular");
+  const a2 = livre("Elétrica", "Bateria", "ok", { observacao: "Saúde de 113%, CCA 950" });
+  const a3 = livre("Estrutura da cabine", "Saia lateral", "irregular");
+  const a4 = livre("Suspensão", "Feixe de molas", "ok");
+  const A = { ...base, id: "i-a", numero: "INS-2026-0001", modo: "livre", programacao_id: "P1", programacao_mes: "Dez-26", programacao_dia: "2026-12-20",
+    itens: [a1, a2, a3, a4], obs_gerais: "  Veículo vazio, no pátio.  ",
+    irregularidades: [irr(a1, "Buchas com desgaste", 1, { observacao: "Necessária substituição" }), irr(a3, "Fixação comprometida", 2)],
+    fotos: [...fotos(a1, 2), ...fotos(a3, 1)] };
+  const gerado = "2026-12-17T12:00:00Z";
+  const k = M.conteudoDoRelatorio(A, { versao: 1, geradoEm: gerado });
+  igual("a identificação compacta, com a programação mensal",
+    k.identificacao, [["Frota", "F-TESTE-1"], ["Tipo de veículo", "Cavalo mecânico"], ["Forma da inspeção", "Livre"], ["Data da inspeção", "16/12/2026"],
+      ["Local", "Pátio de teste"], ["Inspetor", "Fulano"], ["Programação mensal", "Dez-26 · prevista para 20/12/2026"],
+      ["Concluída em", M.dataHoraBR(A.concluida_em)], ["Relatório gerado em", M.dataHoraBR(gerado)]]);
+  igual("os registros sistema por sistema, os OK também, com o resumo de cada sistema",
+    k.sistemas.map((g) => [g.sistema, g.resumo, g.registros.map((r) => [r.componente, r.condicao, r.prioridade])]),
+    [["Suspensão", "2 registros · 1 com irregularidade", [["Amortecedor dianteiro", "irregular", 1], ["Feixe de molas", "ok", null]]],
+      ["Elétrica", "1 registro", [["Bateria", "ok", null]]], ["Estrutura da cabine", "1 registro · 1 com irregularidade", [["Saia lateral", "irregular", 2]]]]);
+  const amort = k.sistemas[0].registros[0], bat = k.sistemas[1].registros[0];
+  igual("a irregularidade com o número, a prioridade, a descrição e a observação técnica; as fotos ao lado do registro; o OK com a descrição dele",
+    [amort.irregularidades.map((i) => [i.n, i.prioridade, i.descricao, i.observacao]), amort.fotos.map((f) => f.n), amort.fotosNoAnexo,
+      [bat.descricao, bat.rotuloDescricao, bat.foraDoChecklist]],
+    [[[1, 1, "Buchas com desgaste", "Necessária substituição"]], [1, 2], [], ["Saúde de 113%, CCA 950", "Descrição", false]]);
+  igual("a síntese em frases feitas só com as contas: registros de um lado, irregularidades do outro",
+    k.frases, ["Inspeção da frota F-TESTE-1 (Cavalo mecânico) em 16/12/2026, em Pátio de teste, por Fulano, na forma livre.",
+      "Foram registrados 4 componentes em 3 sistemas: 2 OK e 2 com irregularidade.", "Foram registradas 2 irregularidades: 1 P1 e 1 P2.", "Foram registradas 3 fotos."]);
+  igual("e as tabelas da síntese (sem a do checklist na inspeção livre)",
+    k.tabelas.map((t) => [t.titulo, t.linhas.map(([r, n]) => `${r}: ${n}`)]),
+    [["Componentes registrados", ["Total: 4", "OK: 2", "Com irregularidade: 2", "Não se aplica: 0"]],
+      ["Irregularidades", ["Total: 2", "Prioridade 1: 1", "Prioridade 2: 1", "Prioridade 3: 0"]]]);
+  igual("as prioridade 1 em destaque, com o número e onde estão", k.p1, [{ n: 1, sistema: "Suspensão", componente: "Amortecedor dianteiro", descricao: "Buchas com desgaste" }]);
+  igual("sem nada do PCM ainda: sem a parte do acompanhamento; as considerações finais são as do inspetor, como ele escreveu",
+    [k.acompanhamento, k.consideracoes, k.notaFinal], [[], "Veículo vazio, no pátio.", ["Este relatório reproduz os registros da inspeção, sem acrescentar diagnóstico.",
+      `Versão 1, gerada em ${M.dataHoraBR(gerado)} a partir da inspeção concluída em ${M.dataHoraBR(A.concluida_em)}.`]]);
+  igual("as fotos numeradas na ordem em que aparecem, com a legenda de onde são",
+    k.fotos.map((f) => f.legenda), ["Foto 1 · Suspensão · Amortecedor dianteiro (Irregularidade 1)", "Foto 2 · Suspensão · Amortecedor dianteiro (Irregularidade 1)",
+      "Foto 3 · Estrutura da cabine · Saia lateral (Irregularidade 2)"]);
+
+  // com o checklist de referência, não programada: o que ficou sem avaliação à parte, e o registro fora do checklist marcado
+  const bi = [doCk("c1", "Motor", 10, "Sensor de fase", 10, "ok"), doCk("c2", "Motor", 10, "Correia", 20, "irregular"),
+    doCk("c3", "Freios", 20, "Maneco", 10, "na", { justificativa: "Freio elétrico" }), doCk("c4", "Freios", 20, "Lonas", 20, "pendente"),
+    doCk("c5", "Hidráulico", 30, "Mangueiras", 10, "pendente"), doCk("c6", "Hidráulico", 30, "Bomba", 20, "pendente")];
+  const bl = livre("freios", "Tambor traseiro", "ok");
+  const kb = M.conteudoDoRelatorio({ ...base, id: "i-b", numero: "INS-2026-0002", modo: "checklist", programacao_id: null, itens: [...bi, bl],
+    irregularidades: [irr(bi[1], "Trinca", 3)], fotos: [], obs_gerais: "" }, { versao: 1, geradoEm: gerado });
+  igual("o checklist de referência: a forma e a não programada na identificação; a frase do checklist; o que ficou sem avaliação, por sistema",
+    [kb.identificacao[2][1], kb.identificacao[6], kb.frases[1], kb.frases[2], kb.naoAvaliados],
+    ["Checklist de referência", ["Programação mensal", "Não programada (extraordinária)"],
+      "Foram registrados 4 componentes em 2 sistemas: 2 OK, 1 com irregularidade e 1 não se aplica.",
+      "Do checklist de referência (6 componentes), 2 foram avaliados, 1 não se aplica e 3 ficaram sem avaliação. 1 componente foi registrado fora do checklist.",
+      [{ sistema: "Freios", componentes: ["Lonas"] }, { sistema: "Hidráulico", componentes: ["Mangueiras", "Bomba"] }]]);
+  igual("o \"não se aplica\" com a justificativa; o de fora do checklist no sistema dele, marcado",
+    kb.sistemas.map((g) => [g.sistema, g.registros.map((r) => [r.componente, r.condicao, r.descricao, r.rotuloDescricao, r.foraDoChecklist])]),
+    [["Motor", [["Sensor de fase", "ok", "", "Descrição", false], ["Correia", "irregular", "", "Descrição", false]]],
+      ["Freios", [["Maneco", "na", "Freio elétrico", "Justificativa", false], ["Tambor traseiro", "ok", "", "Descrição", true]]]]);
+  igual("a tabela do checklist, à parte da dos registros", kb.tabelas[1].linhas.map(([r, n]) => `${r}: ${n}`),
+    ["No checklist: 6", "Avaliados: 2", "Não se aplica: 1", "Sem avaliação: 3"]);
+  igual("a inspeção de antes do vínculo com a programação não diz nada dela", M.conteudoDoRelatorio({ ...base, itens: [a2], irregularidades: [], fotos: [] }, { versao: 1 })
+    .identificacao.map(([r]) => r).includes("Programação mensal"), false);
+
+  // muitas fotos: as 4 primeiras de cada registro ao lado dele, as outras no anexo (cada foto aparece uma vez só)
+  const c1 = livre("Pneus", "Pneu dianteiro esquerdo", "irregular"), c2 = livre("Carroceria", "Para-choque", "irregular");
+  const kc = M.conteudoDoRelatorio({ ...base, modo: "livre", itens: [c1, c2], irregularidades: [irr(c1, "Desgaste", 1), irr(c2, "Amassado", 3)],
+    fotos: [...fotos(c1, 7), ...fotos(c2, 3)] }, { versao: 1, geradoEm: gerado });
+  igual("7 fotos num registro: 4 ao lado e 3 no anexo; as do registro seguinte continuam a numeração",
+    [kc.sistemas.map((g) => g.registros.map((r) => [r.fotos.map((f) => f.n), r.fotosNoAnexo])), kc.anexo.map((f) => f.n), kc.frases[3]],
+    [[[[[1, 2, 3, 4], [5, 6, 7]]], [[[8, 9, 10], []]]], [5, 6, 7], "Foram registradas 10 fotos."]);
+
+  // a versão 2, com o acompanhamento do PCM
+  const kE = M.conteudoDoRelatorio({ ...A, relatorios: [{ versao: 1, situacao: "pronto" }], irregularidades: A.irregularidades.map((r, i) => i === 0
+    ? { ...r, situacao: "em_tratativa", responsavel: "Lucas", encaminhamento: "Trocar na próxima parada", os_protheus: "123456", proxima_parada: true,
+      tratada_por: "Lucas", tratada_em: "2026-12-17T10:00:00Z" } : r) }, { versao: 2, geradoEm: gerado });
+  igual("o acompanhamento do PCM: todas as irregularidades, na ordem delas, só quando o PCM já registrou alguma coisa",
+    kE.acompanhamento.map((x) => [x.n, x.sistema, x.componente, x.situacao, x.proximaParada, x.responsavel, x.encaminhamento, x.os]),
+    [[1, "Suspensão", "Amortecedor dianteiro", "Em tratativa", true, "Lucas", "Trocar na próxima parada", "123456"],
+      [2, "Estrutura da cabine", "Saia lateral", "Aguardando análise", false, "", "", ""]]);
+  igual("a frase do acompanhamento e a nota da versão 2 (até quando vai o tratamento; a versão 1 continua guardada)",
+    [kE.frases[4], kE.notaFinal], ["No acompanhamento do PCM, 0 de 2 irregularidades estão concluídas; em aberto: 1 aguardando análise e 1 em tratativa.",
+      ["Este relatório reproduz os registros da inspeção e do acompanhamento do PCM, sem acrescentar diagnóstico.",
+        `Versão 2, gerada em ${M.dataHoraBR(gerado)}, com o acompanhamento do PCM registrado até ${M.dataHoraBR("2026-12-17T10:00:00Z")}. A versão 1 continua guardada no Gestão MKT.`]]);
+  igual("o que conta como acompanhamento: a situação de entrada sozinha não; o responsável, a próxima parada ou outra situação sim",
+    [M.temAcompanhamento({ situacao: "aguardando_analise" }), M.temAcompanhamento({ situacao: "aguardando_analise", responsavel: "Lucas" }),
+      M.temAcompanhamento({ proxima_parada: true }), M.temAcompanhamento({ situacao: "concluida" })], [false, true, true, true]);
+  igual("os números da hora ficam na linha da versão (a ficha compara uma versão com a outra)",
+    [kE.resumoJSON.registros, kE.resumoJSON.checklist, kE.resumoJSON.irregularidades.total, kE.resumoJSON.irregularidades.concluidas,
+      kE.resumoJSON.irregularidades.proxima_parada, kE.resumoJSON.irregularidades.com_os, kE.resumoJSON.fotos, kE.resumoJSON.fotos_no_anexo],
+    [{ total: 4, ok: 2, irregulares: 2, na: 0, livres: 4 }, null, 2, 0, 1, 1, 3, 0]);
+  const uma = M.conteudoDoRelatorio({ ...base, modo: "livre", itens: [a3], fotos: [],
+    irregularidades: [irr(a3, "Gasta", 3, { situacao: "aguardando_material", tratada_em: "2026-12-17T09:00:00Z" })] }, { versao: 2, geradoEm: gerado });
+  igual("uma irregularidade, nenhuma foto: o singular, e a situação dela no acompanhamento",
+    uma.frases.slice(1), ["Foi registrado 1 componente em 1 sistema: 0 OK e 1 com irregularidade.", "Foi registrada 1 irregularidade: 1 P3.",
+      "Nenhuma foto foi registrada.", "No acompanhamento do PCM, a irregularidade está em aberto (aguardando material)."]);
+  const nada = M.conteudoDoRelatorio({ ...base, modo: "livre", itens: [a4], irregularidades: [], fotos: [], obs_gerais: "" }, { versao: 1, geradoEm: gerado });
+  igual("sem irregularidade: a frase diz que não houve, sem destaque de P1 nem acompanhamento",
+    [nada.frases.slice(2), nada.p1, nada.acompanhamento, nada.consideracoes], [["Nenhuma irregularidade foi registrada.", "Nenhuma foto foi registrada."], [], [], ""]);
+  igual("o texto da programação: a de antes do vínculo não diz nada; a não programada é extraordinária",
+    [M.textoProgramacao({}), M.textoProgramacao({ programacao_id: null }), M.textoProgramacao({ programacao_id: "P", programacao_mes: "Dez-26" })],
+    ["", "Não programada (extraordinária)", "Dez-26"]);
 
   // as versões
   const agora = Date.parse("2026-12-15T12:00:00Z");
@@ -2654,10 +2803,11 @@ titulo("Inspeções: o Relatório Técnico em PDF (js/inspecoes/relatorio.js), s
     [M.gerandoParado({ situacao: "gerando", gerado_em: "2026-12-15T11:59:00Z" }, agora), M.gerandoParado({ situacao: "gerando", gerado_em: "2026-12-15T11:56:00Z" }, agora),
       M.gerandoParado({ situacao: "gerando", gerado_em: "" }, agora), M.gerandoParado({ situacao: "pronto", gerado_em: "2026-12-14T00:00:00Z" }, agora)],
     [false, true, true, false]);
-  const vn = (rels, irrs = insp.irregularidades) => { const x = M.versaoNovaCabe({ relatorios: rels, irregularidades: irrs }); return [x.cabe, x.mudaram, x.ultima && x.ultima.versao]; };
+  const irrsE = [{ tratada_em: "2026-12-17T10:00:00Z" }, { tratada_em: null }];
+  const vn = (rels) => { const x = M.versaoNovaCabe({ relatorios: rels, irregularidades: irrsE }); return [x.cabe, x.mudaram, x.ultima && x.ultima.versao]; };
   igual("a versão nova cabe só quando o tratamento mudou depois da última versão pronta",
-    [vn([]), vn([{ versao: 1, situacao: "gerando", gerado_em: "2026-12-15T15:30:00Z" }]),
-      vn([{ versao: 1, situacao: "pronto", gerado_em: "2026-12-15T15:30:00Z" }]), vn([{ versao: 1, situacao: "pronto", gerado_em: "2026-12-15T16:30:00Z" }])],
+    [vn([]), vn([{ versao: 1, situacao: "gerando", gerado_em: "2026-12-17T09:30:00Z" }]),
+      vn([{ versao: 1, situacao: "pronto", gerado_em: "2026-12-17T09:30:00Z" }]), vn([{ versao: 1, situacao: "pronto", gerado_em: "2026-12-17T10:30:00Z" }])],
     [[false, 0, null], [false, 0, 1], [true, 1, 1], [false, 0, 1]]);
   igual("o texto do PDF fica na fonte dele (Latin-1): aspas e travessões trocados, o resto sai",
     M.pdfTxt("“Olá” – teste… • ok ✓"), "\"Olá\" - teste... · ok ");
@@ -2670,37 +2820,43 @@ titulo("Inspeções: o Relatório Técnico em PDF (js/inspecoes/relatorio.js), s
   vm.runInContext(await readFile(resolve(RAIZ, "vendor/jspdf.umd.min.js"), "utf8"), caixaPDF);
   vm.runInContext(await readFile(resolve(RAIZ, "vendor/jspdf.plugin.autotable.min.js"), "utf8"), caixaPDF);
   const jsPDF = caixaPDF.jspdf.jsPDF;
-  // cada linha da tabela do checklist, na página em que foi desenhada (só no documento de verdade, não no rascunho da medida)
-  const linhasDe = new WeakMap();
-  const autoTable = jsPDF.API.autoTable;
-  jsPDF.API.autoTable = function (o) {
-    const ls = linhasDe.get(this) || []; linhasDe.set(this, ls);
-    const did = o.didDrawCell;
-    return autoTable.call(this, { ...o, didDrawCell: (d) => {
-      if (did) did(d);
-      if (d.section === "body" && d.column.index === 0) ls.push({ pag: this.internal.getCurrentPageInfo().pageNumber, grupo: !!(d.row.raw && d.row.raw._grupo) });
-    } });
-  };
-  const orfaos = [];
-  let paginas = 0;
-  for (let n = 1; n <= 12; n++) {
-    // 19 grupos; o tamanho do primeiro muda a quebra de página de lugar
-    const its = [];
-    for (let g = 0; g < 19; g++) for (let c = 0; c < (g === 0 ? n : 2 + (g % 5)); c++) its.push(item(`c${g}-${c}`, `Grupo ${g + 1}`, g * 10, `Componente ${c + 1}`, c * 10, "ok"));
-    const kk = M.conteudoDoRelatorio({ ...insp, itens: its, irregularidades: [], fotos: [] }, { versao: 1, geradoEm: "2026-12-15T17:00:00Z" });
-    const doc = M.desenhar(jsPDF, kk, new Map(), null);
+  // de 1 a 60 registros em 8 sistemas, com texto curto e longo, OK e irregularidade, de 0 a 7 fotos: nenhum sistema
+  // fica sozinho no pé da página (vai com o primeiro registro dele) e nenhum registro passa do pé
+  const SIS = ["Motor", "Transmissão", "Freios", "Suspensão", "Direção", "Elétrica", "Cabine", "Carroceria"];
+  const problemas = [];
+  let paginas = 0, continuacoes = 0;
+  for (const n of [1, 3, 7, 12, 20, 33, 47, 60]) {
+    const its = [], irs = [], fs = [];
+    for (let i = 0; i < n; i++) {
+      const it = livre(SIS[i % 8], `Componente ${i + 1}`, i % 4 === 1 ? "irregular" : "ok", { observacao: i % 3 ? "" : "Texto de teste. ".repeat(1 + (i % 9)) });
+      its.push(it);
+      if (it.resultado === "irregular") irs.push(irr(it, "Irregularidade de teste. ".repeat(1 + (i % 5)), 1 + (i % 3), { observacao: i % 2 ? "Observação técnica de teste." : "" }));
+      fs.push(...fotos(it, [0, 1, 2, 3, 0, 5, 0, 7][i % 8]));
+    }
+    const kk = M.conteudoDoRelatorio({ ...base, numero: "INS-2026-0099", modo: "livre", programacao_id: null, itens: its, irregularidades: irs, fotos: fs },
+      { versao: 1, geradoEm: gerado });
+    const ev = [];
+    const doc = M.desenhar(jsPDF, kk, new Map(), null, { aoDesenhar: (e) => ev.push(e) });
     paginas = Math.max(paginas, doc.getNumberOfPages());
-    const ls = linhasDe.get(doc) || [];
-    if (ls.length !== its.length + 19) orfaos.push(`n=${n}: ${ls.length} linhas desenhadas`);
-    ls.forEach((l, i) => { if (l.grupo && ls[i + 1] && ls[i + 1].pag !== l.pag) orfaos.push(`n=${n}: o título do grupo ficou no pé da página ${l.pag}`); });
+    const regsD = ev.filter((e) => e.tipo === "registro");
+    if (regsD.length !== n) problemas.push(`${n}: ${regsD.length} registros desenhados`);
+    ev.forEach((e, i) => {
+      if (e.tipo === "sistema" && e.continuacao) continuacoes++;
+      if (e.tipo === "sistema" && (!ev[i + 1] || ev[i + 1].tipo !== "registro" || ev[i + 1].pagina !== e.pagina)) problemas.push(`${n}: ${e.sistema} sozinho no pé da página ${e.pagina}`);
+    });
+    for (const e of regsD) if (e.y < 24 - 0.01 || e.y + e.h > 297 - 18 + 0.01) problemas.push(`${n}: registro fora da área na página ${e.pagina} (${e.y.toFixed(1)} + ${e.h.toFixed(1)})`);
   }
-  jsPDF.API.autoTable = autoTable;
-  ok("o PDF do checklist passa de página e nenhum título de grupo fica sozinho no pé dela (o grupo começa na página seguinte)",
-    paginas > 3 && !orfaos.length, orfaos.join("; ") || `${paginas} páginas`);
-  const saida = M.desenhar(jsPDF, k, new Map(), null).output();
-  igual("o PDF da inspeção inventada: o número e a versão no título do arquivo, a frota no assunto",
+  ok("de 1 a 60 registros, com fotos ao lado e no anexo: nenhum sistema fica sozinho no pé da página, nenhum registro passa do pé, e o sistema que continua repete a faixa",
+    !problemas.length && paginas > 5 && continuacoes > 0, problemas.join("; ") || `${paginas} páginas, ${continuacoes} continuações`);
+  const alturas = [];
+  M.desenhar(jsPDF, M.conteudoDoRelatorio({ ...base, modo: "livre", itens: [livre("Motor", "Correia", "ok"), livre("Motor", "Coxim", "ok", { observacao: "Conferido." })],
+    irregularidades: [], fotos: [] }, { versao: 1 }), new Map(), null, { aoDesenhar: (e) => { if (e.tipo === "registro") alturas.push(e.h); } });
+  ok("o OK sem texto e sem foto fica numa linha só (o relatório de um checklist inteiro não vira dez páginas de OK)",
+    alturas.length === 2 && alturas[0] < 11 && alturas[1] > 18, alturas.map((h) => h.toFixed(1)).join(" e "));
+  const saida = M.desenhar(jsPDF, kE, new Map(), null).output();
+  igual("o PDF: o número e a versão no título do arquivo, a frota no assunto",
     [(saida.match(/\/Title \(([^)]*)\)/) || [])[1], (saida.match(/\/Subject \(([^)]*)\)/) || [])[1]],
-    ["Relatório Técnico de Inspeção INS-2026-0042 - versão 2", "Frota F-TESTE-7"]);
+    ["Relatório Técnico de Inspeção INS-2026-0001 - versão 2", "Frota F-TESTE-1"]);
 }
 
 titulo("sw.js e as páginas — o que funciona sem rede, e o que a página deixa rodar");

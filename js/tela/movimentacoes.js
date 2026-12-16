@@ -15,7 +15,7 @@
 import * as ev from "../eventos.js";
 import * as M from "../modelo.js";
 import * as pessoas from "../pessoas.js";
-import { el, limpar, br, brCurto, chip, caixa, campo, selecao, comSugestoes,
+import { el, limpar, semPular, br, brCurto, chip, caixa, campo, selecao, comSugestoes,
   avisar, erro, confirmar, vazio, cliqueLimpo } from "../ui.js";
 import { frotas, justificar, camposJustificativa, botaoMais } from "./comum.js";
 import { busca as semAcento } from "../texto.js";
@@ -840,7 +840,9 @@ export async function montar(raiz, ctx, params) {
     return { itens: lista.filter(m => !estado.cat || M.categoriaMov(m) === estado.cat), porCat };
   }
 
-  function pintar() {
+  // (16/12/2026) a busca que encolhe a lista não faz a página pular (ver `semPular`)
+  function pintar() { semPular(corpo, pintarJa); }
+  function pintarJa() {
     limpar(topo);
     limpar(corpo);
     const ref = M.hoje();

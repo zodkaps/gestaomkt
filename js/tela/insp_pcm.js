@@ -1,19 +1,21 @@
 // Inspeções: o Tratamento PCM, os Indicadores e o Checklist (15/12/2026, pedido do Mateus).
 //
-// Tratamento: a fila das irregularidades das inspeções concluídas (as do checklist e as de fora dele, juntas — um
-// cadastro só). O PCM registra a análise, o encaminhamento, o responsável, o fornecedor, o número da OS que já
-// existe no Protheus (o site não cria OS) e a situação; o banco guarda quem mudou o quê (o histórico).
+// Tratamento: a fila das irregularidades das inspeções concluídas (as livres e as do checklist, juntas — um cadastro
+// só). O PCM registra a análise, o encaminhamento, o responsável, o fornecedor, o número da OS que já existe no
+// Protheus (o site não cria OS) e a situação; o banco guarda quem mudou o quê (o histórico).
 //
-// Indicadores: poucos, e só contas dos registros. Componentes avaliados e irregularidades nunca se somam.
+// Indicadores: poucos, e só contas dos registros. Registros, componentes do checklist e irregularidades nunca se
+// somam. A programação do mês (as situações) fica no Início, onde o inspetor também vê: aqui não se repete.
 //
-// Checklist: quem tem a marca `inspecoes_admin` cadastra, renomeia, ordena e desativa grupos e componentes. Nada
-// se apaga, e a inspeção que já começou guarda a própria cópia do checklist.
+// Checklist: quem tem a marca `inspecoes_admin` (o PCM dá, no banco; o inspetor David, por exemplo) cadastra, renomeia,
+// ordena, desativa e reativa grupos e componentes, busca e vê os nomes repetidos. Nada se apaga, e a inspeção que já
+// começou guarda a própria cópia do checklist.
 
 import * as nuvem from "../nuvem.js";
 import * as pessoas from "../pessoas.js";
 import * as R from "../inspecoes/regras.js";
 import * as B from "../inspecoes/banco.js";
-import { chaveFrota } from "../texto.js";
+import { chaveFrota, busca as buscaTexto } from "../texto.js";
 import { el, limpar, br, quando, avisar, erro, caixa, fecharCaixa, vazio, chip, barras } from "../ui.js";
 
 const enc = encodeURIComponent;
@@ -102,7 +104,7 @@ async function abaTratamento(p, { ir }) {
         chip(R.rotuloPrioridade(r.prioridade), r.prioridade === 1 ? "p1" : ""),
         el("b", { class: "insp-fila-frota" }, r.frota),
         el("span", { class: "insp-fila-comp" }, `${r.grupo ? r.grupo + " · " : ""}${r.componente}`),
-        r.origem === "adicional" ? chip("fora do checklist") : null),
+        r.origem === "adicional" && (r.modo || "checklist") === "checklist" ? chip("fora do checklist") : null),
       el("p", { class: "insp-fila-desc" }, r.descricao || "Sem descrição."),
       el("div", { class: "insp-fila-pe" },
         chip(R.rotuloSituacao(r.situacao), corSituacao(r.situacao)),
@@ -121,14 +123,15 @@ async function abaTratamento(p, { ir }) {
 export async function tratar(irrId, { aoSalvar = () => {}, ir = null } = {}) {
   let r, hist, fotos;
   try {
-    const [ls, h, f] = await Promise.all([
+    const [ls, h] = await Promise.all([
       nuvem.rest(`irregularidades_pcm?id=eq.${enc(irrId)}&select=*`),
       nuvem.rest(`irregularidade_historico?irregularidade_id=eq.${enc(irrId)}&select=*&order=em.desc&limit=300`),
-      nuvem.rest(`inspecao_fotos?irregularidade_id=eq.${enc(irrId)}&select=*&order=criada_em.asc`),
     ]);
     r = (ls || [])[0];
     hist = h || [];
-    fotos = f || [];
+    // as fotos ficam no registro (item_id) desde o sql/10; as de antes, na irregularidade
+    fotos = r ? (await nuvem.rest(`inspecao_fotos?select=*&order=criada_em.asc&or=(irregularidade_id.eq.${enc(irrId)}` +
+      (r.item_id ? `,item_id.eq.${enc(r.item_id)}` : "") + ")")) || [] : [];
   } catch (e) { erro(B.mensagem(e)); return; }
   if (!r) { erro("Irregularidade não encontrada."); return; }
   if (r.inspecao_situacao !== "concluida") { erro("O tratamento começa depois que a inspeção é concluída."); return; }
@@ -160,8 +163,9 @@ export async function tratar(irrId, { aoSalvar = () => {}, ir = null } = {}) {
       el("div", { class: "insp-tratar-tit" },
         chip(R.rotuloPrioridade(r.prioridade), r.prioridade === 1 ? "p1" : ""),
         el("b", {}, `${r.grupo ? r.grupo + " · " : ""}${r.componente}`),
-        r.origem === "adicional" ? chip("fora do checklist") : null),
-      el("p", { class: "insp-fraco" }, `Frota ${r.frota} · ${r.numero || ""} · ${br(r.data)}${r.local ? " · " + r.local : ""} · ${r.inspetor}`),
+        r.origem === "adicional" && (r.modo || "checklist") === "checklist" ? chip("fora do checklist") : null),
+      el("p", { class: "insp-fraco" }, `Frota ${r.frota} · ${r.numero || ""} · ${br(r.data)}${r.local ? " · " + r.local : ""} · ${r.inspetor}` +
+        (r.programacao_id ? ` · programação ${r.programacao_mes || ""}` : "")),
       el("p", { class: "insp-texto" }, r.descricao || "Sem descrição."),
       r.observacao ? el("p", { class: "insp-texto insp-fraco" }, `Observação técnica: ${r.observacao}`) : null,
       fotos.length ? el("div", { class: "insp-miniaturas" }, fotos.map((f, i) => {
@@ -242,15 +246,22 @@ async function abaIndicadores(p) {
     rasc = rasc || [];
     const kpi = (rot, val, det = "", cls = "") => el("div", { class: "kpi " + cls }, el("div", { class: "k-rot" }, rot),
       el("div", { class: "k-val" }, String(val)), det ? el("div", { class: "k-det" }, det) : null);
-    const comp = insps.reduce((s, l) => { const c = R.contarDoResumo(l); s.total += c.total; s.avaliados += c.avaliados; s.ok += c.ok; return s; },
-      { total: 0, avaliados: 0, ok: 0 });
+    const regs = insps.reduce((s, l) => s + R.contarDoResumo(l).registros, 0);
+    const naoProg = insps.filter((l) => !l.programacao_id && l.origem !== "importada").length;
     const semRel = insps.filter((l) => l.relatorio_situacao !== "pronto").length;
     const abertas = irrs.filter((r) => R.tratamentoAberto(r.situacao));
     const parados = rasc.filter((l) => R.rascunhoParado(l)).length;
-    const conta = (lista, chave) => {
+    // o mesmo nome escrito de outro jeito ("Suspensão", "suspensao ") é um só, como no relatório (R.emSistemas):
+    // a barra leva o primeiro jeito que apareceu
+    const conta = (lista, nome) => {
       const m = new Map();
-      for (const x of lista) { const k = chave(x); if (k) m.set(k, (m.get(k) || 0) + 1); }
-      return [...m.entries()].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0])));
+      for (const x of lista) {
+        const n = R.limparNome(nome(x)), k = buscaTexto(n);
+        if (!k) continue;
+        const g = m.get(k) || m.set(k, [n, 0]).get(k);
+        g[1]++;
+      }
+      return [...m.values()].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0])));
     };
     const topo = (pares, n = 8) => {
       const mostra = pares.slice(0, n).map(([rotulo, valor]) => ({ rotulo, valor }));
@@ -258,7 +269,7 @@ async function abaIndicadores(p) {
       if (resto) mostra.push({ rotulo: "Outros", valor: resto, cor: "neutro" });
       return mostra;
     };
-    const porGrupo = conta(irrs, (r) => r.grupo || (r.origem === "adicional" ? "Fora do checklist" : ""));
+    const porGrupo = conta(irrs, (r) => r.grupo || "Sem sistema");
     const porSit = R.SITUACOES.filter(([k]) => k !== "concluida").map(([k, nome]) => [nome, abertas.filter((r) => r.situacao === k).length]).filter(([, n]) => n);
     const porFrota = conta(abertas, (r) => r.frota);
     limpar(corpo).append(
@@ -266,7 +277,8 @@ async function abaIndicadores(p) {
       el("div", { class: "kpis" },
         kpi("Concluídas", insps.length),
         kpi("Frotas inspecionadas", new Set(insps.map((l) => l.frota)).size),
-        kpi("Componentes avaliados", comp.avaliados, comp.total ? `de ${comp.total} no checklist` : ""),
+        kpi("Não programadas", naoProg, "feitas fora da programação do mês"),
+        kpi("Registros", regs, "componentes registrados"),
         kpi("Relatório que não saiu", semRel, "", semRel ? "hoje" : ""),
         kpi("Rascunhos em aberto", rasc.length, parados ? `${parados} parados há mais de 3 dias` : "agora", parados ? "hoje" : "")),
       el("h2", { class: "insp-h2" }, "Irregularidades dessas inspeções"),
@@ -277,7 +289,7 @@ async function abaIndicadores(p) {
         kpi("Concluídas", irrs.length - abertas.length, "", "ok"),
         kpi("Na próxima parada", abertas.filter((r) => r.proxima_parada).length, "em aberto")),
       el("div", { class: "insp-ind-graficos" },
-        el("section", { class: "insp-bloco" }, el("h2", { class: "insp-h2" }, "Irregularidades por grupo"),
+        el("section", { class: "insp-bloco" }, el("h2", { class: "insp-h2" }, "Irregularidades por sistema"),
           porGrupo.length ? barras(topo(porGrupo)) : vazio("Nenhuma irregularidade no período.")),
         el("section", { class: "insp-bloco" }, el("h2", { class: "insp-h2" }, "Em aberto, por situação"),
           porSit.length ? barras(porSit.map(([rotulo, valor]) => ({ rotulo, valor }))) : vazio("Nada em aberto.")),
@@ -292,8 +304,15 @@ async function abaIndicadores(p) {
 async function abaChecklist(p, { admin }) {
   if (!admin) { limpar(p).append(vazio("Só quem cuida do checklist mexe aqui (a marca é dada pelo PCM no banco).")); return; }
   const corpo = el("div", { class: "insp-adm" });
+  let busca = "";
+  let tBusca = null;
+  const fBusca = el("input", { type: "search", class: "busca-frota insp-adm-busca", placeholder: "Buscar componente ou sistema", "aria-label": "Buscar no checklist",
+    autocomplete: "off", spellcheck: false, oninput: () => { clearTimeout(tBusca); tBusca = setTimeout(() => { busca = fBusca.value; pintar(); }, 150); } });
+  const contaRepetidos = el("span", { class: "insp-nota" });
   limpar(p).append(el("p", { class: "insp-nota" },
-    "Mudar o checklist vale para as inspeções que começarem depois: a que já começou guarda a própria cópia. Nada se apaga — o que sai é desativado e pode voltar."),
+    "O checklist é a referência das inspeções: nada nele é obrigatório. Mudar vale para as inspeções que começarem depois — a que já começou " +
+    "guarda a própria cópia. Nada se apaga: o que sai é desativado e pode voltar."),
+  el("div", { class: "filtros insp-filtros" }, fBusca, contaRepetidos),
   corpo);
   let dados = { modelos: [], grupos: [], componentes: [] };
   const abertos = new Set();
@@ -354,17 +373,38 @@ async function abaChecklist(p, { admin }) {
 
   function pintar() {
     limpar(corpo);
+    const q = buscaTexto(busca);
+    const nome = (t) => buscaTexto(String(t || "").trim().replace(/\s+/g, " "));
+    let repetidos = 0;
     for (const m of dados.modelos) {
-      const grupos = dados.grupos.filter((g) => g.modelo_id === m.id);
+      const todosGrupos = dados.grupos.filter((g) => g.modelo_id === m.id);
+      // os nomes repetidos no modelo (o mesmo componente em dois sistemas, ou dois sistemas com o mesmo nome): o banco
+      // recusa o repetido dentro do mesmo sistema; entre sistemas, a tela mostra para quem cuida decidir
+      const gruposPorNome = new Map(), compsPorNome = new Map();
+      for (const g of todosGrupos) gruposPorNome.set(nome(g.nome), [...(gruposPorNome.get(nome(g.nome)) || []), g]);
+      for (const c of dados.componentes.filter((c) => todosGrupos.some((g) => g.id === c.grupo_id))) {
+        compsPorNome.set(nome(c.nome), [...(compsPorNome.get(nome(c.nome)) || []), c]);
+      }
+      const nomeGrupo = (id) => (todosGrupos.find((g) => g.id === id) || {}).nome || "";
+      const outrosDoComp = (c) => (compsPorNome.get(nome(c.nome)) || []).filter((x) => x.id !== c.id);
+      repetidos += [...compsPorNome.values()].filter((xs) => xs.length > 1).length + [...gruposPorNome.values()].filter((xs) => xs.length > 1).length;
+      const bate = (g) => !q || nome(g.nome).includes(q) || dados.componentes.some((c) => c.grupo_id === g.id && nome(c.nome).includes(q));
+      const grupos = todosGrupos;
       const sec = el("section", { class: "insp-bloco insp-adm-modelo" },
         el("h2", { class: "insp-h2" }, `Modelo ${m.nome}`, el("span", { class: "insp-fraco" }, m.tipo_veiculo ? ` · ${m.tipo_veiculo}` : " · todos os veículos")));
       grupos.forEach((g, gi) => {
+        if (!bate(g)) return;
         const comps = dados.componentes.filter((c) => c.grupo_id === g.id);
         const ativos = comps.filter((c) => c.ativo).length;
-        const aberto = abertos.has(g.id);
+        // na busca, o sistema que tem o nome procurado abre sozinho e mostra só o que bate
+        const grupoBate = q && nome(g.nome).includes(q);
+        const aberto = abertos.has(g.id) || (!!q && !grupoBate);
+        const mostra = (c) => !q || grupoBate || nome(c.nome).includes(q);
+        const gRepetido = (gruposPorNome.get(nome(g.nome)) || []).length > 1;
         const conteudo = el("div", { class: "insp-adm-comps", hidden: !aberto });
-        comps.forEach((c, ci) => conteudo.append(el("div", { class: "insp-adm-comp" + (c.ativo ? "" : " inativo") },
-          el("span", { class: "insp-adm-nome" }, c.nome, c.ativo ? null : chip("desativado", "cancelada"), c.obrigatorio ? null : chip("opcional")),
+        comps.forEach((c, ci) => mostra(c) && conteudo.append(el("div", { class: "insp-adm-comp" + (c.ativo ? "" : " inativo") },
+          el("span", { class: "insp-adm-nome" }, c.nome, c.ativo ? null : chip("desativado", "cancelada"),
+            outrosDoComp(c).length ? chip(`repetido: também em ${[...new Set(outrosDoComp(c).map((x) => nomeGrupo(x.grupo_id)))].join(", ")}`, "hoje") : null),
           el("span", { class: "insp-adm-botoes" },
             el("button", { type: "button", class: "mini", "aria-label": `Subir ${c.nome}`, disabled: ci === 0, onclick: () => acao(() => mover(comps, ci, ci - 1, "checklist_componentes")) }, "↑"),
             el("button", { type: "button", class: "mini", "aria-label": `Descer ${c.nome}`, disabled: ci === comps.length - 1, onclick: () => acao(() => mover(comps, ci, ci + 1, "checklist_componentes")) }, "↓"),
@@ -372,13 +412,11 @@ async function abaChecklist(p, { admin }) {
               const v = await pedirNome("Renomear o componente", c.nome, R.LIMITES.nome_componente);
               if (v && v !== c.nome) await gravar(`checklist_componentes?id=eq.${enc(c.id)}&select=id`, "PATCH", { nome: v });
             }) }, "Renomear"),
-            el("button", { type: "button", class: "mini", onclick: () => acao(() => gravar(`checklist_componentes?id=eq.${enc(c.id)}&select=id`, "PATCH", { obrigatorio: !c.obrigatorio })) },
-              c.obrigatorio ? "Tornar opcional" : "Tornar obrigatório"),
             el("button", { type: "button", class: "mini", onclick: () => acao(() => gravar(`checklist_componentes?id=eq.${enc(c.id)}&select=id`, "PATCH", { ativo: !c.ativo })) },
               c.ativo ? "Desativar" : "Reativar")))));
         conteudo.append(el("button", { type: "button", class: "discreto", onclick: () => acao(async () => {
           const v = await pedirNome(`Novo componente em ${g.nome}`, "", R.LIMITES.nome_componente);
-          if (v) await gravar("checklist_componentes?select=id", "POST", { grupo_id: g.id, nome: v, obrigatorio: true, ordem: (comps.length + 1) * 10 });
+          if (v) await gravar("checklist_componentes?select=id", "POST", { grupo_id: g.id, nome: v, ordem: (comps.length + 1) * 10 });
           abertos.add(g.id);
         }) }, "+ Componente"));
         sec.append(el("div", { class: "insp-adm-grupo" + (g.ativo ? "" : " inativo") },
@@ -388,6 +426,7 @@ async function abaChecklist(p, { admin }) {
             el("span", { "aria-hidden": "true" }, aberto ? "▾ " : "▸ "), el("b", {}, g.nome),
             el("span", { class: "insp-fraco" }, ` · ${plural(ativos, "componente ativo", "componentes ativos")}`),
             g.ativo ? null : chip("desativado", "cancelada"),
+            gRepetido ? chip("nome repetido", "hoje") : null,
             // o grupo sem componente ativo não aparece na inspeção (ela é feita dos componentes)
             g.ativo && !ativos ? chip("não aparece na inspeção", "hoje") : null),
             el("span", { class: "insp-adm-botoes" },
@@ -411,6 +450,8 @@ async function abaChecklist(p, { admin }) {
       corpo.append(sec);
     }
     if (!dados.modelos.length) corpo.append(vazio("Nenhum modelo de checklist no banco."));
+    else if (q && !corpo.querySelector(".insp-adm-grupo")) corpo.append(vazio("Nada no checklist com esse nome."));
+    contaRepetidos.textContent = repetidos ? `${plural(repetidos, "nome repetido", "nomes repetidos")} no checklist (marcados abaixo).` : "";
   }
 
   await carregar();

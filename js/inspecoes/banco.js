@@ -1,9 +1,15 @@
-// As inspeções no banco (sql/09_inspecoes.sql) e no aparelho (js/inspecoes/local.js), 15/12/2026.
+// As inspeções no banco (sql/09_inspecoes.sql e sql/10_inspecao_livre.sql) e no aparelho (js/inspecoes/local.js),
+// 15/12/2026.
 //
-// O rascunho mora primeiro no aparelho: o inspetor responde o checklist no pátio, sem sinal, e nada se perde. Cada
-// mudança marca o que mudou como "sujo" (com o número da mudança) e, com sinal, sobe na ordem que o banco exige: a
-// inspeção (o banco cria os itens do checklist), as respostas, as irregularidades, as fotos (o arquivo no Storage e
-// depois a linha). O que subiu enquanto a pessoa mexia de novo continua sujo — o número da mudança diz.
+// O rascunho mora primeiro no aparelho: o inspetor registra no pátio, sem sinal, e nada se perde. Cada mudança
+// marca o que mudou como "sujo" (com o número da mudança) e, com sinal, sobe na ordem que o banco exige: a inspeção
+// (no modo checklist o banco copia os itens), as respostas do checklist, os registros livres, as irregularidades, as
+// fotos (o arquivo no Storage e depois a linha). O que subiu enquanto a pessoa mexia de novo continua sujo — o
+// número da mudança diz.
+//
+// A inspeção é feita de registros (js/inspecoes/regras.js, `registros`): o livre nasce aqui com o id dele, e a
+// irregularidade e as fotos ficam presas ao registro (`item_id`). O registro livre sem sistema, componente ou
+// condição fica só no aparelho até a pessoa completar (o banco recusaria).
 //
 // Quem decide é o banco: as regras de quem pode o quê e do que falta para concluir estão nos gatilhos e na RLS. O
 // site confere antes (js/inspecoes/regras.js) só para dizer à pessoa o que falta, com as mesmas palavras.
@@ -14,7 +20,11 @@ import * as nuvem from "../nuvem.js";
 import * as pessoas from "../pessoas.js";
 import * as R from "./regras.js";
 import * as L from "./local.js";
+import { dataPrevista } from "./programacao.js";
 import { reduzir } from "./fotos.js";
+
+/** A data prevista do item do plano, como a tela mostra e o banco guarda (o dia da parada; sem ele, o prazo). */
+const diaPrevisto = p => { const d = p ? dataPrevista(p) : ""; return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : null; };
 
 export const BUCKET = "inspecoes";
 export const caminhoFoto = (inspecaoId, fotoId) => `fotos/${inspecaoId}/${fotoId}.jpg`;
@@ -33,6 +43,7 @@ export function semRede(e) {
 }
 
 export const FALTA_09 = "As inspeções ainda não estão no banco: falta rodar sql/09_inspecoes.sql no SQL Editor do Supabase.";
+export const FALTA_10 = "As inspeções precisam da atualização do banco: falta rodar sql/10_inspecao_livre.sql no SQL Editor do Supabase.";
 
 /** A mensagem que a pessoa lê. O P0001 é uma regra do banco, já escrita para ela (os gatilhos do 09). */
 export function mensagem(e) {
@@ -40,11 +51,17 @@ export function mensagem(e) {
   if (semRede(e)) return "Sem sinal agora: o que você fez está guardado neste aparelho e sobe quando o sinal voltar.";
   const c = String(e.codigo || "");
   if (c === "P0001") return e.message;
+  // a coluna ou a função da segunda etapa que não existe: o 09 rodou, o 10 não
+  if (c === "42703" || c === "PGRST204" || (c === "PGRST202" && /programacao_inspecoes/.test(String(e.message)))) return FALTA_10;
   if (c === "PGRST205" || c === "PGRST202" || c === "42P01" || c === "42883") return FALTA_09;
   if (c === "42501" || c === "403") {
     return "O banco recusou: isto não é do seu acesso, ou a inspeção não é mais um rascunho seu.";
   }
   if (c === "23514") return "O banco recusou um valor fora do limite (texto longo demais ou fora da lista).";
+  // o índice único da programação (sql/10): outra inspeção já cumpre essa programação
+  if (c === "23505" && /programacao/.test(String(e.message))) {
+    return "Essa programação já tem outra inspeção ligada (começada em outro aparelho?). Em Editar dados, escolha outra programação ou deixe como não programada.";
+  }
   if (c === "23503") return "Falta no banco uma parte de que isto depende. Tente de novo; se repetir, avise o PCM.";
   if (c === "404" && /bucket/i.test(String(e.message))) return FALTA_09;
   if (e.status === 401) return "Sua sessão venceu. Entre de novo com a sua senha.";
@@ -111,18 +128,23 @@ export async function souAdmin() {
 
 // ── o rascunho ─────────────────────────────────────────────────────────────
 
-const CAMPOS_CABECALHO = ["frota", "frota_na_lista", "tipo_veiculo", "data", "local", "obs_gerais"];
-const CAMPOS_IRREGULARIDADE = ["id", "inspecao_id", "origem", "componente_id", "grupo", "componente", "descricao",
-  "observacao", "prioridade"];
+const CAMPOS_CABECALHO = ["frota", "frota_na_lista", "tipo_veiculo", "data", "local", "obs_gerais", "programacao_id"];
+const CAMPOS_IRREGULARIDADE = ["id", "inspecao_id", "item_id", "origem", "componente_id", "grupo", "componente",
+  "descricao", "observacao", "prioridade"];
+const CAMPOS_LIVRE = ["id", "inspecao_id", "grupo", "componente", "resultado", "justificativa", "observacao"];
+
+const vazio = v => !String(v == null ? "" : v).trim();
+const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 
 /** O documento do rascunho a partir do que veio do banco (abrir em outro aparelho, ou conferir o deste). */
 function docDoBanco(insp, itens, irregs, fotos) {
   return {
+    modo: "checklist", programacao_id: null, programacao_mes: "", programacao_dia: null,
     ...insp, dono: dono(), rev: 0, _sujo_cab: 0, no_banco: true, avisos: [],
-    itens: R.ordenarItens(itens.map(x => ({ ...x, _sujo: 0 }))),
+    itens: R.ordenarItens(itens.map(x => ({ ...x, _sujo: 0, _no_banco: true }))),
     irregularidades: irregs.map(r => ({ ...r, _sujo: 0, _no_banco: true })),
     fotos: fotos.map(f => ({ ...f, _subiu: true })),
-    apagar: { irregularidades: [], fotos: [], arquivos: [] },
+    apagar: { itens: [], irregularidades: [], fotos: [], arquivos: [] },
   };
 }
 
@@ -140,8 +162,10 @@ async function lerDoBanco(id) {
 export class Rascunho {
   constructor(doc) {
     this.doc = doc;
+    doc.modo = doc.modo || "checklist";
     doc.avisos = doc.avisos || [];
     doc.apagar = doc.apagar || { irregularidades: [], fotos: [], arquivos: [] };
+    doc.apagar.itens = doc.apagar.itens || [];
     doc.apagar.arquivos = doc.apagar.arquivos || [];
     this.ouvintes = new Set();
     this.estado = { subindo: false, semRede: false, erro: "", em: 0 };
@@ -151,23 +175,31 @@ export class Rascunho {
     this._deNovo = false;
   }
 
-  /** Uma inspeção nova, no aparelho. O checklist é o deste aparelho (o mais novo que o banco deu); o banco copia o
-   *  dele quando a inspeção chega, e as respostas são conferidas com ele (ver `_conciliar`). */
-  static async nova({ frota, frota_na_lista = true, tipo_veiculo = "", data, local = "" }, ck) {
+  /** Uma inspeção nova, no aparelho. `modo`: "livre" (sem checklist: o inspetor registra o que olhou) ou
+   *  "checklist" (o checklist do tipo da frota vem como referência; o banco copia o dele quando a inspeção chega, e
+   *  as respostas são conferidas com ele, ver `_conciliar`). `programacao`: o item do plano que esta inspeção
+   *  cumpre ({ id, mes, dia_parada }), ou nada (não programada). */
+  static async nova({ frota, frota_na_lista = true, tipo_veiculo = "", data, local = "", modo = "livre", programacao = null }, ck = null) {
     const f = R.limparFrota(frota);
     if (!f) throw new Error("Escolha ou digite a frota.");
     if (!data) throw new Error("Falta a data da inspeção.");
-    const modelo = R.modeloPara(ck.modelos, tipo_veiculo);
-    const itens = modelo ? R.itensDoModelo(modelo.id, ck.grupos, ck.componentes) : [];
-    if (!itens.length) throw new Error("O checklist não tem componentes ativos: peça a quem cuida do checklist para cadastrar.");
+    if (!(modo in R.MODOS)) throw new Error("Escolha a forma da inspeção: livre ou com o checklist.");
+    let modelo = null, itens = [];
+    if (modo === "checklist") {
+      modelo = ck ? R.modeloPara(ck.modelos, tipo_veiculo) : null;
+      itens = modelo ? R.itensDoModelo(modelo.id, ck.grupos, ck.componentes) : [];
+      if (!itens.length) throw new Error("O checklist não tem componentes ativos: comece uma inspeção livre ou peça a quem cuida do checklist para cadastrar.");
+    }
     const doc = {
       id: R.novoId(), numero: null, frota: f, frota_na_lista: !!frota_na_lista, tipo_veiculo: tipo_veiculo || "",
-      modelo_id: modelo.id, inspetor: pessoas.nome(), registrada_por: pessoas.nome(), dono: dono(),
+      modelo_id: modelo ? modelo.id : null, modo, inspetor: pessoas.nome(), registrada_por: pessoas.nome(), dono: dono(),
       data, local: String(local || "").trim(), obs_gerais: "", situacao: "rascunho", origem: "site",
+      programacao_id: programacao ? programacao.id : null, programacao_mes: programacao ? programacao.mes || "" : "",
+      programacao_dia: diaPrevisto(programacao),
       iniciada_em: agora(), atualizado_em: agora(), concluida_em: null,
       rev: 1, _sujo_cab: 1, no_banco: false, avisos: [],
       itens: itens.map(x => ({ ...x, _sujo: 0 })), irregularidades: [], fotos: [],
-      apagar: { irregularidades: [], fotos: [], arquivos: [] },
+      apagar: { itens: [], irregularidades: [], fotos: [], arquivos: [] },
     };
     const r = new Rascunho(doc);
     abertos.set(chaveAberto(doc.id), r);
@@ -218,16 +250,21 @@ export class Rascunho {
   aoMudar(fn) { this.ouvintes.add(fn); return () => this.ouvintes.delete(fn); }
   anunciar() { for (const fn of this.ouvintes) { try { fn(this); } catch (e) { /* a tela se vira */ } } }
 
-  /** Quantas mudanças ainda não chegaram ao banco. */
+  /** Quantas mudanças ainda não chegaram ao banco (as dos registros incompletos também: estão esperando). */
   pendentes() {
     const d = this.doc;
     return (d._sujo_cab || !d.no_banco ? 1 : 0) + d.itens.filter(x => x._sujo).length +
       d.irregularidades.filter(r => r._sujo).length + d.fotos.filter(f => !f._subiu).length +
-      d.apagar.irregularidades.length + d.apagar.fotos.length;
+      d.apagar.itens.length + d.apagar.irregularidades.length + d.apagar.fotos.length;
   }
+
+  /** Os registros livres que não sobem enquanto falta o sistema, o componente ou a condição. */
+  incompletos() { return this.doc.itens.filter(x => !x.componente_id && R.faltaNoRegistro(x).length).length; }
 
   contas() { return R.contar(this.doc); }
   faltas() { return R.faltasParaConcluir(this.doc); }
+  registros() { return R.registros(this.doc); }
+  registro(chave) { return this.registros().find(r => r.chave === chave) || null; }
 
   _exigirRascunho() {
     if (this.doc.situacao !== "rascunho") throw new Error(`Esta inspeção já foi ${this.doc.situacao === "concluida" ? "concluída" : "descartada"}: não muda mais.`);
@@ -240,7 +277,7 @@ export class Rascunho {
     this.agendar();
   }
 
-  // ── o que a tela muda ──
+  // ── o que a tela muda: o cabeçalho ──
 
   mudarCabecalho(campos) {
     this._exigirRascunho();
@@ -252,116 +289,144 @@ export class Rascunho {
       if (k === "frota") v = R.limparFrota(v).slice(0, R.LIMITES.frota);
       if (k === "frota" && !v) throw new Error("A frota não pode ficar vazia.");
       if (k === "data" && !v) throw new Error("A data não pode ficar vazia.");
-      if (typeof v === "string" && k !== "frota") v = v.slice(0, R.LIMITES[k] || 4000);
+      if (k === "programacao_id") v = v || null;
+      if (typeof v === "string" && k !== "frota" && k !== "programacao_id") v = v.slice(0, R.LIMITES[k] || 4000);
       if (d[k] !== v) { d[k] = v; mudou = true; }
     }
     if (mudou) { d._sujo_cab = this._marca(); this._mudou(); }
   }
 
-  item(componenteId) { return this.doc.itens.find(x => x.componente_id === componenteId) || null; }
-  irregularidadesDo(componenteId) {
-    return this.doc.irregularidades.filter(r => r.origem === "checklist" && r.componente_id === componenteId);
-  }
-  fotosDe({ irregularidadeId = null, componenteId = null }) {
-    return this.doc.fotos.filter(f => irregularidadeId ? f.irregularidade_id === irregularidadeId
-      : (!f.irregularidade_id && f.componente_id === componenteId));
+  /** Liga a inspeção a um item da programação do mês (ou desliga: `null`, e ela fica como não programada). O banco
+   *  confere a frota e se o item é uma inspeção em aberto do plano. */
+  mudarProgramacao(p) {
+    this._exigirRascunho();
+    const d = this.doc;
+    this.mudarCabecalho({ programacao_id: p ? p.id : null });
+    d.programacao_mes = p ? p.mes || "" : "";
+    d.programacao_dia = diaPrevisto(p);
+    this.anunciar();
   }
 
-  /** A resposta de um componente. Marcar "Irregularidade" já abre o registro dela (em branco: a descrição e a
-   *  prioridade a pessoa preenche); tirar a marca apaga as irregularidades do item — a tela pergunta antes e
-   *  passa `apagarIrregularidades: true`. Devolve a irregularidade aberta, quando abre uma. */
-  responder(componenteId, { resultado, justificativa, observacao, apagarIrregularidades = false } = {}) {
+  // ── os registros ──
+
+  _item(chave) { return this.doc.itens.find(x => R.chaveDoItem(x) === chave) || null; }
+  _irrs(chave) { return this.doc.irregularidades.filter(r => R.chaveDaIrregularidade(r, this.doc.itens) === chave); }
+  fotosDoRegistro(chave) {
+    const d = this.doc;
+    return d.fotos.filter(f => R.chaveDaFoto(f, d.itens, d.irregularidades) === chave);
+  }
+
+  /** Um registro livre novo (o sistema e o componente que a pessoa escreve). Fica no aparelho até ter o sistema, o
+   *  componente e a condição; daí sobe sozinho. Devolve a chave do registro. */
+  novoRegistro({ sistema = "", componente = "", resultado = "pendente" } = {}) {
     this._exigirRascunho();
-    const x = this.item(componenteId);
-    if (!x) throw new Error("Esse componente não está no checklist desta inspeção.");
-    let mudou = false, aberta = null;
-    if (resultado !== undefined && resultado !== x.resultado) {
-      if (!(resultado in R.RESULTADOS)) throw new Error("Resposta desconhecida.");
-      const presas = this.irregularidadesDo(componenteId);
-      if (x.resultado === "irregular" && presas.length) {
-        if (!apagarIrregularidades) {
-          const e = new Error("Este item tem irregularidade registrada: tirar a marca apaga o registro e as fotos dele.");
-          e.precisaConfirmar = presas.length;
+    if (!["pendente", "ok", "irregular"].includes(resultado)) throw new Error("O registro livre é OK ou Irregularidade.");
+    const x = { id: R.novoId(), componente_id: null, grupo: R.limparNome(sistema).slice(0, R.LIMITES.grupo),
+      componente: R.limparNome(componente).slice(0, R.LIMITES.componente), ordem_grupo: 0, ordem: 0, obrigatorio: false,
+      resultado: "pendente", justificativa: "", observacao: "", criado_em: agora(), _sujo: this._marca(), _no_banco: false };
+    this.doc.itens.push(x);
+    const chave = R.chaveDoItem(x);
+    if (resultado !== "pendente") this.mudarRegistro(chave, { resultado });
+    else this._mudou();
+    return chave;
+  }
+
+  /** Muda um registro: `sistema` e `componente` (só o livre), `resultado` (a condição: ok, irregular; no checklist
+   *  também na e pendente), `descricao` (a da irregularidade; no OK, a observação; no "não se aplica", o porquê),
+   *  `observacaoTecnica` e `prioridade` (só na irregularidade). Trocar a condição leva a descrição junto; sair de
+   *  "Irregularidade" apaga a irregularidade — com texto ou foto presa a ela, só com `confirmar` (a tela pergunta). */
+  mudarRegistro(chave, campos = {}, { confirmar = false } = {}) {
+    this._exigirRascunho();
+    const d = this.doc;
+    const x = this._item(chave);
+    let irrs = this._irrs(chave);
+    if (!x && !irrs.length) throw new Error("Esse registro não está mais nesta inspeção.");
+    let mudouItem = false, mudou = false;
+    const noItem = (k, v) => { if (x[k] !== v) { x[k] = v; mudouItem = true; } };
+    const naIrr = (r, k, v) => { if (r[k] !== v) { r[k] = v; r._sujo = this._marca(); mudou = true; } };
+
+    if (x && !x.componente_id) {
+      if ("sistema" in campos) noItem("grupo", R.limparNome(campos.sistema).slice(0, R.LIMITES.grupo));
+      if ("componente" in campos) noItem("componente", R.limparNome(campos.componente).slice(0, R.LIMITES.componente));
+      for (const r of irrs) { r.grupo = x.grupo; r.componente = x.componente; }     // o banco faz o mesmo
+    }
+
+    if (x && "resultado" in campos && campos.resultado !== x.resultado) {
+      const novo = campos.resultado, antes = x.resultado;
+      if (!(novo in R.RESULTADOS)) throw new Error("Condição desconhecida.");
+      if (!x.componente_id && (novo === "na" || novo === "pendente")) throw new Error("O registro livre é OK ou Irregularidade.");
+      if (antes === "irregular" && irrs.length) {
+        const fotosIrr = d.fotos.filter(f => f.irregularidade_id && irrs.some(r => r.id === f.irregularidade_id)).length;
+        const comTexto = irrs.some(r => !vazio(r.descricao) || !vazio(r.observacao) || r.prioridade);
+        if ((comTexto || fotosIrr) && !confirmar) {
+          const e = new Error(fotosIrr ? `Sair de "Irregularidade" apaga a irregularidade e ${plural(fotosIrr, "foto presa a ela", "fotos presas a ela")}.`
+            : "Sair de \"Irregularidade\" apaga a prioridade e a observação técnica (a descrição fica no registro).");
+          e.precisaConfirmar = true;
           throw e;
         }
-        for (const r of presas) this._tirarIrregularidade(r.id);
+        const r0 = irrs[0];
+        const texto = [r0.descricao, r0.observacao].filter(t => !vazio(t)).join(" — ");
+        if (novo === "ok" && vazio(x.observacao) && texto) x.observacao = texto.slice(0, R.LIMITES.observacao);
+        if (novo === "na" && vazio(x.justificativa) && texto) x.justificativa = texto.slice(0, R.LIMITES.justificativa);
+        for (const r of irrs) this._tirarIrregularidade(r.id);
+        irrs = [];
       }
-      x.resultado = resultado;
-      if (resultado !== "na") x.justificativa = "";
-      mudou = true;
-      if (resultado === "irregular" && !this.irregularidadesDo(componenteId).length) {
-        aberta = this._novaIrregularidade({ origem: "checklist", componente_id: componenteId, grupo: x.grupo,
-          componente: x.componente });
+      // a descrição acompanha a condição: o texto que a pessoa escreveu continua no campo "Descrição"
+      if (antes === "na" && novo === "ok" && vazio(x.observacao)) { x.observacao = x.justificativa; x.justificativa = ""; }
+      if (novo === "na" && antes !== "irregular" && vazio(x.justificativa)) { x.justificativa = x.observacao; x.observacao = ""; }
+      x.resultado = novo;
+      mudouItem = true;
+      if (novo === "irregular" && !irrs.length) {
+        const desc = antes === "na" ? x.justificativa : x.observacao;
+        if (antes === "na") x.justificativa = ""; else x.observacao = "";
+        irrs = [this._novaIrregularidade(x, { descricao: String(desc || "").slice(0, R.LIMITES.descricao) })];
       }
+      if (novo === "pendente") { x.observacao = ""; x.justificativa = ""; }
     }
-    if (justificativa !== undefined) {
-      const v = String(justificativa).slice(0, R.LIMITES.justificativa);
-      if (v !== x.justificativa) { x.justificativa = v; mudou = true; }
+
+    const r0 = irrs[0] || null;
+    const irregular = x ? x.resultado === "irregular" : true;
+    if ("descricao" in campos) {
+      const v = String(campos.descricao == null ? "" : campos.descricao);
+      if (irregular) {
+        const r = r0 || (x ? (irrs = [this._novaIrregularidade(x, {})])[0] : null);
+        if (r) naIrr(r, "descricao", v.slice(0, R.LIMITES.descricao));
+      } else if (x.resultado === "na") noItem("justificativa", v.slice(0, R.LIMITES.justificativa));
+      else noItem("observacao", v.slice(0, R.LIMITES.observacao));
     }
-    if (observacao !== undefined) {
-      const v = String(observacao).slice(0, R.LIMITES.observacao);
-      if (v !== x.observacao) { x.observacao = v; mudou = true; }
-    }
-    if (mudou) { x._sujo = this._marca(); this._mudou(); }
-    return aberta || this.irregularidadesDo(componenteId)[0] || null;
+    const ri = irrs[0] || null;
+    if ("observacaoTecnica" in campos && irregular && ri) naIrr(ri, "observacao", String(campos.observacaoTecnica || "").slice(0, R.LIMITES.observacao));
+    if ("prioridade" in campos && irregular && ri) naIrr(ri, "prioridade", R.prioridadeValida(campos.prioridade));
+    if ("obsItem" in campos && x) noItem("observacao", String(campos.obsItem || "").slice(0, R.LIMITES.observacao));
+
+    if (mudouItem) x._sujo = this._marca();
+    if (mudouItem || mudou) this._mudou();
+    return chave;
   }
 
-  _novaIrregularidade(campos) {
-    const r = { id: R.novoId(), inspecao_id: this.doc.id, origem: "checklist", componente_id: null, grupo: "",
-      componente: "", descricao: "", observacao: "", prioridade: null, criada_em: agora(), ...campos,
-      _sujo: this._marca(), _no_banco: false };
+  _novaIrregularidade(x, campos) {
+    const r = { id: R.novoId(), inspecao_id: this.doc.id, item_id: x.id || null,
+      origem: x.componente_id ? "checklist" : "adicional", componente_id: x.componente_id || null,
+      grupo: x.grupo, componente: x.componente, descricao: "", observacao: "", prioridade: null, criada_em: agora(),
+      ...campos, _sujo: this._marca(), _no_banco: false };
     this.doc.irregularidades.push(r);
     return r;
   }
 
-  /** Mais uma irregularidade no mesmo componente do checklist (o item já está marcado). */
-  outraIrregularidade(componenteId) {
+  /** Apaga o registro: o livre sai (com a irregularidade e as fotos); o do checklist volta a "não avaliado"; a
+   *  adicional de antes (sem registro) sai. */
+  apagarRegistro(chave) {
     this._exigirRascunho();
-    const x = this.item(componenteId);
-    if (!x || x.resultado !== "irregular") throw new Error("Marque o item como irregularidade primeiro.");
-    const r = this._novaIrregularidade({ origem: "checklist", componente_id: componenteId, grupo: x.grupo, componente: x.componente });
-    this._mudou();
-    return r;
-  }
-
-  /** A irregularidade que não está no checklist. Não mexe no checklist: vai à parte, para a mesma fila do PCM. */
-  novaAdicional({ grupo = "", componente = "", descricao = "", observacao = "", prioridade = null } = {}) {
-    this._exigirRascunho();
-    const comp = String(componente).trim().slice(0, R.LIMITES.componente);
-    if (!comp) throw new Error("Diga qual é o componente (ou o lugar) da irregularidade.");
-    const r = this._novaIrregularidade({ origem: "adicional", grupo: String(grupo).trim().slice(0, R.LIMITES.grupo),
-      componente: comp, descricao: String(descricao).slice(0, R.LIMITES.descricao),
-      observacao: String(observacao).slice(0, R.LIMITES.observacao), prioridade: R.prioridadeValida(prioridade) });
-    this._mudou();
-    return r;
-  }
-
-  /** Muda a descrição, a observação e a prioridade (e, na adicional, o componente e o grupo). */
-  mudarIrregularidade(id, campos = {}) {
-    this._exigirRascunho();
-    const r = this.doc.irregularidades.find(x => x.id === id);
-    if (!r) throw new Error("Essa irregularidade não está mais nesta inspeção.");
-    let mudou = false;
-    const por = (k, v) => { if (r[k] !== v) { r[k] = v; mudou = true; } };
-    if ("descricao" in campos) por("descricao", String(campos.descricao).slice(0, R.LIMITES.descricao));
-    if ("observacao" in campos) por("observacao", String(campos.observacao).slice(0, R.LIMITES.observacao));
-    if ("prioridade" in campos) por("prioridade", R.prioridadeValida(campos.prioridade));
-    if (r.origem === "adicional") {
-      if ("componente" in campos) {
-        const c = String(campos.componente).trim().slice(0, R.LIMITES.componente);
-        if (!c) throw new Error("O componente da irregularidade adicional não pode ficar vazio.");
-        por("componente", c);
-      }
-      if ("grupo" in campos) por("grupo", String(campos.grupo).trim().slice(0, R.LIMITES.grupo));
+    const d = this.doc;
+    const x = this._item(chave);
+    for (const f of this.fotosDoRegistro(chave)) this._tirarFoto(f.id);
+    for (const r of this._irrs(chave)) this._tirarIrregularidade(r.id);
+    if (x && !x.componente_id) {
+      d.itens = d.itens.filter(i => i !== x);
+      if (x._no_banco) d.apagar.itens.push(x.id);
+    } else if (x) {
+      Object.assign(x, { resultado: "pendente", observacao: "", justificativa: "", _sujo: this._marca() });
     }
-    if (mudou) { r._sujo = this._marca(); this._mudou(); }
-  }
-
-  /** Apaga a irregularidade (e as fotos dela). A do checklist sozinha no item tira a marca do item? Não: o item
-   *  continua "irregular" e a conferência acusa — quem decide é a pessoa (a tela oferece trocar a resposta). */
-  apagarIrregularidade(id) {
-    this._exigirRascunho();
-    this._tirarIrregularidade(id);
     this._mudou();
   }
 
@@ -374,23 +439,24 @@ export class Rascunho {
     if (r._no_banco) d.apagar.irregularidades.push(id);
   }
 
-  /** Uma foto (da câmera ou do arquivo) para a irregularidade ou para o item: reduzida e guardada aqui até subir.
-   *  `preparada` é a foto que já vem reduzida ({ blob, largura, altura, bytes }: a importação de relatório antigo e
-   *  o teste fora do navegador, que não tem canvas). */
-  async anexarFoto(arquivo, { irregularidadeId = null, componenteId = null } = {}, { preparada = null } = {}) {
+  /** Uma foto (da câmera ou do arquivo) para o registro: reduzida e guardada aqui até subir. `preparada` é a foto que
+   *  já vem reduzida ({ blob, largura, altura, bytes }: o teste fora do navegador, que não tem canvas). */
+  async anexarFoto(arquivo, chave, { preparada = null } = {}) {
     this._exigirRascunho();
     const d = this.doc;
-    if (irregularidadeId && !d.irregularidades.some(r => r.id === irregularidadeId)) throw new Error("Essa irregularidade não está mais nesta inspeção.");
-    if (!irregularidadeId && !this.item(componenteId)) throw new Error("Esse componente não está no checklist desta inspeção.");
-    if (this.fotosDe({ irregularidadeId, componenteId }).length >= FOTOS_POR_REGISTRO) {
-      throw new Error(`Cabem até ${FOTOS_POR_REGISTRO} fotos por registro.`);
-    }
+    const reg = this.registro(chave);
+    if (!reg) throw new Error("Esse registro não está mais nesta inspeção.");
+    if (this.fotosDoRegistro(chave).length >= FOTOS_POR_REGISTRO) throw new Error(`Cabem até ${FOTOS_POR_REGISTRO} fotos por registro.`);
     const red = preparada || await reduzir(arquivo);
     const id = R.novoId();
     await L.gravarFoto({ id, inspecao_id: d.id, blob: red.blob, largura: red.largura, altura: red.altura, dono: dono() });
-    const f = { id, inspecao_id: d.id, irregularidade_id: irregularidadeId || null,
-      componente_id: irregularidadeId ? null : componenteId, largura: red.largura, altura: red.altura,
-      bytes: red.bytes, autor: d.registrada_por, criada_em: agora(), caminho: caminhoFoto(d.id, id), _subiu: false };
+    const x = reg.item;
+    // presa ao registro: o item (o id do do checklist vem do banco; até lá, pelo componente); a adicional de antes,
+    // pela irregularidade
+    const dono_ = x ? (x.id ? { item_id: x.id } : { componente_id: x.componente_id }) : { irregularidade_id: reg.irregularidades[0].id };
+    const f = { id, inspecao_id: d.id, item_id: null, irregularidade_id: null, componente_id: null, ...dono_,
+      largura: red.largura, altura: red.altura, bytes: red.bytes, autor: d.registrada_por, criada_em: agora(),
+      caminho: caminhoFoto(d.id, id), _subiu: false };
     d.fotos.push(f);
     this._mudou();
     return f;
@@ -468,12 +534,12 @@ export class Rascunho {
     if (d.situacao !== "rascunho") return;
     const id = enc(d.id);
 
-    // 1. a inspeção (o banco cria os itens), ou o cabeçalho que mudou
+    // 1. a inspeção (no modo checklist o banco cria os itens), ou o cabeçalho que mudou
     if (!d.no_banco) {
       const s0 = d._sujo_cab;
       const corpo = { id: d.id, origem: "site", inspetor: d.inspetor, registrada_por: d.registrada_por,
-        modelo_id: d.modelo_id };
-      for (const k of CAMPOS_CABECALHO) corpo[k] = d[k];
+        modelo_id: d.modelo_id, modo: d.modo };
+      for (const k of CAMPOS_CABECALHO) corpo[k] = d[k] ?? null;
       const linhas = await nuvem.rest("inspecoes?on_conflict=id", { metodo: "POST",
         prefer: "resolution=ignore-duplicates,return=representation", corpo: [corpo] });
       // já estava lá (a resposta da primeira vez se perdeu): vem vazio, e a leitura confirma
@@ -484,42 +550,54 @@ export class Rascunho {
         throw new Error("Essa inspeção é de outra pessoa.");
       }
       d.no_banco = true;
-      for (const k of ["modelo_id", "inspetor", "registrada_por", "iniciada_em"]) d[k] = linha[k];
+      for (const k of ["modelo_id", "modo", "inspetor", "registrada_por", "iniciada_em", "programacao_mes", "programacao_dia"]) {
+        if (k in linha) d[k] = linha[k];
+      }
       if (d._sujo_cab === s0) d._sujo_cab = 0;      // o que mudou enquanto subia continua sujo e sobe logo abaixo
       await this._conciliar();
     }
     if (d._sujo_cab) {
       const s0 = d._sujo_cab;
       const corpo = {};
-      for (const k of CAMPOS_CABECALHO) corpo[k] = d[k];
-      const r = await nuvem.rest(`inspecoes?id=eq.${id}&select=id`, { metodo: "PATCH", prefer: "return=representation", corpo });
+      for (const k of CAMPOS_CABECALHO) corpo[k] = d[k] ?? null;
+      const r = await nuvem.rest(`inspecoes?id=eq.${id}&select=id,programacao_mes,programacao_dia`, { metodo: "PATCH",
+        prefer: "return=representation", corpo });
       if (!r || !r.length) await this._naoEMaisRascunho();
+      d.programacao_mes = r[0].programacao_mes ?? d.programacao_mes;
+      d.programacao_dia = r[0].programacao_dia ?? null;
       if (d._sujo_cab === s0) d._sujo_cab = 0;
     }
 
-    // 2. as respostas (uma a uma: o PostgREST não muda linhas diferentes com valores diferentes numa chamada só)
-    const sujos = d.itens.filter(x => x._sujo);
+    // 2. as respostas do checklist (uma a uma: o PostgREST não muda linhas diferentes com valores diferentes numa
+    //    chamada só)
+    const sujos = d.itens.filter(x => x._sujo && x.componente_id);
     await emParalelo(sujos, 4, async x => {
       const s0 = x._sujo;
-      const r = await nuvem.rest(`inspecao_itens?inspecao_id=eq.${id}&componente_id=eq.${enc(x.componente_id)}&select=componente_id`,
+      const r = await nuvem.rest(`inspecao_itens?inspecao_id=eq.${id}&componente_id=eq.${enc(x.componente_id)}&select=id`,
         { metodo: "PATCH", prefer: "return=representation",
           corpo: { resultado: x.resultado, justificativa: x.justificativa, observacao: x.observacao } });
       if (!r || !r.length) await this._naoEMaisRascunho();
+      if (!x.id && r[0].id) x.id = r[0].id;
       if (x._sujo === s0) x._sujo = 0;
     });
 
-    // 3. as fotos apagadas: a linha primeiro (sem ela o relatório não procura o arquivo), o arquivo depois
+    // 3. o que saiu: as fotos (a linha primeiro, sem ela o relatório não procura o arquivo; o arquivo depois), as
+    //    irregularidades e os registros livres (as linhas das fotos e da irregularidade deles vão junto, pelo banco)
     if (d.apagar.fotos.length) {
       const ids = d.apagar.fotos.slice();
       await nuvem.rest(`inspecao_fotos?id=in.(${ids.map(enc).join(",")})`, { metodo: "DELETE" });
       d.apagar.arquivos.push(...ids.map(f => caminhoFoto(d.id, f)));
       d.apagar.fotos = d.apagar.fotos.filter(f => !ids.includes(f));
     }
-    // 4. as irregularidades apagadas (as linhas das fotos delas vão junto, pelo banco)
     if (d.apagar.irregularidades.length) {
       const ids = d.apagar.irregularidades.slice();
       await nuvem.rest(`inspecao_irregularidades?id=in.(${ids.map(enc).join(",")})`, { metodo: "DELETE" });
       d.apagar.irregularidades = d.apagar.irregularidades.filter(x => !ids.includes(x));
+    }
+    if (d.apagar.itens.length) {
+      const ids = d.apagar.itens.slice();
+      await nuvem.rest(`inspecao_itens?id=in.(${ids.map(enc).join(",")})&componente_id=is.null`, { metodo: "DELETE" });
+      d.apagar.itens = d.apagar.itens.filter(x => !ids.includes(x));
     }
     // os arquivos soltos: se não der agora, fica para a próxima (o bucket é privado; sobra não aparece)
     for (const c of d.apagar.arquivos.slice()) {
@@ -529,8 +607,32 @@ export class Rascunho {
       } catch (e) { if (semRede(e)) throw e; }
     }
 
-    // 5. as irregularidades novas ou mudadas, de uma vez (todas com as mesmas colunas, como o PostgREST pede)
-    const irr = d.irregularidades.filter(r => r._sujo);
+    // 4. os registros livres completos, novos ou mudados, de uma vez (o incompleto espera a pessoa completar)
+    const livres = d.itens.filter(x => !x.componente_id && x._sujo && !R.faltaNoRegistro(x).length);
+    if (livres.length) {
+      const s0 = new Map(livres.map(x => [x.id, x._sujo]));
+      await nuvem.rest("inspecao_itens?on_conflict=id", { metodo: "POST", prefer: "resolution=merge-duplicates,return=minimal",
+        corpo: livres.map(x => Object.fromEntries(CAMPOS_LIVRE.map(k => [k, k === "inspecao_id" ? d.id : x[k] ?? ""]))) });
+      for (const x of livres) {
+        x._no_banco = true;
+        if (x._sujo === s0.get(x.id)) x._sujo = 0;
+      }
+    }
+
+    // 5. as irregularidades novas ou mudadas, de uma vez (todas com as mesmas colunas, como o PostgREST pede). A do
+    //    registro livre espera o registro chegar; a do checklist vai presa ao item (o id dele já veio do banco).
+    const noBanco = (r) => {
+      if (r._no_banco) return true;
+      if (!r.item_id && r.origem === "checklist") {
+        const x = d.itens.find(i => i.componente_id === r.componente_id);
+        if (x && x.id) r.item_id = x.id;
+        return true;
+      }
+      if (!r.item_id) return true;                   // a adicional de antes, sem registro
+      const x = d.itens.find(i => i.id === r.item_id);
+      return !!(x && (x.componente_id || x._no_banco));
+    };
+    const irr = d.irregularidades.filter(r => r._sujo && noBanco(r));
     if (irr.length) {
       const s0 = new Map(irr.map(r => [r.id, r._sujo]));
       await nuvem.rest("inspecao_irregularidades?on_conflict=id", { metodo: "POST",
@@ -542,9 +644,11 @@ export class Rascunho {
       }
     }
 
-    // 6. as fotos novas: o arquivo (sem passar por cima: o 409 é "já subiu") e depois a linha
+    // 6. as fotos novas: o arquivo (sem passar por cima: o 409 é "já subiu") e depois a linha, presa ao registro
     for (const f of d.fotos.filter(x => !x._subiu)) {
       if (!d.fotos.includes(f)) continue;               // apagada enquanto subia
+      const dono_ = this._donoDaFoto(f);
+      if (!dono_) continue;                             // o registro ainda não chegou ao banco
       const guardada = await L.lerFoto(f.id);
       if (!guardada) {
         d.fotos = d.fotos.filter(x => x !== f);
@@ -557,45 +661,63 @@ export class Rascunho {
         if (!jaExiste(e)) throw e;
       }
       await nuvem.rest("inspecao_fotos?on_conflict=id", { metodo: "POST", prefer: "resolution=ignore-duplicates,return=minimal",
-        corpo: [{ id: f.id, inspecao_id: d.id, irregularidade_id: f.irregularidade_id || null,
-          componente_id: f.irregularidade_id ? null : f.componente_id, largura: f.largura, altura: f.altura,
-          bytes: f.bytes, autor: d.registrada_por }] });
-      f._subiu = true;
+        corpo: [{ id: f.id, inspecao_id: d.id, item_id: null, irregularidade_id: null, componente_id: null, ...dono_,
+          largura: f.largura, altura: f.altura, bytes: f.bytes, autor: d.registrada_por }] });
+      Object.assign(f, { item_id: null, irregularidade_id: null, componente_id: null, ...dono_, _subiu: true });
     }
   }
 
-  /** Depois que a inspeção chega ao banco: o checklist que vale é o que o banco copiou. A resposta dada aqui a um
-   *  componente que saiu do checklist nesse meio tempo não tem onde ficar — a irregularidade dele vira adicional
-   *  (nada do que o inspetor registrou se perde) e a tela avisa. */
+  /** A quem a foto fica presa no banco (um só): o registro (item), ou a irregularidade de antes. Null enquanto o
+   *  registro não chegou lá. */
+  _donoDaFoto(f) {
+    const d = this.doc;
+    if (f.item_id) {
+      const x = d.itens.find(i => i.id === f.item_id);
+      return x && (x.componente_id || x._no_banco) ? { item_id: f.item_id } : null;
+    }
+    if (f.componente_id) {
+      const x = d.itens.find(i => i.componente_id === f.componente_id);
+      return x && x.id ? { item_id: x.id } : null;
+    }
+    if (f.irregularidade_id) {
+      const r = d.irregularidades.find(i => i.id === f.irregularidade_id);
+      return r && r._no_banco ? { irregularidade_id: f.irregularidade_id } : null;
+    }
+    return null;
+  }
+
+  /** Depois que a inspeção chega ao banco: o checklist que vale é o que o banco copiou (com o id de cada item). O
+   *  componente que saiu do checklist nesse meio tempo e já tinha registro vira registro livre, com tudo o que era
+   *  dele — nada do que o inspetor registrou se perde — e a tela avisa. */
   async _conciliar() {
     const d = this.doc;
     const srv = (await nuvem.rest(`inspecao_itens?inspecao_id=eq.${enc(d.id)}&select=*`)) || [];
-    const meus = new Map(d.itens.map(x => [x.componente_id, x]));
-    const ids = new Set(srv.map(s => s.componente_id));
+    const meus = new Map(d.itens.filter(x => x.componente_id).map(x => [x.componente_id, x]));
+    const ids = new Set(srv.filter(s => s.componente_id).map(s => s.componente_id));
     const itens = [];
-    for (const s of srv) {
+    for (const s of srv.filter(s => s.componente_id)) {
       const x = meus.get(s.componente_id);
-      if (!x) { itens.push({ ...s, _sujo: 0 }); continue; }
-      Object.assign(x, { grupo: s.grupo, componente: s.componente, ordem_grupo: s.ordem_grupo, ordem: s.ordem,
-        obrigatorio: s.obrigatorio });
+      if (!x) { itens.push({ ...s, _sujo: 0, _no_banco: true }); continue; }
+      Object.assign(x, { id: s.id, grupo: s.grupo, componente: s.componente, ordem_grupo: s.ordem_grupo, ordem: s.ordem,
+        obrigatorio: s.obrigatorio, _no_banco: true });
       const respondido = x.resultado !== "pendente" || x.justificativa || x.observacao;
       if (respondido && !x._sujo) x._sujo = this._marca();
       itens.push(x);
     }
-    const sairam = d.itens.filter(x => !ids.has(x.componente_id));
-    for (const x of sairam) {
-      for (const r of this.irregularidadesDo(x.componente_id)) {
-        r.origem = "adicional";
-        r.componente_id = null;
-        r._sujo = this._marca();
-      }
-      for (const f of d.fotos.filter(f => !f.irregularidade_id && f.componente_id === x.componente_id)) this._tirarFoto(f.id);
-      if (x.resultado !== "pendente") {
-        d.avisos.push(`"${x.grupo} · ${x.componente}" saiu do checklist antes de a inspeção chegar ao banco: ` +
-          (x.resultado === "irregular" ? "a irregularidade dele ficou como adicional." : "a resposta dele não foi guardada."));
-      }
+    for (const x of d.itens.filter(x => x.componente_id && !ids.has(x.componente_id))) {
+      const chave = R.chaveDoItem(x);
+      const irrs = this._irrs(chave), fotos = this.fotosDoRegistro(chave);
+      if (x.resultado === "pendente" && !irrs.length && !fotos.length && !x.observacao) continue;
+      const livre = { ...x, id: R.novoId(), componente_id: null, obrigatorio: false, ordem_grupo: 0, ordem: 0,
+        resultado: x.resultado === "pendente" ? "ok" : x.resultado === "na" ? "ok" : x.resultado,
+        observacao: x.resultado === "na" ? x.justificativa || x.observacao : x.observacao, justificativa: "",
+        criado_em: agora(), _sujo: this._marca(), _no_banco: false };
+      for (const r of irrs) Object.assign(r, { origem: "adicional", componente_id: null, item_id: livre.id, _sujo: this._marca() });
+      for (const f of fotos) Object.assign(f, { componente_id: null, item_id: livre.id });
+      itens.push(livre);
+      d.avisos.push(`"${x.grupo} · ${x.componente}" saiu do checklist antes de a inspeção chegar ao banco: o registro dele ficou como registro livre.`);
     }
-    d.itens = R.ordenarItens(itens);
+    d.itens = R.ordenarItens([...itens, ...d.itens.filter(x => !x.componente_id)]);
   }
 
   /** O banco não mudou a linha: ou a inspeção não é mais rascunho, ou não é sua. Diz qual. */
@@ -613,20 +735,30 @@ export class Rascunho {
   _juntarDoBanco({ insp, itens, irregs, fotos }) {
     const d = this.doc;
     d.no_banco = true;
-    for (const k of ["numero", "situacao", "inspetor", "modelo_id", "iniciada_em", "concluida_em", "atualizado_em"]) d[k] = insp[k];
-    if (!d._sujo_cab) for (const k of CAMPOS_CABECALHO) d[k] = insp[k];
+    for (const k of ["numero", "situacao", "inspetor", "modelo_id", "modo", "iniciada_em", "concluida_em", "atualizado_em"]) {
+      if (k in insp) d[k] = insp[k];
+    }
+    if (!d._sujo_cab) for (const k of [...CAMPOS_CABECALHO, "programacao_mes", "programacao_dia"]) if (k in insp) d[k] = insp[k];
     if (d.situacao !== "rascunho") {
       const perdidas = this.pendentes() - (d._sujo_cab ? 1 : 0);
       Object.assign(d, docDoBanco(insp, itens, irregs, fotos));
       if (perdidas > 0) d.avisos.push(`Esta inspeção foi ${d.situacao === "concluida" ? "concluída" : "descartada"} em outro aparelho; ${perdidas} mudança(s) deste não chegaram a subir.`);
       return;
     }
-    const meus = new Map(d.itens.map(x => [x.componente_id, x]));
-    d.itens = R.ordenarItens(itens.map(s => {
-      const x = meus.get(s.componente_id);
-      return x && x._sujo ? { ...s, resultado: x.resultado, justificativa: x.justificativa, observacao: x.observacao, _sujo: x._sujo }
-        : { ...s, _sujo: 0 };
-    }));
+    const meus = new Map(d.itens.map(x => [R.chaveDoItem(x), x]));
+    const apagadosAqui = new Set(d.apagar.itens);
+    const doBancoI = new Set(itens.map(s => R.chaveDoItem(s)));
+    d.itens = R.ordenarItens([
+      ...itens.filter(s => !apagadosAqui.has(s.id)).map(s => {
+        const x = meus.get(R.chaveDoItem(s));
+        if (!x || !x._sujo) return { ...s, _sujo: 0, _no_banco: true };
+        const meu = { resultado: x.resultado, justificativa: x.justificativa, observacao: x.observacao };
+        if (!s.componente_id) Object.assign(meu, { grupo: x.grupo, componente: x.componente });
+        return { ...s, ...meu, _sujo: x._sujo, _no_banco: true };
+      }),
+      // os livres que nasceram aqui e ainda não subiram; os que já tinham subido e sumiram de lá foram apagados lá
+      ...d.itens.filter(x => !x.componente_id && !doBancoI.has(R.chaveDoItem(x)) && !x._no_banco),
+    ]);
     const apagadasAqui = new Set(d.apagar.irregularidades);
     const minhas = new Map(d.irregularidades.map(r => [r.id, r]));
     const doBanco = new Set(irregs.map(r => r.id));
@@ -666,15 +798,16 @@ export class Rascunho {
         corpo: { situacao: "concluida" } });
     } catch (e) { throw traduzido(e); }
     if (!r || !r.length) await this._naoEMaisRascunho().catch(e => { throw traduzido(e); });
-    Object.assign(this.doc, pick(r[0], ["situacao", "numero", "concluida_em", "atualizado_em"]));
+    Object.assign(this.doc, pick(r[0], ["situacao", "numero", "concluida_em", "atualizado_em", "programacao_mes", "programacao_dia"]));
     abertos.delete(chaveAberto(this.doc.id));
     await L.gravarRascunho(this.doc);
     this.anunciar();
     return r[0];
   }
 
-  /** Descarta o rascunho. No banco ele fica como "descartada" (não some: a história não se apaga); as fotos saem
-   *  antes (depois de descartada, o bucket não deixa mais apagar). Sem sinal, só o que ainda não subiu. */
+  /** Descarta o rascunho. No banco ele fica como "descartada" (não some: a história não se apaga; e a programação
+   *  ligada a ele fica livre para outra inspeção); as fotos saem antes (depois de descartada, o bucket não deixa mais
+   *  apagar). Sem sinal, só o que ainda não subiu. */
   async descartar() {
     this._exigirRascunho();
     const d = this.doc;
@@ -766,19 +899,24 @@ export async function meusRascunhos() {
   }
   const ids = new Set(aqui.map(d => d.id));
   const lista = [
-    ...aqui.map(d => ({ ...resumoDoDoc(d), noAparelho: true, pendentes: new Rascunho(d).pendentes() })),
-    ...la.filter(l => !ids.has(l.id)).map(l => ({ ...l, noAparelho: false, pendentes: 0 })),
+    ...aqui.map(d => { const r = new Rascunho(d); return { ...resumoDoDoc(d), noAparelho: true, pendentes: r.pendentes(), incompletos: r.incompletos() }; }),
+    ...la.filter(l => !ids.has(l.id)).map(l => ({ ...l, noAparelho: false, pendentes: 0, incompletos: 0 })),
   ].sort((a, b) => String(b.atualizado_em).localeCompare(String(a.atualizado_em)));
   return Object.assign(lista, { semSinal });
 }
 
+/** Um rascunho do aparelho como uma linha da vista `inspecoes_resumo` (as mesmas colunas: `R.contarDoResumo` lê). */
 function resumoDoDoc(d) {
   const c = R.contar(d);
   return { id: d.id, numero: d.numero, frota: d.frota, tipo_veiculo: d.tipo_veiculo, inspetor: d.inspetor,
     registrada_por: d.registrada_por, data: d.data, local: d.local, situacao: d.situacao, origem: d.origem,
-    iniciada_em: d.iniciada_em, atualizado_em: d.atualizado_em, itens_total: c.total, itens_ok: c.ok,
-    itens_irregulares: c.irregulares, itens_na: c.na, itens_pendentes: c.naoInspecionados,
-    itens_obrigatorios_pendentes: c.obrigatoriosPendentes, irr_checklist: c.irrChecklist, irr_adicionais: c.irrAdicionais,
+    modo: d.modo, programacao_id: d.programacao_id || null, programacao_mes: d.programacao_mes || "",
+    programacao_dia: d.programacao_dia || null,
+    iniciada_em: d.iniciada_em, atualizado_em: d.atualizado_em,
+    registros: c.registros, registros_livres: c.registrosLivres, irr_soltas: 0,
+    checklist_total: c.checklistTotal, checklist_avaliados: c.checklistAvaliados,
+    itens_ok: c.registrosOk, itens_irregulares: c.registrosIrregulares, itens_na: c.registrosNA,
+    irr_checklist: c.irrChecklist, irr_adicionais: c.irrAdicionais,
     irr_p1: c.p1, irr_p2: c.p2, irr_p3: c.p3, fotos: c.fotos };
 }
 
@@ -801,8 +939,31 @@ export async function inspecaoCompleta(id) {
     const b = await lerDoBanco(id);
     if (!b) return null;
     const relatorios = (await nuvem.rest(`inspecao_relatorios?inspecao_id=eq.${enc(id)}&select=*&order=versao.asc`)) || [];
-    return { ...b.insp, itens: R.ordenarItens(b.itens), irregularidades: b.irregs, fotos: b.fotos, relatorios };
+    return { modo: "checklist", ...b.insp, itens: R.ordenarItens(b.itens), irregularidades: b.irregs, fotos: b.fotos, relatorios };
   } catch (e) { throw traduzido(e); }
+}
+
+// ── a programação do mês ───────────────────────────────────────────────────
+
+/** As inspeções do plano (a aba Preventivas, na fita), como o banco entrega a quem vê as inspeções (a função
+ *  `programacao_inspecoes` do sql/10: o inspetor não lê a fita, só isto). Remontadas com as mesmas regras da fita
+ *  (`eventos.reconstruir`). Sem sinal, as da última vez (`guardado`). */
+export function planoDasInspecoes() {
+  return comCopia("plano-inspecoes", async () => {
+    const evs = (await nuvem.rest("rpc/programacao_inspecoes", { metodo: "POST", corpo: {} })) || [];
+    const { reconstruir } = await import("../eventos.js");
+    const m = reconstruir(evs.slice().sort((a, b) => Number(a.seq) - Number(b.seq)));
+    return [...m.preventiva.values()].filter(p => p.inspecao && !p.excluida)
+      .map(({ _site, ...p }) => p);
+  });
+}
+
+/** As inspeções do módulo para a programação: todas menos as descartadas, só as colunas que a conta usa. */
+export function inspecoesParaProgramacao() {
+  return comCopia("inspecoes-programacao", async () => (await nuvem.rest("inspecoes_resumo?situacao=neq.descartada" +
+    "&select=id,numero,frota,inspetor,registrada_por,data,situacao,concluida_em,atualizado_em,modo,programacao_id,programacao_mes," +
+    "programacao_dia,registros,irr_checklist,irr_adicionais,irr_p1,irr_p2,irr_p3,relatorio_versao,relatorio_situacao,relatorio_caminho" +
+    "&order=data.desc&limit=2000")) || []);
 }
 
 // ── as fotos na tela ───────────────────────────────────────────────────────

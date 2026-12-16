@@ -279,6 +279,36 @@ insp_erro=$(printf "%s\n%s\n" "$insp" "$insp2" | grep -c "ERROR" || true)
 echo "   $insp_ok de 103 conferências das inspeções · $insp_falhou falharam · $insp_erro erros soltos"
 [ "$insp_ok" = "103" ] && [ "$insp_falhou" = "0" ] && [ "$insp_erro" = "0" ] || { echo "FALHOU: as inspeções não estão fechadas como deviam"; exit 1; }
 
+# O 10 (15/12/2026): a inspeção livre, o checklist como referência e o vínculo com a programação do mês. Roda por cima
+# do que o 15 deixou (as inspeções "antigas", com o 09): guarda a marca delas, aplica o 10 duas vezes e confere que o
+# antigo ficou igual e o novo funciona; depois roda o 09 e o 10 de novo (o 10 refaz o que o 09 desfaz).
+echo "── 16. Inspeções, segunda etapa: a livre, o checklist como referência, a programação"
+i10a=$(psql -h "$D/sock" -U postgres -q -v antes=1 -f "$AQUI/testes/inspecoes_10.sql" 2>&1)
+for vez in 1 2; do psql -h "$D/sock" -U postgres -q -v ON_ERROR_STOP=1 -f "$AQUI/sql/10_inspecao_livre.sql" 2>&1 | grep -v NOTICE || true; done
+i10=$(psql -h "$D/sock" -U postgres -q -f "$AQUI/testes/inspecoes_10.sql" 2>&1)
+for f in 09_inspecoes 10_inspecao_livre; do
+  psql -h "$D/sock" -U postgres -q -v ON_ERROR_STOP=1 -f "$AQUI/sql/$f.sql" 2>&1 | grep -v NOTICE || true
+done
+i10b=$(psql -h "$D/sock" -U postgres -q 2>&1 <<'SQL'
+select teste.confere('depois do 09 e do 10 de novo: o antigo continua igual',
+  (select bool_and(a.h = d.h) from teste.antes_10 a join teste.marca_inspecoes() d using (k)));
+begin; set local role authenticated; set local request.jwt.claims = '{"email":"igor@makroteste.com.br"}';
+  select teste.passa('e o registro livre continua aceito',
+    $c$insert into inspecoes (id, frota, inspetor, registrada_por, data, modo) values ('99999999-0000-4000-8000-000000000021', 'T-101', 'Igor', 'Igor', '2026-12-15', 'livre')$c$, 1);
+  select teste.passa('um registro', $c$insert into inspecao_itens (inspecao_id, grupo, componente, resultado) values ('99999999-0000-4000-8000-000000000021', 'Motor', 'Correia', 'ok')$c$, 1);
+  select teste.passa('e conclui sem checklist', $c$update inspecoes set situacao = 'concluida' where id = '99999999-0000-4000-8000-000000000021'$c$, 1);
+  select teste.confere('a fila do PCM continua com as fotos do registro',
+    (select fotos = 2 from irregularidades_pcm where id = 'e0000000-0000-4000-8000-000000000001'));
+commit;
+SQL
+)
+printf "%s\n%s\n%s\n" "$i10a" "$i10" "$i10b" | grep -E "→ insp|ERROR" | sed -E 's/^(psql:[^ ]+ )?NOTICE: +/   /'
+i10_ok=$(printf "%s\n%s\n%s\n" "$i10a" "$i10" "$i10b" | grep -c "→ insp ok" || true)
+i10_falhou=$(printf "%s\n%s\n%s\n" "$i10a" "$i10" "$i10b" | grep -c "→ insp FALHOU" || true)
+i10_erro=$(printf "%s\n%s\n%s\n" "$i10a" "$i10" "$i10b" | grep -c "ERROR" || true)
+echo "   $i10_ok de 116 conferências da segunda etapa · $i10_falhou falharam · $i10_erro erros soltos"
+[ "$i10_ok" = "116" ] && [ "$i10_falhou" = "0" ] && [ "$i10_erro" = "0" ] || { echo "FALHOU: a segunda etapa das inspeções não está como devia"; exit 1; }
+
 passou=$(echo "$saida" | grep -c "→ passou" || true)
 recusado=$(( $(echo "$saida" | grep -c "ERROR" || true) + $(echo "$fora_de_ordem" | grep -c "ERROR" || true) ))
 vazio=$(echo "$saida" | grep -c "→ não viu nada" || true)

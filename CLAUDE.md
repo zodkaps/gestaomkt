@@ -17,8 +17,11 @@ contas de preventiva ficam como eram), `ev.lista("inspecao")` traz só elas e
 preventivas; o que pede ação (o número do menu, o Para você, o Buscar frota)
 junta as duas. Lançar inspeção pelo chat: o mesmo `criada` da preventiva, com
 `inspecao: true` nos dados. Não confundir com as **Inspeções de frota** (a tela
-Inspeções, 15/12/2026: o checklist com fotos e o relatório em PDF), que moram
-nas tabelas do `sql/09_inspecoes.sql`, fora da fita — a seção delas está abaixo.
+Inspeções, 15/12/2026: os registros com fotos e o relatório em PDF), que moram
+nas tabelas do `sql/09_inspecoes.sql` e do `sql/10_inspecao_livre.sql`, fora da
+fita — a seção delas está abaixo. Desde 16/12/2026 as do mês são a programação
+delas: a inspeção de frota guarda o id do item do plano, e na Preventivas cada
+item mostra o registro dele.
 
 ## Regras que valem sempre
 
@@ -190,9 +193,10 @@ nem a equipe, e no site o menu só tem a OS Makro. Regras:
 - Na ficha da OS o CPF de quem abriu vem mascarado (`***.456.789-**`); o
   "mostrar" revela só naquela caixa.
 - Não existe `sql/21_rastreio_programacao.sql` (conferido no repositório, na
-  história do Git e no banco em 12/11/2026): as migrações são de 00 a 08 (o 08,
-  das tratativas, em 26/11/2026), e o JavaScript só usa `eventos`, `pessoas`,
-  `ve_os()`, `atualiza_os()` e o bucket `painel-os`.
+  história do Git e no banco em 12/11/2026): as migrações eram de 00 a 08 (o 08,
+  das tratativas, em 26/11/2026), e o JavaScript do painel só usa `eventos`,
+  `pessoas`, `ve_os()`, `atualiza_os()` e o bucket `painel-os`. Depois vieram o
+  09 e o 10, das inspeções de frota (no projeto em 15 e 16/12/2026).
 - As **tratativas de OS** (26/11/2026, pedido do Mateus; `js/os/tratativas.js`,
   aba Tratativas): o supervisor (o PCM que vê o painel, como o Lucas) marca as
   OS na lista (a caixinha de cada uma) ou pede pela ficha — reprogramar,
@@ -242,33 +246,55 @@ nem a equipe, e no site o menu só tem a OS Makro. Regras:
 
 ## As Inspeções de frota (tela Inspeções, `#/inspecoes`, desde 15/12/2026)
 
-O checklist técnico da frota, com fotos, o tratamento do PCM e o Relatório
+A inspeção técnica da frota, com fotos, o tratamento do PCM e o Relatório
 Técnico em PDF (pedido do Mateus; o LEIAME explica a tela). **Não são as
 inspeções do mês** (o `inspecao: true` do plano de preventivas, na fita): estas
-moram nas tabelas do `sql/09_inspecoes.sql` e nunca na fita. Regras:
+moram nas tabelas do `sql/09_inspecoes.sql` e do `sql/10_inspecao_livre.sql` e
+nunca na fita — as do mês são a **programação** delas (16/12/2026). Regras:
 
 - Papel `inspetor` (preenche e conclui as próprias, lê todas; não lê a fita nem a
-  equipe), o PCM (mais o tratamento e as versões novas do PDF) e a marca
-  `inspecoes_admin` (o checklist). O menu só mostra a tela com `ve_inspecoes()`
-  no banco: o site pode ser publicado antes do 09. **Rodar o 09 no projeto de
-  verdade, cadastrar inspetor ou dar a marca pede a confirmação da pessoa**, como
-  todo gravar no banco.
+  equipe — do plano, só `programacao_inspecoes()`), o PCM (mais a programação, o
+  tratamento e as versões novas do PDF) e a marca `inspecoes_admin` (o checklist,
+  e nada mais: o David é inspetor com a marca). O menu só mostra a tela com
+  `ve_inspecoes()` no banco: o site pode ser publicado antes do 09. **Rodar o 09
+  ou o 10 no projeto de verdade, cadastrar inspetor ou dar a marca pede a
+  confirmação da pessoa**, como todo gravar no banco. O 10 roda depois do 09
+  (rodou o 09 de novo, rode o 10 depois). E-mail de verdade (o do David) nunca
+  no repositório: o comando do 10 leva `<e-mail>`.
+- A inspeção é **livre** ou **com o checklist de referência** (`modo`). Cada
+  registro (`inspecao_itens`, com id próprio) é um componente olhado: sistema,
+  componente, condição (OK, irregularidade; no checklist, N/A), observação e
+  fotos; a irregularidade dele vai para a fila do PCM. Nada do checklist é
+  obrigatório — no banco (o 10), não só na tela. Concluir pede pelo menos um
+  registro e cada irregularidade com descrição e prioridade; irregularidade nunca
+  impede concluir. Concluída não muda.
+- O vínculo com a programação é o id do item do plano (`programacao_id`), nunca
+  "a frota e o mês"; uma programação, no máximo uma inspeção (a descartada
+  libera); a sem programação é a extraordinária. Na conclusão o banco lança um
+  `prev_realizada` (origem `inspecao`) para o item, se ainda não tiver baixa —
+  nunca cria preventiva. A situação da programação (Pendente, Em andamento,
+  Concluída, Atrasada, Reprogramada) não é a da inspeção: as duas telas
+  (Inspeções e Preventivas) usam `js/inspecoes/programacao.js`
+  (`programacaoDoMes`, `situacaoDe`) — lista nova de programação usa ela.
 - Componentes avaliados e irregularidades são contas separadas (`R.contar`),
-  em toda tela, no PDF e nos Indicadores. Irregularidade nunca impede concluir;
-  concluir pede os obrigatórios respondidos (N/A com justificativa) e cada
-  irregularidade com descrição e prioridade. Concluída não muda.
+  em toda tela, no PDF e nos Indicadores; conta nova vem dos registros, sem
+  contar duas vezes.
 - Foto: reduzida no aparelho (JPEG) e guardada no bucket privado `inspecoes`
   (`fotos/<inspeção>/<foto>.jpg`); nunca base64 no banco, nunca foto de outro
   registro. O PDF vai em `relatorios/<inspeção>/`.
 - O relatório só reproduz o que foi registrado (`conteudoDoRelatorio`, puro, com
   teste no `rodar.js`): nada de diagnóstico, conclusão de segurança ou
-  recomendação. Versão pronta nunca é reescrita; a falha tenta de novo a mesma
-  versão; a nova (v2, v3…) é do PCM, quando o tratamento mudou.
+  recomendação. O modelo corporativo (16/12/2026): fundo branco, o azul da Makro,
+  réguas cinza, o vermelho só na P1, sem seção numerada; o acompanhamento do PCM
+  só com conteúdo; o anexo só com as fotos que não couberam ao lado do registro.
+  Versão pronta nunca é reescrita; a falha tenta de novo a mesma versão; a nova
+  (v2, v3…) é do PCM, quando o tratamento mudou.
 - O tratamento grava só os campos mudados, com a guarda do `tratada_em` (quem
   salvou por último não passa por cima de outro); o histórico é do banco
   (gatilho). O número da OS do Protheus é só referência: **o site não cria OS**.
-- O checklist não apaga nada (desativa); nome repetido no grupo, o banco recusa.
-  A inspeção começada guarda a cópia dos itens dela.
+- O checklist não apaga nada (desativa); nome repetido no grupo, o banco recusa;
+  o mesmo nome em outro grupo aparece marcado. A inspeção começada guarda a
+  cópia dos itens dela.
 - Toda classe do `css/inspecoes.css` começa com `insp-` (15/12/2026: a `.grande`
   do site virava cartão com padding e esmagava a barra do andamento).
 - Fase 2, não feita: trazer os relatórios antigos em PDF, com tela de conferência.
@@ -398,6 +424,18 @@ Mudou arquivo em `js/`? Acrescentar em `sw.js` (lista e versão) — o
   sozinho com a pessoa na tela. Publicou e a pessoa diz que não mudou: o
   primeiro suspeito é a página aberta de antes; peça para atualizar pela faixa
   (ou recarregar) antes de procurar defeito.
+- **Teclado e rolagem** (16/12/2026, o Mateus achou defeitos nas duas coisas; o LEIAME conta o que a sonda
+  achou). A caixa (`caixa()` em `js/ui.js`) prende o Tab, o Esc fecha só a de cima, o foco volta para quem abriu e a
+  página de trás fica parada (`html.travado`, com o lugar da barra de rolagem guardado); no toque, a caixa não põe o
+  cursor no campo de digitar (o teclado abria junto). Redesenho que esvazia a área e mede no meio (gráfico) segura a
+  altura e devolve a rolagem — como o `pintar` da Avaliação e o `desenhar` do painel de OS; lista que encolhe com a
+  busca usa o `semPular` (`js/ui.js`). Trocar de aba ou de tela continua indo para o alto. O `html` tem
+  `scroll-padding-top` (o topo preso) e, no celular, `scroll-padding-bottom` (a barra de baixo); barra nova presa no
+  alto pede `scroll-margin-top` no que fica embaixo dela (a tabela e o dia já têm; o painel mede a barra de filtros,
+  `--alto-barra`). Na tela de toque os campos têm 16px (o zoom do iPhone). Classe do esqueleto do painel (`.esq`) só
+  vale dentro do `.esqueleto` (`:where`): a coluna Frota das tabelas também é `.esq`. Teste com o celular do
+  Playwright não é aparelho de verdade (o teclado de verdade encolhe só a parte visível): não dizer que foi validado
+  no aparelho.
 - **As abas da Avaliação** (14/12/2026, `js/tela/avaliacao.js`): no padrão de
   abas acessíveis — os botões são criados uma vez (`botaoAba`), um painel por
   aba (`paineis`, `#av-painel-<id>`, ligados por `aria-controls` e
@@ -411,3 +449,18 @@ Mudou arquivo em `js/`? Acrescentar em `sw.js` (lista e versão) — o
   depois do `vh`. Medir toque no Playwright antes de foto de página inteira
   (ela desliga o toque); para fotografar com o toque, a janela do tamanho da
   página em vez do `fullPage`.
+- **A revisão visual** (16/12/2026, pedido do Mateus: "menos poluição visual";
+  o LEIAME conta). As cores e as medidas moram no alto do `css/mkt.css`, o claro
+  num `:root[data-tema="claro"]` só: cor ou medida nova usa um nome de lá
+  (`--ok`, `--hoje`, `--vencida`, `--andando` são sucesso, atenção, erro e
+  informação; `--p1` a `--p3`; `--alt-controle` 36, `--alt-compacto` 28,
+  `--alt-toque` 40; `--largura-max`), nunca um código solto nem outro bloco do
+  claro por cima. Texto passa de 4,5:1 em toda superfície (o vermelho do texto é
+  #D10028; o #E4002A fica no logo e nas marcas dos gráficos). Na tela de toque
+  todo alvo tem 40 px (o bloco dos controles no fim do `css/mkt.css`). Lista
+  nova se arruma pela largura dela (`@container`), não da janela. O painel de OS
+  vira imagem com o papel branco (`data-captura`, que o `temaClaro` de
+  `js/tela/os.js` põe) e com o "Mais análises" aberto (`abrirTudo` no
+  `pintarMais`, só durante a captura; depois cada seção volta a como a pessoa
+  deixou): cartão numa seção fechada também sai no PDF. A faixa das folhas
+  do painel é a `FAIXA_PDF` (clara, texto azul-marinho): folha nova usa ela.
