@@ -17,6 +17,79 @@ controle do PCM e o canal de resposta da operação.
 
 ---
 
+## Desde 21/12/2026: o site complementa o Protheus
+
+O Mateus mudou a direção em 21/12/2026: o site **complementa o Protheus**, não
+refaz o que o ERP já faz. Cada coisa nova tem de responder a uma necessidade de
+verdade da operação — nada de funcionalidade só porque é possível. A ordem do
+trabalho: o **Painel de OS** (números confiáveis, leitura rápida), a **Carteira
+de OS**, as **Movimentações**, a **Programação da manutenção** e a experiência
+geral (padrão visual, tablet e celular). As **Inspeções de frota estão
+suspensas**, porque a inspeção passou a ser feita no Protheus: a aba e tudo o
+que foi lançado nela ficam (a seção delas, mais abaixo, diz como).
+
+### A auditoria de 21/12/2026
+
+Antes de mexer em qualquer coisa, uma auditoria só de leitura: o código, os
+testes na versão publicada e, no banco, só a contagem dos lançamentos de cada
+parte (sem ler conteúdo do Protheus, nomes ou CPF).
+
+**O uso de verdade.** O painel de OS é atualizado mais de uma vez por dia útil;
+as tratativas são a parte mais usada (centenas de pedidos desde 26/11, quase
+todos feitos); as preventivas são usadas todo dia. As movimentações quase
+pararam no último mês, as justificativas de atraso da Avaliação estão paradas
+desde 13/11, e as telas da oficina e o Importar não têm lançamento à mão desde
+meados de outubro (o que aparece lá é a cópia automática das preventivas). As
+inspeções de frota tiveram poucas concluídas, nenhuma ligada à programação do
+mês.
+
+**O que pesa nos números:**
+
+1. A "abertura" do painel é a Dt. Original, e o Protheus muda essa data quando
+   a OS é reprogramada ou encerrada (o achado de *As reprogramações*, 02/12/2026).
+   Isso mexe na idade, nas OS novas do período e no histórico do backlog — que
+   é refeito com os dados de hoje, então o número de uma semana passada pode
+   mudar de uma atualização para outra. É o maior risco, e a regra é decisão do
+   Mateus (etapa 2).
+2. Porcentagens diferentes para a mesma semana, com nomes parecidos; o número
+   da aba Carteira de OS diferente do *Abertas agora*; a troca de regra de
+   23/11 sem marca nos gráficos; o "Encerradas no período" da Programação
+   comparado com uma conta diferente no período anterior; a conta interna dos
+   indicadores ainda com a aderência antiga — **resolvidos na etapa 1** (no
+   painel de OS, abaixo: *Uma régua só para a programação*).
+3. A conferir: no comparativo do Desempenho, as novas e as encerradas entram
+   com OS sem abertura ou sem fim, que o Avanço deixa de fora (o "início +
+   novas − encerradas" pode não dar o "fim").
+
+**A leitura.** O painel tem 8 botões, 14 filtros e uns 35 cartões; três
+gráficos aparecem em duas abas (*Evolução do backlog*, o de programação e
+*Backlog por frota*); e muitas palavras para coisas parecidas (executada,
+encerrada, finalizada, concluída, cumprida, baixada). Os ajustes de tablet e
+celular foram testados em simulação no navegador, não num aparelho.
+
+**Candidatos a sair** — só listados; nada sai sem o Mateus: o plano de segunda
+(fora da tela, mas ainda calculado e guardado a cada publicação), a folha dia
+a dia (desligada), as telas da oficina e o Importar (sem uso desde outubro; a
+cópia automática das preventivas continua gravando), os gráficos repetidos e
+as inspeções de frota (suspensas: ficam como estão).
+
+**O plano, uma etapa por vez, sem publicar sozinho:**
+
+1. **Confiabilidade, sem mudar regra** — feita (21/12/2026).
+2. **A Dt. Original:** contar com o dado real quantas OS têm a data mexida (só
+   contagens) e perguntar à TI se a STJ pode trazer uma data de inclusão que
+   não muda. Depois o Mateus decide a regra.
+3. **Leitura rápida:** cada gráfico numa aba só; uma palavra só para cada
+   coisa; a Programação começando por 4 números, o gráfico semanal e a lista
+   por executante; na Carteira, atalhos de um toque (Pendentes, Sem executante,
+   Não liberadas, Mais de 90 dias).
+4. **A programação da manutenção:** uma lista "a programar" (liberadas sem data
+   ou sem executante) e a carga da próxima semana por executante, para decidir
+   no Protheus.
+5. **As movimentações:** entender primeiro por que o uso caiu.
+
+---
+
 ## Desde 21/10/2026: a avaliação da operação
 
 O site virou a ferramenta para **avaliar a operação**: só movimentações de
@@ -730,6 +803,15 @@ sua conta (escolha do Mateus):
 
 ### Desde 15/12/2026: as Inspeções de frota — a inspeção livre, a programação do mês, o tratamento do PCM e o relatório em PDF
 
+**Suspensas desde 21/12/2026** (pedido do Mateus): a inspeção passou a ser feita
+no Protheus. A aba continua, com tudo o que foi lançado — os registros, as
+fotos, os relatórios, o histórico e o checklist —, mas nada novo é feito nela
+(nem campo, nem etapa, nem indicador, nem mudança no banco); só correção
+crítica. A Preventivas usa o código delas, então ele fica. A etapa 4, que estava
+em andamento (apagar inspeção, a inspeção feita fora, as peças e a revisão),
+ficou guardada no ramo `claude/inspecoes-etapa4-suspensa`, fora do ar: as
+migrações 11 e 12 de lá nunca rodaram no banco de verdade.
+
 **Não confundir com as inspeções do mês** (acima): aquelas são itens do plano de
 preventivas, na fita — e são a **programação** destas. Estas são a inspeção
 técnica feita na frota, com fotos — o que antes era um formulário em PDF. Moram
@@ -1229,6 +1311,32 @@ e preventivas, e **só ele ter acesso**.
   o *Filtros* não desce mais sozinho para uma segunda linha. Medido nas cinco
   resoluções (1920, 1366, 820, 768 e 390): nada passa da borda, nada sai
   cortado, e no toque os alvos têm 40 px.
+- **Uma régua só para a programação** (21/12/2026, a etapa 1 da auditoria,
+  aprovada pelo Mateus). A mesma semana mostrava porcentagens diferentes: a
+  frase da Visão geral dava executadas ÷ programadas, o gráfico ao lado dava
+  encerradas no período ÷ programadas, e a Programação tinha mais duas. Agora o
+  % de programação à vista é um só, em todas as abas: **das programadas, quantas
+  terminaram dentro do período** (a mesma conta da aderência). O gráfico da
+  Visão geral virou o mesmo da Programação, *Programadas × executadas* (o
+  período em curso fica sem %, porque ainda não acabou). As encerradas no
+  Protheus (Término = Sim) continuam, como detalhe: na nota, na *Conclusão* e
+  no *Programadas e encerradas* do *Mais análises* da Programação. Nenhuma
+  regra mudou — só a régua à vista.
+- **Na mesma etapa** (21/12/2026): o *Encerradas no período* da Programação
+  comparava o período de agora por uma conta e o anterior por outra — agora as
+  duas pontas são a mesma conta. A aderência dos Indicadores e do Relatório
+  vinha de uma conta interna antiga (só a data da STJ), que a tela trocava pela
+  certa; agora a conta interna já dá a certa, semana a semana e com as semanas
+  congeladas, e uma conta nova não pega a regra velha por engano (os números da
+  tela não mudam). O número da aba **Carteira de OS** agora são as abertas — o
+  mesmo do *Abertas agora* da Visão geral, também com a Situação filtrada (ela
+  muda a lista, não o número); antes somava as abertas de hoje e as encerradas
+  no período e não batia. A lista continua igual, e a nota diz as duas contas. E a **troca de regra de 23/11** (desde essa semana, a data no dia
+  da abertura não programa a OS) aparece tracejada nos gráficos de programação
+  — o semanal da Programação, o da Visão geral e o da aderência nos Indicadores
+  —, com "23/11: regra nova" e o aviso na nota: as colunas de antes e de depois
+  não são medidas do mesmo jeito. Só aparece quando o gráfico pega datas dos
+  dois lados.
 
 **As telas da oficina saíram do menu, mas nada foi apagado.** Painel, Hoje,
 Programação, Semana, Resultados e Frota continuam no código, e os lançamentos

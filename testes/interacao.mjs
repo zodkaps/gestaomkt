@@ -2626,6 +2626,10 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   await mt.waitForTimeout(600);
   const kp = await mt.$$eval("#kpis .kpi .val", v => v.map(x => x.textContent));
   ok("gravou e abriu: 2 abertas", kp[0] === "2", kp.join(" | "));
+  // (21/12/2026, a auditoria) o número da aba Carteira de OS são as abertas, o mesmo do "Abertas agora" — antes somava as
+  // encerradas no período (a 100003, encerrada em 03/11, entrava na semana)
+  const nCart = (await mt.textContent("#n-carteira")).trim();
+  ok("o número da aba Carteira de OS é o das abertas, o mesmo do Abertas agora", nCart === kp[0], nCart);
   // (13/11/2026) a Visão geral é o resumo da carteira de agora: três números; o rumo da carteira e a programação numa
   // linha cada, com o caminho para a aba; e o secundário em "Mais análises", fechado
   const rotKpis = await mt.$$eval("#c-resumo .kpi .rot", v => v.map(x => x.textContent.trim()));
@@ -2664,6 +2668,9 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
       const d = td.querySelector(".desc-os"); return d ? [d.textContent, d.title] : null; });
     ok("na Carteira, a descrição da OS vem por padrão embaixo do serviço (e inteira ao parar em cima)",
       !!descLista && descLista[0] === "VAZAMENTO DE AR NO CILINDRO DO FREIO TRASEIRO, LADO ESQUERDO" && descLista[1] === descLista[0], JSON.stringify(descLista));
+    // (21/12/2026) a nota diz que as abertas são as de hoje e o período vale para as encerradas, cada uma com a conta dela
+    const notaCart = (await mt.textContent("#c-carteira .cab .nota")).replace(/\s+/g, " ");
+    ok("a nota da Carteira separa as abertas de hoje das encerradas no período", /^Corretivas em aberto hoje e as encerradas no período · \d+ abertas? e \d+ encerradas? na lista/.test(notaCart), notaCart);
     await mt.click('#c-carteira tbody tr:has-text("100001")');
     await mt.waitForSelector(".detalhe", { timeout: 10000 });
     const ficha = (await mt.$eval(".detalhe", (d) => d.textContent)).replace(/\s+/g, " ");
@@ -2853,10 +2860,20 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   await irAba(mt, "geral");
   await periodoPronto("Mês atual");
   const notaPF = await mt.textContent("#nota-progfin");
-  ok("Visão geral: as programadas e as encerradas no período da barra (o mês)",
-    notaPF.startsWith("Mês atual") && notaPF.includes(": 1 programada ·") && notaPF.includes("1 encerrada no total (1 extra programação)"), notaPF);
+  // (21/12/2026, a auditoria: uma régua só) o gráfico da Visão geral é o das programadas × executadas, como a frase do
+  // resumo e a Programação; as encerradas ficam como detalhe na nota
+  ok("Visão geral: as programadas e as executadas no período da barra (o mês), e as encerradas como detalhe",
+    notaPF.startsWith("Mês atual") && notaPF.includes(": 1 programada · 0 executadas (0%)") && notaPF.includes("1 encerrada no período (1 extra programação)"), notaPF);
+  const rotulosDe = (sel) => mt.$$eval(`${sel} svg g.col`, (gs) => gs.map((g) => [...g.querySelectorAll("text")].slice(-2).map((x) => x.textContent).join(" ")));
+  const rotGeral = await rotulosDe("#g-progfin");
+  ok("Visão geral: o gráfico é o das programadas × executadas, com a legenda dele",
+    (await mt.textContent("#c-progfin h2")) === "Programadas × executadas" && (await mt.textContent("#leg-progfin")).includes("Executadas") && rotGeral.length > 0,
+    rotGeral.join(" | "));
   await irAba(mt, "programacao");
   await mt.waitForTimeout(300);
+  const rotProg = await rotulosDe("#pg-seq");
+  ok("e o que vai embaixo de cada coluna é o mesmo do gráfico da Programação (a mesma régua)", rotProg.join("|") === rotGeral.join("|"),
+    rotGeral.join(" | ") + " × " + rotProg.join(" | "));
   // (13/11/2026) a lista das OS começa fechada: abre pelo clique num número, na barra ou no "Ver a lista das OS"
   ok("Programação: a lista das OS começa fechada, com o botão para abrir", !(await mt.isVisible("#pg-lista")) &&
     (await mt.textContent('#programacao [data-mais="pg-lista"] > .mais-bt')).includes("Ver a lista das OS"));
@@ -2902,10 +2919,18 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   await mt.click('#pg-seq .ctl button:has-text("Mês")');
   await mt.waitForTimeout(300);
   const seqMes = await tituloSeq();
+  // (21/12/2026, a auditoria) a troca de regra de 23/11 tracejada no gráfico: mês a mês a série cruza (novembro × dezembro)
+  // (o primeiro svg do cartão é o ícone do botão Enviar: o gráfico é o do .graf)
+  const trocaDe = () => mt.$$eval("#pg-seq .graf svg .troca-regra text", (ts) => (ts.length ? ts[0].firstChild.textContent : ""));
+  const trocaMes = await trocaDe(), notaMes = await mt.textContent("#pg-seq .cab .nota");
   ok("o gráfico programadas × executadas troca entre dia, semana e mês", seqAntes.startsWith("Programadas × executadas") && seqDia.endsWith("dia a dia") &&
     seqMes.endsWith("mês a mês") && (await mt.$$("#pg-seq svg")).length > 0, [seqAntes, seqDia, seqMes].join(" | "));
   await mt.click('#pg-seq .ctl button:has-text("Semana")');
   await mt.waitForTimeout(300);
+  const trocaSem = await trocaDe(), notaSem = await mt.textContent("#pg-seq .cab .nota");
+  ok("a troca de regra de 23/11 vem tracejada quando a série cruza a data (mês a mês) e some quando não cruza (as semanas até 16/11)",
+    trocaMes === "23/11: regra nova" && notaMes.includes("tracejado: desde 23/11") && trocaSem === "" && !notaSem.includes("tracejado"),
+    JSON.stringify([trocaMes, trocaSem, notaMes.slice(-80)]));
   // (19/11/2026) o cartão do plano de segunda saiu da tela; o plano curto guardado na publicação continua (conferido abaixo).
   await periodoPronto("Semana atual");
   // duas cópias antigas (dias/), de duas segundas. Na de 02/11 a 100003 ainda estava aberta, programada para 03/11, e a 100001
@@ -3354,9 +3379,14 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
     chips.some((c) => /^\d+ abertas$/.test(c)) && chips.some((c) => /^\d+ aguardando liberação$/.test(c)) && chips.some((c) => /^\d+ sem executante$/.test(c)),
     cab.join("|") + " · " + chips.join(" · "));
   const chipP = '#c-carteira .cart-chip:has-text("aguardando liberação")';
+  const nCartAntes = (await pc.textContent("#n-carteira")).trim();
   await pc.click(chipP);
   await pc.waitForTimeout(400);
   const soP = await pc.$$eval("#c-carteira tbody tr", (v) => v.map((tr) => (tr.querySelector('td[data-k="sit"]') || {}).textContent || ""));
+  // (21/12/2026) o número da aba é o "Abertas agora": a Situação da barra muda a lista, não ele
+  const nCartSoP = (await pc.textContent("#n-carteira")).trim();
+  ok("com a Situação ligada (aguardando liberação), o número da aba Carteira continua o das abertas", nCartAntes !== "" && nCartSoP === nCartAntes &&
+    Number(nCartAntes) > soP.length, JSON.stringify({ nCartAntes, nCartSoP, nP: soP.length }));
   const comFiltro = { ligado: await pc.getAttribute(chipP, "aria-pressed"), chips: (await pc.innerText("#chips")).trim() };
   await pc.click(chipP);
   await pc.waitForTimeout(400);

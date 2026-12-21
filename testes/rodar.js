@@ -1832,8 +1832,11 @@ titulo("os/indicadores.js — cada fórmula com as contas feitas à mão");
     [PF[1].f0, PF[1].f1, PF[1].f2, PF[1].f3, PF[1].n, PF[1].media, PF[1].max], [1, 0, 0, 1, 2, 52.5, 95]);
   igual("F-3: três abertas, nenhuma de mais de 60 dias, média de 46 ÷ 3", [PF[2].n, PF[2].mais60, PF[2].media], [3, 0, 46 / 3]);
   igual("sem OS em aberto, nenhuma frota", IND.idadePorFrota([{ frota: "F-9", sit: "F", dias: 3, faixa: -1 }]).length, 0);
-  // c (semana de 19 a 25/10) e g (terça 03/11: a semana acabou no domingo 08/11) cumpriram; d (14/10) fechou em 30/10; f é do futuro
-  igual("aderência: das 3 programadas de semana já fechada, 2 finalizadas até o domingo", [k.programadas, k.cumpridas, k.aderencia], [3, 2, 2 / 3]);
+  // (21/12/2026) a aderência é a da tela, semana a semana (IND.aderenciaDasSemanas): as semanas que começam no período e
+  // já acabaram — 19/10, 26/10 e 02/11 (a de 12/10, a do d, começa antes do período). c (21/10) e g (03/11) terminaram
+  // dentro da semana deles; f é do futuro. (A conta antiga, só a data da STJ e encerrada até o domingo, dava 2 de 3 com o d.)
+  igual("aderência: 3 semanas já fechadas que começam no período; das 2 programadas nelas, as 2 terminaram dentro da semana",
+    [k.aderSem.semanas, k.programadas, k.cumpridas, k.aderencia], [3, 2, 2, 1]);
   igual("prevista vencida: 1 das 2 abertas da equipe", [k.nEquipe, k.nVencidas, k.vencida], [2, 1, 0.5]);
   // (25/11/2026, pedido do Mateus) o índice de preventiva saiu: as preventivas são sistemáticas e não entram nos Indicadores
   igual("programado 2 de 3 (sem as outras); cobertura 2 de 3; e sem índice de preventiva", [k.programado, k.cobertura, "preventiva" in k], [2 / 3, 2 / 3, false]);
@@ -1843,8 +1846,30 @@ titulo("os/indicadores.js — cada fórmula com as contas feitas à mão");
   igual("sem OS: nada vira divisão por zero", [vazio.ritmo, vazio.backlogSemanas, vazio.atendimento, vazio.tempoMediana, vazio.aderencia], [0, null, null, null, null]);
   igual("o domingo da semana", [IND.domingoDe("2026-11-09"), IND.domingoDe("2026-11-15")], ["2026-11-15", "2026-11-15"]);
   igual("o período anterior, do mesmo tamanho", IND.anterior({ desde: "2026-10-13", ate: "2026-11-09", base: "2026-11-09" }), { desde: "2026-09-15", ate: "2026-10-12", base: "2026-11-09" });
-  const pb = IND.porBalde(OS, [{ de: "2026-10-13", ate: "2026-10-19" }, { de: "2026-10-20", ate: "2026-10-26" }], "2026-11-09");
+  // (21/12/2026) os pedaços de segunda a domingo, como os do painel: a semana do d (12/10) teve 1 programada, que terminou
+  // depois dela (0%); a do c (19/10), 1 programada e terminada dentro (100%)
+  const pb = IND.porBalde(OS, [{ de: "2026-10-12", ate: "2026-10-18" }, { de: "2026-10-19", ate: "2026-10-25" }], "2026-11-09");
   igual("por semana: o tempo para fechar e a aderência de cada uma", pb.map((b) => [b.fechadas, b.tempo, b.programadas, b.aderencia]), [[0, null, 1, 0], [2, 2.5, 1, 1]]);
+  // (21/12/2026) a aderência do IND.indicadores e do IND.porBalde é a mesma da tela: a previsão da STL programa, a aberta
+  // com o fim real lançado na semana conta como cumprida, a que já tinha terminado antes fica fora, e a semana congelada vale
+  const OS2 = [
+    { k: "p1", abertura: "2026-10-01", sit: "A", grupo: "I", prevs: ["2026-11-03"], fimReal: "2026-11-04" },   // só a previsão da STL; feita, sem encerrar
+    { k: "p2", abertura: "2026-10-01", sit: "F", fim: "2026-11-12", grupo: "T", progEm: "2026-11-04" },           // terminou depois da semana
+    { k: "p3", abertura: "2026-10-01", sit: "F", fim: "2026-10-30", grupo: "I", progEm: "2026-11-05" },           // já tinha terminado antes
+    { k: "p4", abertura: "2026-10-01", sit: "A", grupo: "I", prevs: ["2026-11-06"] },                             // só a previsão; não feita
+  ];
+  const k2 = IND.indicadores(OS2, { desde: "2026-11-02", ate: "2026-11-08", base: "2026-11-16" });
+  igual("a previsão da STL programa e a feita sem encerrar conta: 1 de 3 (a que já tinha terminado antes fica fora; a conta antiga dava 1 de 2)",
+    [k2.aderSem.semanas, k2.programadas, k2.cumpridas, k2.aderencia], [1, 3, 1, 1 / 3]);
+  igual("e o IND.porBalde dá o mesmo na semana", (({ programadas, cumpridas, aderencia }) => [programadas, cumpridas, aderencia])(
+    IND.porBalde(OS2, [{ de: "2026-11-02", ate: "2026-11-08" }], "2026-11-16")[0]), [3, 1, 1 / 3]);
+  const ic5 = IND.indiceCongelado({ "2026-11-02": { base: "2026-11-06", c: [["p5", "2026-11-04"]], s: [] } });
+  const OS5 = [{ k: "p5", abertura: "2026-10-01", sit: "F", fim: "2026-11-05", grupo: "I", progEm: "2026-11-10" }];
+  igual("com a semana congelada, a OS reprogramada depois (hoje para 10/11) conta na semana em que estava: 1 de 1; sem ela, fica fora",
+    [IND.indicadores(OS5, { desde: "2026-11-02", ate: "2026-11-08", base: "2026-11-16", ic: ic5 }).aderencia,
+      IND.porBalde(OS5, [{ de: "2026-11-02", ate: "2026-11-08" }], "2026-11-16", ic5)[0].aderencia,
+      IND.indicadores(OS5, { desde: "2026-11-02", ate: "2026-11-08", base: "2026-11-16" }).programadas], [1, 1, 0]);
+  igual("a semana que ainda não acabou (o domingo depois do export) não entra", IND.aderenciaDasSemanas(OS2, { de: "2026-11-02", ate: "2026-11-08", base: "2026-11-08" }).semanas, 0);
   // programadas × finalizadas: [programadas, fechadas no período, fechadas depois, abertas, finalizadas, da programação, de fora]
   const pf = (p) => { const x = IND.progFin(OS, p); return [x.n, x.prazo, x.depois, x.ab, x.fin, x.finProg, x.finFora]; };
   igual("programadas × finalizadas, outubro: 2 programadas, as 2 fechadas nele; 3 finalizadas, 1 de fora da programação",

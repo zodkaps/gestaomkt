@@ -120,7 +120,7 @@ export function movimento(todas, { de, ate, base }) {
  * Os indicadores de um período. `todas`: as OS com os filtros (menos o período).
  * Cada número vem com o que entrou na conta, para o cartão dizer "x de y".
  */
-export function indicadores(todas, { desde, ate, base }) {
+export function indicadores(todas, { desde, ate, base, ic = null }) {
   const ateReal = ate < base ? ate : base;
   const no = (d) => !!d && d >= desde && d <= ateReal;
   const mov = movimento(todas, { de: desde, ate, base });
@@ -139,9 +139,9 @@ export function indicadores(todas, { desde, ate, base }) {
   const ate7 = diasF.filter((d) => d <= 7).length;
   const diasA = abertas.map((o) => o.dias).filter((d) => d != null);
   const v90 = diasA.filter((d) => d > 90).length;
-  // aderência: as programadas (com executante) para uma semana que já acabou, finalizadas até o domingo dela
-  const elegiveis = todas.filter((o) => no(progEmReal(o)) && contaComoProgramada(o) && domingoDe(progEmReal(o)) < base);
-  const cumpridas = elegiveis.filter((o) => o.sit === "F" && o.fim && o.fim <= domingoDe(progEmReal(o))).length;
+  // aderência (21/12/2026): a mesma conta da tela, semana a semana (`aderenciaDasSemanas`). Antes daqui saía a conta
+  // antiga (só a data da STJ, encerrada até o domingo) e a tela trocava pela certa; agora a função já dá a certa
+  const ader = aderenciaDasSemanas(todas, { de: desde, ate: ateReal, base, ic });
   const equipe = abertas.filter((o) => o.grupo === "I");
   const vencidas = equipe.filter((o) => o.prevEstado === "vencida").length;
 
@@ -163,7 +163,7 @@ export function indicadores(todas, { desde, ate, base }) {
     // (01/12/2026) a média ao lado da mediana: é o número da planilha "Carteira dos equipamentos" dos colegas
     // ("média de idade da carteira"); as mesmas OS da mediana
     idadeMediana: mediana(diasA), idadeMedia: media(diasA), mais90: fracao(v90, diasA.length), nMais90: v90,
-    aderencia: fracao(cumpridas, elegiveis.length), cumpridas, programadas: elegiveis.length,
+    aderencia: ader.aderencia, cumpridas: ader.cumpridas, programadas: ader.conta, aderSem: ader,
     vencida: fracao(vencidas, equipe.length), nVencidas: vencidas, nEquipe: equipe.length,
     programado: fracao(progP, progP + progN), nProgP: progP, nProgN: progN,
     cobertura: fracao(comExec, abertas.length), nComExec: comExec,
@@ -193,13 +193,13 @@ export function idadePorFrota(lista) {
     .sort((a, b) => b.mais60 - a.mais60 || b.f3 - a.f3 || b.n - a.n || String(a.frota).localeCompare(String(b.frota), "pt", { numeric: true }));
 }
 
-/** Por semana (ou mês, ou dia): o tempo para fechar e a aderência de cada pedaço do período. */
-export function porBalde(todas, baldes, base) {
+/** Por semana (ou mês, ou dia): o tempo para fechar e a aderência de cada pedaço do período (a aderência pela
+ *  mesma conta dos Indicadores, `aderenciaDasSemanas`: as semanas que começam no pedaço e já acabaram). */
+export function porBalde(todas, baldes, base, ic = null) {
   return baldes.map((b) => {
     const fechou = todas.filter((o) => { const s = saidaDe(o); return s && s >= b.de && s <= b.ate; }).map((o) => o.dias).filter((d) => d != null);
-    const prog = todas.filter((o) => { const p = progEmReal(o); return p && p >= b.de && p <= b.ate && contaComoProgramada(o) && domingoDe(p) < base; });
-    const ok = prog.filter((o) => o.sit === "F" && o.fim && o.fim <= domingoDe(progEmReal(o))).length;
-    return { ...b, fechadas: fechou.length, tempo: mediana(fechou), programadas: prog.length, cumpridas: ok, aderencia: fracao(ok, prog.length) };
+    const ad = aderenciaDasSemanas(todas, { de: b.de, ate: b.ate < base ? b.ate : base, base, ic });
+    return { ...b, fechadas: fechou.length, tempo: mediana(fechou), programadas: ad.conta, cumpridas: ad.cumpridas, aderencia: ad.aderencia };
   });
 }
 
@@ -279,6 +279,22 @@ export function progFin(lista, { de, ate, fechAte = ate, ic = null }) {
       if (prog) x.finProg++; else x.finFora++;
     }
   }
+  return x;
+}
+
+/** A aderência de um período (19/11/2026, pedido do Mateus; 21/12/2026: a conta saiu da tela e mora aqui): a soma das
+ *  semanas que começam no período e já acabaram (o domingo antes de `base`, a data do export) — em cada uma, das
+ *  programadas para ela (`progFin`, com as semanas congeladas `ic`), as que terminaram dentro dela. É a conta do gráfico
+ *  da Programação, semana a semana: { semanas, conta, cumpridas, aderencia }. */
+export function aderenciaDasSemanas(lista, { de, ate, base, ic = null }) {
+  const x = { semanas: 0, conta: 0, cumpridas: 0, aderencia: null };
+  for (let seg = segundaDe(de) < de ? iso(t(segundaDe(de)) + 7 * DIA) : de; seg <= ate; seg = iso(t(seg) + 7 * DIA)) {
+    const dom = iso(t(seg) + 6 * DIA);
+    if (dom >= base) break;          // só as semanas que já acabaram
+    const w = progFin(lista, { de: seg, ate: dom, ic });
+    x.semanas++; x.cumpridas += w.exec; x.conta += w.n;
+  }
+  x.aderencia = fracao(x.cumpridas, x.conta);
   return x;
 }
 

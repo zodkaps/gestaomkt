@@ -881,12 +881,29 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     });
   }
 
+  // (21/12/2026, a auditoria) a troca de regra de 23/11/2026 nos gráficos de programação (IND.ABERTURA_NAO_PROGRAMA_DESDE: a
+  // data no dia da abertura deixou de programar; as semanas de antes ficaram com a conta de antes). `iTroca`: a primeira
+  // coluna toda de depois, se a série tem coluna de antes; -1 se não cruza. A linha tracejada fica à esquerda dela — no
+  // mês, entre novembro e dezembro, e o rótulo diz o dia. `TROCA_FAIXA`: a faixa reservada no alto para o rótulo.
+  const TROCA_FAIXA = 16;
+  const iTroca = (linhas) => { const i = linhas.findIndex((l) => l.de && l.de >= IND.ABERTURA_NAO_PROGRAMA_DESDE); return i > 0 ? i : -1; };
+  const notaTroca = (linhas) => (iTroca(linhas) >= 0 ? ` · tracejado: desde ${dm(IND.ABERTURA_NAO_PROGRAMA_DESDE)}, a data no dia da abertura não programa` : '');
+  function marcarTroca(svg, x, base, W) {
+    const g = svg.append('g').attr('class', 'troca-regra');
+    g.append('line').attr('x1', x).attr('x2', x).attr('y1', TROCA_FAIXA).attr('y2', base).style('stroke', 'var(--fraco)').style('stroke-width', 1.2)
+      .style('stroke-dasharray', '4 4').style('pointer-events', 'none');
+    const rot = `${dm(IND.ABERTURA_NAO_PROGRAMA_DESDE)}: regra nova`, cabe = x + 96 <= W;
+    txt(g, cabe ? x + 5 : x - 5, TROCA_FAIXA / 2 + 1, rot, { anchor: cabe ? 'start' : 'end', tam: 10, cor: 'var(--fraco)', halo: true })
+      .append('title').text(`Desde ${br(IND.ABERTURA_NAO_PROGRAMA_DESDE)}, a data no dia da abertura não conta como programação (é a que o Protheus ` +
+        'põe quando ninguém escolhe o dia). As colunas antes da linha ficaram com a conta de antes.');
+    svg.attr('aria-label', `${svg.attr('aria-label')} · linha tracejada: a regra da programação mudou em ${dm(IND.ABERTURA_NAO_PROGRAMA_DESDE)}`);
+  }
   /** Colunas em pé, empilhadas, na ordem em que vêm: o total em cima, o número de cada parte dentro dela
    *  quando cabe, o nome embaixo. Muitas colunas: a caixa rola para o lado, com as primeiras à vista.
    *  `cem`: cada coluna soma 100% e as partes mostram a porcentagem. A parte `sempre` mostra o número
    *  mesmo pequena: ganha a altura mínima dele. Devolve se a caixa ficou rolando. */
   function colunasEmPe(caixa, { linhas: todas, partes, titulo, nomes, dica = null, aoClicar = null, aoParte = null, marcado = null,
-    H = 300, passoMin = 44, passoMax = 88, cem = false, nLinhas = 1, bwMax = 36, limite = 0, chave = '', quem = ['coluna', 'colunas'] }) {
+    H = 300, passoMin = 44, passoMax = 88, cem = false, nLinhas = 1, bwMax = 36, limite = 0, chave = '', quem = ['coluna', 'colunas'], troca = false }) {
     const tot = (l) => d3.sum(partes, (p) => l[p.k] || 0);
     if (!todas.length || !todas.some(tot)) { vazio(caixa, 'Nada com estes filtros.'); botaoTodas(caixa); return false; }
     const { linhas, corta: cortou, nVis } = recortar(todas, caixa, { limite, chave, passoMin });
@@ -920,7 +937,8 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     const rots = linhas.map((l) => { const n = nomes(l); return [...(n.fortes || []).flatMap((s) => quebra(s, medF)).map((t) => [t, n.alerta ? 'var(--alerta-t)' : 'var(--texto)']), ...(n.fracos || []).filter(Boolean).flatMap((s) => quebra(s, medf)).map((t) => [t, ''])]; });
     const nLin = Math.max(nLinhas, d3.max(rots, (r) => r.length) || 1);   // nLinhas: para dois gráficos lado a lado terem a mesma base
     const base = Math.round(H - 8 - nLin * 13.5);
-    const topo = 24 + (partes.some((p) => p.sempre) ? 16 : 0);
+    const it = troca ? iTroca(linhas) : -1;
+    const topo = 24 + (partes.some((p) => p.sempre) ? 16 : 0) + (it >= 0 ? TROCA_FAIXA : 0);
     const sy = d3.scaleLinear([0, cem ? 1 : d3.max(linhas, tot) || 1], [base, topo]);
     const bw = Math.min(bwMax, Math.max(12, Math.round(passo * 0.56)));
     const corDe = (p, l) => (typeof p.cor === 'function' ? p.cor(l) : p.cor);
@@ -957,6 +975,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
       }).on('mouseleave', sairDoMouse);
       if (aoClicar || aoParte) clicavel(g, (ev) => { const p = ev.target.parte; if (p && aoParte) aoParte(l, p); else if (aoClicar) aoClicar(l); });
     });
+    if (it >= 0) marcarTroca(svg, x0 + passo * it, base, W);
     medF.fim(); medf.fim(); medN.fim();
     guardarDados(caixa, dadosEmPe);
     botaoTodas(caixa, { n: todas.length, nVis, chave, quem, corta: cortou });
@@ -1045,7 +1064,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
    *  As que não cabem ficam para o "Mostrar todas". Devolve se a caixa ficou rolando. */
   function colunasPar(caixa, { linhas: todas, titulo, H = 300, passoMin = 54, passoMax = 96, aoClicar = null, dica = null, limite = 0, chave = '', quem = ['frota', 'frotas'],
     esq = [{ k: 'A', cor: COR.A, nome: 'Abertas: liberadas' }, { k: 'P', cor: COR.P, nome: 'Abertas: aguardando liberação' }], dir = [{ k: 'F', cor: COR.F, nome: 'Fechadas no período' }],
-    rotulo = (l) => [l.chave, l.sub], marcado = null, bwMax = 22 }) {
+    rotulo = (l) => [l.chave, l.sub], marcado = null, bwMax = 22, troca = false }) {
     const soma = (l, ps) => ps.reduce((s2, p) => s2 + (l[p.k] || 0), 0);
     if (!todas.length || !todas.some((l) => soma(l, esq) + soma(l, dir))) { vazio(caixa, 'Nada com estes filtros.'); botaoTodas(caixa); return false; }
     const { linhas, corta, nVis } = recortar(todas, caixa, { limite, chave, passoMin });
@@ -1055,7 +1074,8 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     const x0 = (W - passo * linhas.length) / 2;
     const svg = d3.create('svg').attr('width', W).attr('height', H).attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img').attr('aria-label', titulo);
     caixa.replaceChildren(svg.node());
-    const base = H - 38, topo = 22;
+    const it = troca ? iTroca(linhas) : -1;
+    const base = H - 38, topo = 22 + (it >= 0 ? TROCA_FAIXA : 0);
     const sy = d3.scaleLinear([0, d3.max(linhas, (l) => Math.max(soma(l, esq), soma(l, dir))) || 1], [base, topo]).nice();
     const bw = Math.min(bwMax, Math.max(8, Math.floor((passo - 12) / 2)));
     for (const v of sy.ticks(4)) if (v) svg.append('line').attr('x1', 0).attr('x2', W).attr('y1', Math.round(sy(v)) + 0.5).attr('y2', Math.round(sy(v)) + 0.5).style('stroke', 'var(--linha)');
@@ -1095,6 +1115,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
         .on('mouseleave', sairDoMouse);
       if (aoClicar) clicavel(g, () => aoClicar(l));
     });
+    if (it >= 0) marcarTroca(svg, x0 + passo * it, base, W);
     med.fim();
     guardarDados(caixa, { titulo, cab: [maiusc(quem[0]), ...esq.map((p) => p.nome), ...dir.map((p) => p.nome)],
       linhas: todas.map((l) => [l.nome || l.rot || rotulo(l).filter(Boolean).join(' · '), ...esq.map((p) => l[p.k] || 0), ...dir.map((p) => l[p.k] || 0)]) });
@@ -1561,14 +1582,16 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     $('#nota-frotas').textContent = `${plural(ab.length, 'pendente', 'pendentes')} e ${plural(fe.length, 'baixada', 'baixadas')} no período · ${plural(pf.length, 'frota', 'frotas')}`;
 
     // programadas × finalizadas (10/11/2026): o dia, a semana ou o mês de hoje e os em volta; a coluna abre a Programação
+    // (21/12/2026, a auditoria: uma régua só) programadas × executadas, como a frase do resumo logo acima e a aba
+    // Programação — antes o % embaixo era o das encerradas no período, um número diferente para a mesma semana. As
+    // encerradas no Protheus ficam na nota e no "Programadas e encerradas" da Programação (em "Mais análises").
     const jan = janelaDe(sel, esc, 2).map((q) => contaProg(semSituacao().todas, q));
     const agora = contaProg(semSituacao().todas, sel);
     $('#ctl-progfin').replaceChildren(segSerie(sel));
-    $('#nota-progfin').textContent = `${sel.rot}: ${plural(agora.n, 'programada', 'programadas')} · ${nf.format(agora.prazo)} encerradas no período (${pctDe(agora.prazo, agora.n)})` +
-      ` · ${plural(agora.fin, 'encerrada', 'encerradas')} no total (${nf.format(agora.finFora)} extra programação)`;
-    $('#leg-progfin').replaceChildren(...itensPF());
-    grafProgFin($('#g-progfin'), jan, { titulo: 'Programadas e encerradas', rotulo: (l) => [l.curto, l.de > D.base ? 'a vir' : pctDe(l.prazo, l.n)], marcado: (l) => toca(l, sel),
-      aoClicar: (l) => verProgramadas(esc, l.de) });
+    $('#nota-progfin').textContent = `${sel.rot}: ${plural(agora.n, 'programada', 'programadas')} · ${nf.format(agora.exec)} ${agora.exec === 1 ? 'executada' : 'executadas'}` +
+      ` (${pctDe(agora.exec, agora.n)}) · ${plural(agora.fin, 'encerrada', 'encerradas')} no período (${nf.format(agora.finFora)} extra programação)` + notaTroca(jan);
+    $('#leg-progfin').replaceChildren(...itensExec(esc));
+    grafExec($('#g-progfin'), jan, esc, { marcado: (l) => toca(l, sel), aoClicar: (l) => verProgramadas(esc, l.de) });
 
     // entrada e saída em cada período: novas × encerradas, e o saldo embaixo
     $('#nota-fluxo').textContent = `Por ${unid} · no período: entraram ${nf.format(mv.entradas)} e saíram ${nf.format(mv.saidas)}`;
@@ -1627,27 +1650,9 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
   const fmtDias = (v) => (v == null ? '—' : plural(Math.round(v * 10) / 10, 'dia', 'dias').replace(/^(\d+)\.(\d)/, '$1,$2'));
   const fmtPc = (v) => (v == null ? '—' : pc.format(v));
   const fmtSem = (v) => (v == null ? '—' : nh.format(v) + (v === 1 ? ' semana' : ' semanas'));
-  /** A aderência de um período (19/11/2026, pedido do Mateus): a soma das semanas que começam nele e já acabaram — em cada
-   *  uma, das programadas para ela (data da STJ ou previsão da STL, com executante), as que terminaram dentro dela
-   *  (IND.progFin). A mesma conta do gráfico da Programação, semana a semana. (O plano de segunda saiu da tela: na segunda
-   *  de manhã o Protheus ainda não tem a programação da semana — MOSTRAR_PLANO_DE_SEGUNDA.) */
-  function aderPeriodo(lista, de, ate) {
-    const x = { cumpridas: 0, conta: 0, semanas: 0, aderencia: null };
-    for (let seg = segundaIso(de) < de ? iso(t(segundaIso(de)) + 7 * DIA) : de; seg <= ate; seg = iso(t(seg) + 7 * DIA)) {
-      const dom = iso(t(seg) + 6 * DIA);
-      if (dom >= D.base) break;          // só as semanas que já acabaram
-      const w = IND.progFin(lista, { de: seg, ate: dom, ic: IC });
-      x.semanas++; x.cumpridas += w.exec; x.conta += w.n;
-    }
-    x.aderencia = x.conta ? x.cumpridas / x.conta : null;
-    return x;
-  }
-  /** Os indicadores com a aderência semana a semana (a conta antiga contava como cumprida a que já tinha terminado antes). */
-  function comAderenciaDaSemana(k, p, lista) {
-    const ad = aderPeriodo(lista, p.desde, p.ate < D.base ? p.ate : D.base);
-    k.aderSem = ad; k.aderencia = ad.aderencia; k.cumpridas = ad.cumpridas; k.programadas = ad.conta;
-    return k;
-  }
+  // (21/12/2026) a aderência de um período (a soma das semanas que começam nele e já acabaram) saiu daqui: a conta mora em
+  // js/os/indicadores.js (aderenciaDasSemanas), e o IND.indicadores e o IND.porBalde já a dão, com as semanas congeladas (IC).
+  // (O plano de segunda saiu da tela: na segunda de manhã o Protheus ainda não tem a programação — MOSTRAR_PLANO_DE_SEGUNDA.)
   /** O comparativo (11/11/2026): cada indicador no período (k) e no anterior (a), a diferença, a variação e a leitura. */
   function comparativoDe(k, a) {
     const COMP = [['Backlog no início', k.noComeco, a.noComeco, 'n', null], ['Novas OS', k.entraram, a.entraram, 'n', null], ['Encerradas', k.fechadas, a.fechadas, 'n', 'mais'],
@@ -1677,8 +1682,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
   function desenharIndicadores(R) {
     const raiz = $('#indicadores');
     const p = { desde: R.p.desde, ate: R.p.ate, base: D.base }, pa = IND.anterior({ ...p, unidade: unidadeDe(R.p.desde, R.p.ate) });
-    const k = IND.indicadores(R.todas, p), a = IND.indicadores(R.todas, pa);
-    comAderenciaDaSemana(k, p, R.todas); comAderenciaDaSemana(a, pa, R.todas);
+    const k = IND.indicadores(R.todas, { ...p, ic: IC }), a = IND.indicadores(R.todas, { ...pa, ic: IC });
     const nomeAnt = pa.desde === pa.ate ? dma(pa.desde) : `${dma(pa.desde)} a ${dma(pa.ate)}`;
     // a comparação: a seta, "melhor" ou "pior" escrito (a cor nunca sozinha) e o número de antes
     const compara = (agora, antes, melhor, fmt) => {
@@ -1779,18 +1783,17 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     rosca($('#g-sit'), [{ nome: 'Liberadas para execução', valor: ab.filter((o) => o.sit === 'A').length, cor: COR.A, v: 'A' },
       { nome: 'Aguardando liberação', valor: ab.filter((o) => o.sit === 'P').length, cor: COR.P, v: 'P' }],
       { titulo: 'Situação das abertas', sub: 'abertas', aoClicar: (f) => aplicar(() => so('sit', f.v), 'carteira') });
-    const pb = IND.porBalde(R.todas, serieI.map((l) => ({ chave: l.chave, de: l.de, ate: l.ate, rot: l.curto, nome: l.rot })), D.base)
+    // a aderência de cada pedaço vem do IND.porBalde (21/12/2026): das programadas de cada semana já fechada, as que
+    // terminaram dentro dela — a mesma conta do número dos Indicadores, com as semanas congeladas
+    const pb = IND.porBalde(R.todas, serieI.map((l) => ({ chave: l.chave, de: l.de, ate: l.ate, rot: l.curto, nome: l.rot })), D.base, IC)
       .map((x) => ({ ...x, med: x.tempo == null ? 0 : x.tempo, falta: x.programadas - x.cumpridas }));
     colunasEmPe($('#g-tempo'), { linhas: pb, partes: [{ k: 'med', nome: 'Mediana (dias)', cor: COR.A }], titulo: 'Tempo para fechar', H: 250, passoMin: 34, passoMax: 80, bwMax: 30,
       nomes: (l) => ({ fortes: [l.rot], fracos: [l.fechadas ? plural(l.fechadas, 'OS', 'OS') : '—'] }),
       dica: (l) => [['Mediana', l.tempo == null ? '—' : fmtDias(l.tempo), COR.A], ['Fechadas', nf.format(l.fechadas)]] });
-    // (19/11/2026) a aderência de cada pedaço: das programadas de cada semana já fechada, as que terminaram dentro dela
-    const pbA = pb.map((l) => { const x = aderPeriodo(R.todas, l.de, l.ate < D.base ? l.ate : D.base);
-      return { ...l, programadas: x.conta, cumpridas: x.cumpridas, aderencia: x.aderencia, falta: x.conta - x.cumpridas }; });
-    $('#c-ader .cab .nota').textContent = `% das programadas (data na STJ ou previsão na STL, com executante) que terminaram dentro da semana, em cada ${unidI}`;
-    colunasEmPe($('#g-ader'), { linhas: pbA, cem: true, partes: [{ k: 'cumpridas', nome: 'Terminaram na semana', cor: COR.F, texto: 'escuro' },
+    $('#c-ader .cab .nota').textContent = `% das programadas (data na STJ ou previsão na STL, com executante) que terminaram dentro da semana, em cada ${unidI}` + notaTroca(pb);
+    colunasEmPe($('#g-ader'), { linhas: pb, cem: true, partes: [{ k: 'cumpridas', nome: 'Terminaram na semana', cor: COR.F, texto: 'escuro' },
       { k: 'falta', nome: 'Não terminaram na semana', cor: COR.ctx, texto: 'tema' }],
-      titulo: 'Aderência à programação', H: 250, passoMin: 34, passoMax: 80, bwMax: 30,
+      titulo: 'Aderência à programação', H: 250, passoMin: 34, passoMax: 80, bwMax: 30, troca: true,
       nomes: (l) => ({ fortes: [l.rot], fracos: [l.programadas ? fmtPc(l.aderencia) : '—'] }),
       dica: (l) => [['Programadas', nf.format(l.programadas)], ['Terminaram na semana', `${nf.format(l.cumpridas)} · ${fmtPc(l.aderencia)}`, COR.F],
         ['Não terminaram na semana', nf.format(l.falta), COR.ctx]] });
@@ -1871,7 +1874,18 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
   };
   const legendaPF = () => el('div', { class: 'legenda' }, ...itensPF());
   const grafProgFin = (caixa, linhas, { titulo, rotulo, marcado = null, aoClicar }) => colunasPar(caixa, { linhas, titulo, H: 290, passoMin: 58, passoMax: 104, bwMax: 26,
-    esq: PF_ESQ, dir: PF_DIR, rotulo, marcado, aoClicar, dica: dicaProg, quem: ['período', 'períodos'] });
+    esq: PF_ESQ, dir: PF_DIR, rotulo, marcado, aoClicar, dica: dicaProg, quem: ['período', 'períodos'], troca: true });
+  // (21/12/2026, a auditoria: uma régua só) programadas × executadas, o mesmo gráfico na Visão geral e na Programação: o %
+  // embaixo é executadas ÷ programadas (IND.progFin: terminaram dentro do período), a conta da aderência; o período em
+  // curso fica sem % (19/11/2026: no começo dele o número sai ruim à toa). As encerradas no Protheus ficam no detalhe.
+  const PF_EXEC = (esc) => [{ k: 'exec', cor: COR.F, nome: 'Executadas', tinta: '#1f2937' }, { k: 'depois', cor: COR_DEPOIS, nome: DEPOIS_ROT[esc], tinta: 'var(--fech-depois-t)' }];
+  const rotExec = (l) => [l.curto, l.de > D.base ? 'a vir' : l.ate >= D.base ? 'em curso' : pctDe(l.exec, l.n)];
+  const itensExec = (esc) => {
+    const item = (nome, cor) => el('span', {}, el('i', { style: 'background:' + cor }), nome);
+    return [item('Programadas', COR.prog), item('Executadas', COR.F), item(DEPOIS_ROT[esc], COR_DEPOIS)];
+  };
+  const grafExec = (caixa, linhas, esc, { marcado = null, aoClicar = null } = {}) => colunasPar(caixa, { linhas, titulo: 'Programadas × executadas', H: 290,
+    passoMin: 58, passoMax: 104, bwMax: 26, esq: PF_ESQ, dir: PF_EXEC(esc), rotulo: rotExec, marcado, aoClicar, dica: dicaExec, quem: ['período', 'períodos'], troca: true });
 
   // Todas / Com executante / Sem executante: vale só na aba (não liga o filtro Executante da barra)
   const QUAIS = { todas: ['Todas', () => true], com: ['Com executante', (o) => o.grupo !== 'S'], sem: ['Sem executante', (o) => o.grupo === 'S'] };
@@ -1992,6 +2006,9 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     const pp = periodoAndado(-1), xA = contaProg(todas, { de: pp.desde, ate: pp.ate });
     const pa = IND.anterior({ desde: sel.de, ate: sel.ate, base: D.base, unidade: sel.unidade });
     const mvA = IND.movimento(todas, { de: pa.desde, ate: pa.ate, base: D.base });
+    // (21/12/2026) as encerradas do período anterior pela mesma conta das de agora (IND.progFin), e não pelo movimento:
+    // as duas só diferem na OS sem data de abertura, mas a comparação tem de ser de igual para igual
+    const finA = IND.progFin(todas, { de: pa.desde, ate: pa.ate, ic: IC }).fin;
     const rotPP = `${dm(pp.desde)} a ${dm(pp.ate)}`, rotPA = `${dm(pa.desde)} a ${dm(pa.ate)}`;
     const temFimReal = D.os.some((a) => a.length > 22);
     const pct = (v) => pctDe(v, x.n), nf0 = (v) => nf.format(v);
@@ -2027,7 +2044,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
       kpiCom('Abertas no período', mais(mv.entradas), 'OS novas, pela data de abertura', 'var(--nova)',
         { fazer: () => irLista('novas'), comp: comparacao(mv.entradas, mvA.entradas, null, nf0, rotPA) }),
       kpiCom('Encerradas no período', menos(x.fin), `${nf.format(x.finProg)} da programação · ${nf.format(x.finFora)} extra programação`, COR.F,
-        { fazer: () => irLista('fin'), comp: comparacao(x.fin, mvA.saidas, 'mais', nf0, rotPA) }),
+        { fazer: () => irLista('fin'), comp: comparacao(x.fin, finA, 'mais', nf0, rotPA) }),
       kpiCom('Antigas encerradas', nf.format(mv.saidasAntigas), `em aberto em ${dm(mv.vespera)}, encerradas no período`, COR.A, { fazer: () => irLista('antigas') }),
       kpiCom('Extra programação', nf.format(x.finFora), 'encerradas no período sem estar programadas para ele', COR.nprog, { fazer: () => irLista('extra') }));
     // o avanço das programadas numa barra só: encerradas, executadas sem encerrar e pendentes
@@ -2080,12 +2097,12 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     const itemLeg = (nome, cor) => el('span', {}, el('i', { style: 'background:' + cor }), nome);
     const seq = el('article', { class: 'cartao c12', id: 'pg-seq', 'data-imagem': true },
       el('div', { class: 'cab' }, el('div', {}, el('h2', { text: 'Programadas × executadas · ' + ESC_ROT[esc] }),
-        el('p', { class: 'nota', text: 'em cima das executadas, as programadas fechadas depois do período · embaixo, o % executado no período' })),
+        el('p', { class: 'nota', text: 'em cima das executadas, as programadas fechadas depois do período · embaixo, o % executado no período' + notaTroca(janela) })),
         el('div', { class: 'acoes' }, el('div', { class: 'ctl' }, segSerie(sel)))),
-      el('div', { class: 'legenda' }, itemLeg('Programadas', COR.prog), itemLeg('Executadas', COR.F), itemLeg(DEPOIS_ROT[esc], COR_DEPOIS)), gSeq);
+      el('div', { class: 'legenda' }, ...itensExec(esc)), gSeq);
     const seqFin = el('article', { class: 'cartao c12', id: 'pg-seq-fin', 'data-imagem': true },
       el('div', { class: 'cab' }, el('div', {}, el('h2', { text: 'Programadas e encerradas · ' + ESC_ROT[esc] }),
-        el('p', { class: 'nota', text: 'À esquerda as programadas; à direita as encerradas no período (da programação e extra programação) · embaixo, % das programadas encerradas no período' })),
+        el('p', { class: 'nota', text: 'À esquerda as programadas; à direita as encerradas no período (da programação e extra programação) · embaixo, % das programadas encerradas no período' + notaTroca(janela) })),
         el('div', { class: 'acoes' }, el('div', { class: 'ctl' }, segSerie(sel)))),
       legendaPF(), gSeqFin);
     // dentro do período: os dias, as semanas ou os meses
@@ -2137,10 +2154,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
       rotulo: (l) => [l.curto, dm(l.chave)], quem: ['dia', 'dias'],
       dica: (l) => [['Programadas', nf.format(l.n), COR.prog], ['Com data, sem executante', nf.format(l.sem), COR.alerta]] });
     const rotPct = (l) => (l.de > D.base ? 'a vir' : pctDe(l.prazo, l.n));
-    colunasPar(gSeq, { linhas: janela, titulo: 'Programadas × executadas', H: 290, passoMin: 58, passoMax: 104, bwMax: 26, esq: PF_ESQ,
-      // (19/11/2026) a semana em curso não tem % (no começo dela, o número sai ruim à toa): só depois de fechada
-      dir: [{ k: 'exec', cor: COR.F, nome: 'Executadas', tinta: '#1f2937' }, { k: 'depois', cor: COR_DEPOIS, nome: DEPOIS_ROT[esc], tinta: 'var(--fech-depois-t)' }], rotulo: (l) => [l.curto, l.de > D.base ? 'a vir' : l.ate >= D.base ? 'em curso' : pctDe(l.exec, l.n)],
-      marcado: (l) => toca(l, sel), aoClicar: (l) => irPeriodo(l), dica: dicaExec, quem: ['período', 'períodos'] });
+    grafExec(gSeq, janela, esc, { marcado: (l) => toca(l, sel), aoClicar: (l) => irPeriodo(l) });
     grafProgFin(gSeqFin, janela, { titulo: 'Programadas e encerradas', rotulo: (l) => [l.curto, rotPct(l)], marcado: (l) => toca(l, sel), aoClicar: (l) => irPeriodo(l) });
     if (det) grafProgFin(gDet, subs, { titulo: dp.tit, rotulo: (l) => (dp.esc === 'dia' ? [`${l.sub} ${l.curto}`, rotPct(l)] : [l.curto, rotPct(l)]), aoClicar: (l) => irPeriodo(l) });
     // a tabela por executante ou frota
@@ -3111,8 +3125,10 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
   function desenharCarteira(R) {
     const lista = R.base.filter((o) => casa('sit', o));
     const prevBusca = F.q.trim() ? recorte({ lista: OS_PREV }).base.length : 0;
+    // (21/12/2026) as abertas da lista são as de hoje, qualquer que seja o período; o período vale para as encerradas
+    const nAb = lista.filter((o) => o.sit !== 'F').length, nEnc = lista.length - nAb;
     carteira($('#c-carteira'), lista, R.base, { chave: 'carteira', titulo: 'Carteira de OS',
-      nota: `Corretivas abertas e encerradas no período · ${plural(lista.length, 'OS', 'OS')} na lista` +
+      nota: `Corretivas em aberto hoje e as encerradas no período · ${plural(nAb, 'aberta', 'abertas')} e ${plural(nEnc, 'encerrada', 'encerradas')} na lista` +
         (prevBusca ? ` · ${plural(prevBusca, 'preventiva com esta busca está', 'preventivas com esta busca estão')} na aba OS preventivas` : ' · as preventivas ficam na aba delas') });
     $('#c-carteira .cab .acoes').prepend(botaoFolha());
   }
@@ -3923,8 +3939,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     const pa = IND.anterior({ desde: sel.de, ate: sel.ate, base, unidade: sel.unidade });
     const mvA = IND.movimento(todas, { de: pa.desde, ate: pa.ate, base });
     const esc = escSerie(sel), serie = serieCarteira(todas, sel, esc), x = contaProg(todas, sel);
-    const k = comAderenciaDaSemana(IND.indicadores(todas, { desde: sel.de, ate: sel.ate, base }), { desde: sel.de, ate: sel.ate }, todas),
-      a = comAderenciaDaSemana(IND.indicadores(todas, { desde: pa.desde, ate: pa.ate, base }), { desde: pa.desde, ate: pa.ate }, todas);
+    const k = IND.indicadores(todas, { desde: sel.de, ate: sel.ate, base, ic: IC }), a = IND.indicadores(todas, { desde: pa.desde, ate: pa.ate, base, ic: IC });
     const fim = sel.ate < base ? sel.ate : base;
     const osPer = todas.filter((o) => { const sd = IND.saidaDe(o); return (o.abertura && o.abertura >= sel.de && o.abertura <= fim) || (sd && sd >= sel.de && sd <= fim); });
     const mov = (o) => { const ent = o.abertura >= sel.de, sd = IND.saidaDe(o), saiu = !!sd && sd >= sel.de && sd <= fim; return ent && saiu ? 'Entrou e saiu no período' : ent ? 'Entrou (segue em aberto)' : 'Saiu (do backlog inicial)'; };
@@ -5069,7 +5084,10 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     }
     $('#aviso').hidden = !D.aviso;
     $('#aviso').textContent = D.aviso || '';
-    $('#n-carteira').textContent = nf.format(Rl.base.length);
+    // (21/12/2026, a auditoria) o número da aba são as abertas, o mesmo do "Abertas agora" da Visão geral (o recorte sem a
+    // Situação: os números contam todas as situações, e a Situação da barra vale para as listas). Antes somava as
+    // encerradas no período, e o número mudava com o período mesmo com a carteira igual
+    $('#n-carteira').textContent = nf.format(R.abertas.length);
     const f1 = unicaFrota();
     $('#n-frotas').textContent = f1 || (F.frota.size ? (F.neg.has('frota') ? 'sem ' : '') + nf.format(F.frota.size) : '');
     $('#n-frotas').hidden = !F.frota.size;

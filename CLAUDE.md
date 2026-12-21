@@ -23,6 +23,19 @@ fita — a seção delas está abaixo. Desde 16/12/2026 as do mês são a progra
 delas: a inspeção de frota guarda o id do item do plano, e na Preventivas cada
 item mostra o registro dele.
 
+**A direção desde 21/12/2026** (pedido do Mateus): o site **complementa o
+Protheus**, não refaz o que o ERP já faz. Antes de propor algo, conferir a
+necessidade de verdade na operação; nada de funcionalidade só porque é possível.
+A ordem: o Painel de OS (números confiáveis, leitura rápida), a Carteira de OS,
+as Movimentações, a Programação da manutenção e a experiência geral (padrão
+visual, tablet). As **Inspeções de frota estão suspensas** (a inspeção passou a
+ser feita no Protheus): a seção delas, abaixo, diz o que pode e o que não pode.
+A auditoria de 21/12/2026 (o uso real no banco, os problemas e o plano por
+etapas) está no LEIAME, "A auditoria de 21/12/2026". Valem também: não
+reescrever módulo inteiro sem motivo, não mexer em regra de negócio sem a
+validação do Mateus, não rodar migração sozinho, não publicar nem fazer commit
+na `main` sem ele dizer — trabalhar por etapas, documentando e conferindo.
+
 ## Regras que valem sempre
 
 - **Não inventar dado.** OS, frota, executante, prioridade, data de conclusão:
@@ -140,10 +153,32 @@ nem a equipe, e no site o menu só tem a OS Makro. Regras:
   do serviço (a coluna Serviço de `COLS`, `.desc-os` no `css/os.css`).
 - A aderência semanal é semana a semana pela data de hoje (`progFin`: das
   programadas para a semana, as que terminaram dentro dela) — no gráfico da
-  Programação, na Visão geral e nos Indicadores (19/11/2026). O cartão do plano
+  Programação, na Visão geral e nos Indicadores (19/11/2026). Desde 21/12/2026 a
+  conta mora em `js/os/indicadores.js` (`aderenciaDasSemanas`, com teste): o
+  `IND.indicadores` e o `IND.porBalde` já a dão, com as semanas congeladas
+  (`ic`) — a tela não refaz a conta (antes o `indicadores` ainda dava a antiga, só
+  da STJ, e a tela trocava). O cartão do plano
   de segunda saiu da tela (`MOSTRAR_PLANO_DE_SEGUNDA` em `painel.js`): na segunda
   de manhã o Protheus ainda não tem a programação, e o número saía ruim. As
   contas dele continuam no código, e o que segue vale para quando voltar.
+- **Uma régua só para a programação** (21/12/2026, a auditoria, aprovado pelo
+  Mateus): o % de programação à vista é executadas ÷ programadas (`exec` do
+  `progFin`, a conta da aderência), em toda aba. O gráfico da Visão geral é o
+  mesmo da Programação (`grafExec`: programadas × executadas, o período em curso
+  sem %); as encerradas no Protheus (Término = Sim) são o detalhe — a nota, a
+  Conclusão e o "Programadas e encerradas" do "Mais análises" da Programação.
+  Gráfico novo de programação usa o `grafExec`. Comparação com o período
+  anterior é pela mesma conta dos dois lados (as encerradas da Programação: o
+  `progFin` nos dois).
+- A **troca de regra de 23/11/2026** (`ABERTURA_NAO_PROGRAMA_DESDE`) vem
+  tracejada nos gráficos de programação (`troca: true` no `colunasPar` e no
+  `colunasEmPe`; `iTroca`, `marcarTroca`, `notaTroca` em `painel.js`): a linha à
+  esquerda da primeira coluna toda de depois (no mês, entre novembro e dezembro)
+  e o rótulo "23/11: regra nova". Só quando a série cruza a data.
+- O número da aba **Carteira de OS** são as abertas (o mesmo do "Abertas agora"
+  da Visão geral, com o recorte sem a Situação: ela muda a lista, não o número),
+  desde 21/12/2026; a lista continua com as abertas de hoje e as encerradas no
+  período, e a nota diz as duas contas.
 - O **plano de segunda** (fora da tela; 19/11/2026, escolha do Mateus;
   `copiaDaSemana`, `planoDaCopia` e `aderenciaDoPlano` em
   `js/os/indicadores.js`): o plano é o que estava programado (data na semana e
@@ -245,6 +280,17 @@ nem a equipe, e no site o menu só tem a OS Makro. Regras:
   carteira por frota (`IND.idadePorFrota`) e a idade média dos Indicadores.
 
 ## As Inspeções de frota (tela Inspeções, `#/inspecoes`, desde 15/12/2026)
+
+**Suspensas desde 21/12/2026** (pedido do Mateus: a inspeção passou a ser feita no
+Protheus). Não fazer funcionalidade nova, campo, etapa, indicador, fluxo nem
+mudança de estrutura no banco para elas; não gastar tempo terminando o que perdeu
+a prioridade. **E não apagar nada**: a aba fica, com os registros, as fotos, os
+relatórios, o histórico e o checklist; nada de migração para desfazer estrutura.
+Correção crítica (segurança, dado, falha que afeta outra tela) continua valendo.
+A Preventivas depende do código delas (`js/inspecoes/programacao.js` e
+`banco.js`): mexer nele quebra a Preventivas. A etapa 4, interrompida, está no
+ramo `claude/inspecoes-etapa4-suspensa` (fora da `main` e do ar): o `sql/11` e o
+`sql/12` de lá **nunca rodaram no projeto de verdade**.
 
 A inspeção técnica da frota, com fotos, o tratamento do PCM e o Relatório
 Técnico em PDF (pedido do Mateus; o LEIAME explica a tela). **Não são as
