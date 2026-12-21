@@ -3127,6 +3127,11 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   ok("Conferir com a STJ (outubro): 3 abertas no mês, 1 hoje encerrada e 2 em aberto; nenhuma encerrada no mês pela data de fim",
     cSTJ.includes("OS abertas no período (Dt. Original) 3 · hoje encerradas (Término = Sim) 1 · hoje em aberto 2 Encerradas no período (pela data de fim) 0"), cSTJ.slice(0, 260));
   ok("e a comparação pede duas cópias (só há a desta atualização)", (await mt.innerText("#aud-comparar")).includes("Só há a cópia de 05/11/2026"), await mt.innerText("#aud-comparar"));
+  // (21/12/2026, a etapa 2 da auditoria) a contagem da Dt. Original também pede duas cópias: sem o botão, e sem o Enviar vazio
+  const dtoUma = await mt.evaluate(() => { const c = document.querySelector(".os-host").shadowRoot.querySelector("#aud-dtorig");
+    return { txt: c.textContent, botoes: [...c.querySelectorAll("button")].map((b) => b.textContent) }; });
+  ok("e a Dt. Original mudada diz que ainda não há cópias para comparar (nenhum botão)",
+    dtoUma.txt.includes("Ainda não há cópias guardadas para comparar") && dtoUma.botoes.length === 0, JSON.stringify(dtoUma));
   ok("e o histórico das atualizações tem a linha desta", (await mt.innerText("#aud-historico")).includes("05/11/2026"), (await mt.innerText("#aud-historico")).slice(0, 200));
   // o período das finalizadas no calendário (09/11/2026): um pronto, e depois o começo e o fim clicando
   await irAba(mt, "geral");
@@ -3335,6 +3340,52 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   const hist2 = await mt.$$eval("#aud-historico tbody tr", (l) => l.map((tr) => tr.textContent.replace(/\s+/g, " ")));
   ok("voltou: o painel mostra os dados de 05/11 de novo, e o histórico registra a volta", /Protheus de 05\/11\/2026/.test(await sub()) &&
     hist2.some((x) => /\(volta\)/.test(x) && /no ar/.test(x)), (await sub()) + " · " + hist2.join(" ;; "));
+  // (21/12/2026, a etapa 2 da auditoria) a Dt. Original mudada pelo Protheus, contada nas cópias guardadas. Uma cópia antiga
+  // inventada (dias/2026-11-01): nela a 100001 tinha a Dt. Original 25/09 (sem P. In. Man.) e a 100003, ainda em aberto, 20/10
+  // com a P. In. Man. 25/10. Hoje (05/11, a versão no ar) são 01/10 e 25/10 (encerrada em 03/11). A de 06/11 fica de fora
+  // (é depois da versão no ar). O arquivo inventado sai do bucket logo depois: as contas mais adiante não o veem.
+  await mt.evaluate(async () => {
+    const atual = await (await mkt.nuvem.baixarArquivo("painel-os", "atual.json.gz")).arrayBuffer();
+    const pk = JSON.parse(await new Response(new Blob([atual]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
+    const mudar = { 100001: { 5: "2026-09-25", 19: "" }, 100003: { 5: "2026-10-20", 6: "A", 7: "", 19: "2026-10-25" } };
+    for (const a of pk.D.os) if (mudar[a[0]]) Object.assign(a, mudar[a[0]]);
+    pk.D.base = "2026-11-01";
+    const gz = await new Response(new Blob([JSON.stringify({ meta: { ...pk.meta, base: "2026-11-01" }, D: pk.D })]).stream().pipeThrough(new CompressionStream("gzip"))).blob();
+    await mkt.nuvem.subirArquivo("painel-os", "dias/2026-11-01.json.gz", gz, "application/gzip", { substituir: true });
+  });
+  await mt.reload({ waitUntil: "networkidle" });
+  await mt.waitForSelector("#aba-carteira", { state: "attached", timeout: 30000 });
+  await periodoPronto("Mês anterior");
+  await irAba(mt, "auditoria");
+  await mt.waitForFunction(() => /2 cópias, de 01\/11\/2026 a 05\/11\/2026/.test((document.querySelector(".os-host").shadowRoot.querySelector("#aud-dtorig") || {}).textContent || ""),
+    null, { timeout: 15000 });
+  const dtoAntes = await mt.evaluate(() => { const s = document.querySelector(".os-host").shadowRoot;
+    return { enviar: !!s.querySelector("#aud-dtorig .baixar"), ponto: s.querySelector("#aud-atencao").textContent.includes("Dt. Original mudada") }; });
+  await mt.click('#aud-dtorig button:has-text("Contar nas cópias guardadas")');
+  await mt.waitForSelector("#aud-dtorig .aud-par", { timeout: 20000 });
+  const dto = (await mt.innerText("#aud-dtorig")).replace(/\s+/g, " ");
+  ok("a Dt. Original mudada: contada nas 2 cópias (01/11 e a versão no ar), as duas OS mudadas, uma ao encerrar e uma em aberto, as duas para depois",
+    !dtoAntes.enviar && !dtoAntes.ponto && dto.includes("O que mudou · 2 cópias, de 01/11/2026 a 05/11/2026") &&
+    dto.includes("OS com a Dt. Original mudada 2 Mudanças vistas 2 · ao encerrar a OS 1 · com a OS em aberto (reprogramada ou outra mudança) 1 " +
+      "Mudanças para uma data depois 2 · mediana do adiamento 5,5 dias Mudanças para uma data antes 0 A data nova é a P. In. Man. de antes 1 de 2"),
+    JSON.stringify(dtoAntes) + " · " + dto.slice(0, 700));
+  ok("e o peso nos números de hoje (outubro): nenhuma lançada depois do serviço nem com mais de 90 dias; 1 em aberto mudada; das 3 novas do mês, 1 era de antes",
+    dto.includes("Lançadas depois do serviço (o fim antes da abertura) 0 · com a Dt. Original mudada 0 · deixariam de ser 0 Em aberto há mais de 90 dias 0 " +
+      "· pela primeira data vista, seriam 0 Em aberto com a Dt. Original mudada 1 OS novas no período (abertas nele) 3 · pela primeira data vista, eram de antes 1") &&
+    dto.includes("Nada aqui muda os números do painel"), dto.slice(0, 900));
+  const dtoDepois = await mt.evaluate(() => { const s = document.querySelector(".os-host").shadowRoot;
+    return { enviar: !!s.querySelector("#aud-dtorig .baixar"), ponto: s.querySelector("#aud-atencao").textContent.replace(/\s+/g, " ") }; });
+  await mt.click('#aud-dtorig button.concil-ver:has-text("OS com a Dt. Original mudada")');
+  await mt.waitForTimeout(600);
+  const dtoLista = await mt.evaluate(() => { const l = document.querySelector(".os-host").shadowRoot.querySelector("#aud-lista");
+    return { grupo: (l.querySelector('button[aria-pressed="true"]') || {}).textContent || "", os: [...l.querySelectorAll("tbody tr")].map((tr) => tr.textContent).join(" ") }; });
+  ok("contada, ela vira um ponto de atenção (2) e o clique abre a lista nele: a 100001 e a 100003, e o Enviar aparece",
+    dtoDepois.enviar && /2 ?Dt\. Original mudada ?A abertura de hoje não é a primeira vista nas cópias guardadas \(desde 01\/11\/2026\)/.test(dtoDepois.ponto) &&
+    /^Dt\. Original mudada ?2$/.test(dtoLista.grupo.trim()) && dtoLista.os.includes("100001") && dtoLista.os.includes("100003") && !dtoLista.os.includes("100002"),
+    JSON.stringify({ enviar: dtoDepois.enviar, ponto: dtoDepois.ponto.slice(-260), ...dtoLista, os: dtoLista.os.slice(0, 200) }));
+  await mt.evaluate(async () => { await mkt.nuvem.apagarArquivo("painel-os", "dias/2026-11-01.json.gz"); });
+  await mt.reload({ waitUntil: "networkidle" });
+  await mt.waitForSelector("#aba-carteira", { state: "attached", timeout: 30000 });
   await irAba(mt, "geral");
   await mt.waitForTimeout(300);
   // o tema é o do site: o ◐ do alto troca o painel na hora, e a escolha fica

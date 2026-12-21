@@ -179,6 +179,19 @@ nem a equipe, e no site o menu só tem a OS Makro. Regras:
   da Visão geral, com o recorte sem a Situação: ela muda a lista, não o número),
   desde 21/12/2026; a lista continua com as abertas de hoje e as encerradas no
   período, e a nota diz as duas contas.
+- A **Dt. Original mudada** (21/12/2026, a etapa 2 da auditoria; em
+  `js/os/indicadores.js`: `retratoDaAbertura`, `rastrearAbertura`,
+  `aberturasDasCopias`, `primeiraAbertura`, `resumoDasAberturas`; o cartão
+  `#aud-dtorig` da Auditoria, `contarDtOrig`/`cartaoDtOrig` em `painel.js`): **só
+  conta**, para o Mateus decidir a regra — nenhum número do painel muda, e a
+  carteira continua pela Dt. Original de hoje. Sob demanda (o botão), lê as
+  cópias guardadas uma por vez, até a versão no ar (a do dia dela é o próprio
+  `D`), e guarda o rastro em `V.aud.dto` até o painel fechar; nunca o
+  `baixarCopia` (ele guarda todas na memória). Da cópia só lê a chave (a[0],
+  a[1]), a[5] a a[8] e a a[19] — nunca a a[20] (CPF). Contada, vira o ponto
+  `dtorig` da Auditoria (a lista). Só vê o que mudou entre duas cópias. Falta a
+  resposta da TI (uma data de inclusão que não muda, na STJ) e a decisão do
+  Mateus.
 - O **plano de segunda** (fora da tela; 19/11/2026, escolha do Mateus;
   `copiaDaSemana`, `planoDaCopia` e `aderenciaDoPlano` em
   `js/os/indicadores.js`): o plano é o que estava programado (data na semana e

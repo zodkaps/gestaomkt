@@ -224,7 +224,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
   const guardarMais = () => { try { localStorage.setItem(GUARDA_MAIS, V.mais ? '1' : '0'); } catch (e) { /* sem armazenamento */ } };
   const F = { periodo: 'semana', per: null, q: '', neg: new Set(), r: {} };
   for (const k of MULTI) F[k] = new Set();
-  const V = { aba: ((x) => (x !== 'tratativas' || trat ? x : 'geral'))(abaPedida(aba).aba), visao: abaPedida(aba).visao || 'carteira', trat: { sit: 'pendente' }, ord: {}, cart: {}, execQuem: 'aponta', mais: lerMais(), frotaOrd: 'ab', tudo: {}, regras: false, serie: '', pg: { por: 'exec' }, aud: { dias: null, imp: null, a: '', b: '', res: null, cat: '', erro: '' },
+  const V = { aba: ((x) => (x !== 'tratativas' || trat ? x : 'geral'))(abaPedida(aba).aba), visao: abaPedida(aba).visao || 'carteira', trat: { sit: 'pendente' }, ord: {}, cart: {}, execQuem: 'aponta', mais: lerMais(), frotaOrd: 'ab', tudo: {}, regras: false, serie: '', pg: { por: 'exec' }, aud: { dias: null, imp: null, a: '', b: '', res: null, cat: '', erro: '', dto: { estado: 'nada' } },
     av: { por: 'exec', lista: 'saiu' } };
   // ── o movimento (08/12/2026, pedido do Mateus: "animações mais legais") ──
   // Só na entrada de uma aba (e na primeira abertura) e ao abrir o "Mais análises": os cartões sobem um depois do
@@ -2804,6 +2804,94 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
   }
   const linConta = (rot, v, cls = '', fazer = null) => el('tr', { class: cls },
     el('th', { scope: 'row' }, fazer ? el('button', { type: 'button', class: 'concil-ver', text: rot, title: 'Ver as OS', on: { click: fazer } }) : rot), el('td', { text: v }));
+
+  // ── a Dt. Original mudada pelo Protheus (21/12/2026, a etapa 2 da auditoria) ──
+  // Sob demanda: o botão lê as cópias guardadas, uma por vez (IND.aberturasDasCopias; a do dia do painel é o próprio D),
+  // e o rastro fica em V.aud.dto até o painel fechar. Só conta: nenhum número do painel muda (a regra é do Mateus).
+  const andamentoDto = (dt) => (dt.n ? `Lendo a cópia ${nf.format(dt.i)} de ${nf.format(dt.n)}…` : 'Lendo a lista das cópias guardadas…');
+  function contarDtOrig() {
+    const dt = V.aud.dto;
+    if (!fontes || dt.estado === 'contando') return;
+    Object.assign(dt, { estado: 'contando', i: 0, n: 0, r: null, erro: '' });
+    Promise.resolve().then(() => fontes.dias()).then((l) => {
+      const dias = [...(Array.isArray(l) ? l : []).filter((d) => d < D.base), D.base];
+      // o painel fechou no meio: o resto não baixa (conta como falha e acaba logo)
+      return IND.aberturasDasCopias(dias, (d) => (fim.signal.aborted ? null : d === D.base ? { D } : fontes.dia(d)), { aoAndar: (i, n) => {
+        dt.i = i; dt.n = n;
+        if (dt.vivo && dt.vivo.isConnected) dt.vivo.textContent = andamentoDto(dt);
+      } });
+    }).then((r) => {
+      if (r.lidas >= 2) { dt.r = r; dt.estado = 'pronto'; return; }
+      dt.estado = 'erro';
+      dt.erro = (r.falhas ? `${plural(r.falhas, 'cópia não abriu', 'cópias não abriram')}; ` : '') + 'sem duas cópias, não há o que comparar.';
+    }, (e) => { dt.estado = 'erro'; dt.erro = (e && e.message) || String(e); })
+      .then(() => { dt.vivo = null; if (!fim.signal.aborted && V.aba === 'auditoria') desenhar(); });
+  }
+  /** O cartão: antes de contar, o que é e o botão; contando, o andamento; contado, o que mudou e o peso nos números de
+   *  hoje (IND.resumoDasAberturas, com os filtros da barra menos a Situação). `verPonto` abre a lista lá embaixo. */
+  function cartaoDtOrig(todas, sel, cab, verPonto) {
+    const dt = V.aud.dto, tit = 'A Dt. Original mudada pelo Protheus';
+    // o Enviar (Baixar os números) só com a conta feita: antes, o cartão não tem o que mandar
+    const caixa = el('article', { class: 'cartao c12', id: 'aud-dtorig', 'data-imagem': dt.estado === 'pronto' });
+    const nota = `${sel.rot} · ${filtrosTxt() || 'sem filtros'}`;
+    if (!fontes) {
+      caixa.replaceChildren(cab(tit, nota), el('p', { class: 'nota', text: 'As cópias guardadas não estão disponíveis aqui.' }));
+      return caixa;
+    }
+    if (dt.estado !== 'pronto') {
+      const dias = Array.isArray(V.aud.dias) ? [...V.aud.dias.filter((d) => d < D.base), D.base] : null;
+      const prog = el('p', { class: 'nota', text: dt.estado === 'contando' ? andamentoDto(dt) : '' });
+      prog.hidden = dt.estado !== 'contando';
+      if (dt.estado === 'contando') dt.vivo = prog;
+      const botao = el('button', { type: 'button', class: 'botao prim', text: dt.estado === 'contando' ? 'Contando…' : 'Contar nas cópias guardadas', disabled: dt.estado === 'contando',
+        on: { click: () => { botao.disabled = true; botao.textContent = 'Contando…'; prog.hidden = false; prog.textContent = andamentoDto({ n: 0 }); dt.vivo = prog; contarDtOrig(); } } });
+      const poucas = dias && dias.length < 2;
+      caixa.replaceChildren(cab(tit, nota),
+        el('p', { class: 'nota', text: 'O Protheus muda a Dt. Original (a abertura do painel) quando a OS programada é reprogramada ou encerrada: põe nela a P. In. Man. de antes. A idade, as OS novas do período e as lançadas depois do serviço dependem dela. A contagem lê as cópias guardadas, uma por dia de export, e mostra quantas OS mudaram e o peso disso nos números de hoje. Nada muda no painel.' }),
+        ...(poucas ? [el('p', { class: 'nota', text: 'Ainda não há cópias guardadas para comparar: a contagem fica disponível a partir da próxima atualização com o Protheus.' })]
+          : [el('div', { class: 'aud-ctl' }, botao, el('span', { class: 'nota', text: dias ? `${plural(dias.length, 'cópia', 'cópias')}, de ${br(dias[0])} a ${br(D.base)} · uma por vez: pode demorar um pouco` : 'Uma cópia por vez: pode demorar um pouco' })), prog]),
+        ...(dt.estado === 'erro' ? [el('p', { class: 'concil-res ruim', text: '⚠ Não deu para contar: ' + dt.erro })] : []));
+      return caixa;
+    }
+    const r = dt.r, x = IND.resumoDasAberturas(r, todas, { de: sel.de, ate: sel.ate, base: D.base });
+    const ver = (k, n) => (n ? () => verPonto(k) : null);
+    const linhasE = [
+      ['OS com a Dt. Original mudada', x.mexidas.size, 'tit', ver('dtorig', x.mexidas.size)],
+      ['Mudanças vistas', x.mudancas, 'tit'],
+      ['· ao encerrar a OS', x.encerrou],
+      ['· com a OS em aberto (reprogramada ou outra mudança)', x.aberta],
+      ...(x.fechada ? [['· com a OS já encerrada', x.fechada]] : []),
+      ...(x.reabriu ? [['· ao reabrir a OS', x.reabriu]] : []),
+      ['Mudanças para uma data depois', x.depois, 'tit'],
+      ...(x.diasDepois != null ? [['· mediana do adiamento', plural(x.diasDepois, 'dia', 'dias')]] : []),
+      ['Mudanças para uma data antes', x.antes, 'tit'],
+      ...(x.comProg ? [['A data nova é a P. In. Man. de antes', `${nf.format(x.virouProg)} de ${nf.format(x.comProg)}`, 'tit']] : [])];
+    const linhasD = [
+      ['Lançadas depois do serviço (o fim antes da abertura)', x.lancDepois, 'tit', ver('depois', x.lancDepois)],
+      ['· com a Dt. Original mudada', x.lancDepoisMexidas.size],
+      ['· deixariam de ser', x.deixariam.size],
+      ['Em aberto há mais de 90 dias', x.mais90, 'tit'],
+      ['· pela primeira data vista, seriam', x.mais90Primeira],
+      ['Em aberto com a Dt. Original mudada', x.abertasMexidas.size, 'tit'],
+      ['OS novas no período (abertas nele)', x.novas, 'tit'],
+      ['· pela primeira data vista, eram de antes', x.novasDeAntes.size]];
+    const tabelaDe = (h3, linhas) => {
+      const d = el('div', {}, el('h3', { class: 'kpis-tit', text: h3 }),
+        el('table', { class: 'concil' }, el('tbody', {}, ...linhas.map(([rot, v, cls, fazer]) => linConta(rot, typeof v === 'number' ? nf.format(v) : v, cls || '', fazer || null)))));
+      guardarDados(d, { titulo: h3, cab: ['Conta', 'Valor'], linhas: linhas.map(([rot, v]) => [rot, v]) });
+      return d;
+    };
+    caixa.replaceChildren(cab(tit, nota),
+      el('div', { class: 'aud-par' },
+        tabelaDe(`O que mudou · ${plural(r.lidas, 'cópia', 'cópias')}, de ${br(r.desde)} a ${br(r.ate)}`, linhasE),
+        tabelaDe('O peso nos números de hoje, se valesse a primeira data vista', linhasD)),
+      el('ul', { class: 'concil-notas' },
+        el('li', { text: `Só aparece o que mudou entre duas cópias guardadas: a mudança de antes da primeira (${br(r.desde)}), ou a que mudou e voltou entre duas, não.` }),
+        el('li', { text: 'A primeira data vista é a mais perto da data de inclusão que as cópias têm; a de verdade só o Protheus tem. Se a STJ puder trazer uma data que não muda, a regra pode usar ela.' }),
+        r.falhas ? el('li', { text: `${plural(r.falhas, 'cópia não abriu e ficou', 'cópias não abriram e ficaram')} de fora: a seguinte compara com a última vez em que a OS foi vista.` }) : null,
+        el('li', { text: 'Nada aqui muda os números do painel. As preventivas ficam de fora, como na carteira; os filtros da barra valem, menos a Situação.' })));
+    return caixa;
+  }
   function desenharAuditoria() {
     const raiz = $('#auditoria');
     carregarAuditoria();
@@ -2856,6 +2944,10 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
       { k: 'semAbriu', rot: 'Sem quem abriu (CPF)', casa: (o) => !o.abertaPor,
         txt: !OS_TUDO.some((o) => o.abertaPor) ? 'Nenhuma OS tem o CPF de quem abriu: a STJ desta atualização veio sem a coluna Usr Inclusao (ou com um nome que o painel não reconheceu). Exporte a STJ com essa coluna e atualize.'
           : 'A base histórica (antes de 2026) não tem essa coluna; nas OS de 2026 em diante, é o que o export não trouxe.' }];
+    // (21/12/2026) contada a Dt. Original (o cartão abaixo), as OS com ela mudada viram um ponto: a lista lá embaixo mostra
+    const dto = V.aud.dto;
+    if (dto.estado === 'pronto') PONTOS.push({ k: 'dtorig', rot: 'Dt. Original mudada', casa: (o) => !!IND.primeiraAbertura(dto.r, o),
+      txt: `A abertura de hoje não é a primeira vista nas cópias guardadas (desde ${br(dto.r.desde)}): o Protheus a mudou. A idade e as OS novas do período usam a de hoje.` });
     const conta = Object.fromEntries(PONTOS.map((q) => [q.k, q.sem ? null : todas.filter(q.casa).length]));
     const verPonto = (k) => { (V.cart.aud || (V.cart.aud = { lim: 100 })).g = k; V.rolar = 'aud-lista'; desenhar(); };
     const atencao = el('article', { class: 'cartao c12', id: 'aud-atencao', 'data-imagem': true },
@@ -2908,7 +3000,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
         el('p', { class: 'nota', text: 'Estes bens têm OS na STJ, mas não estão na lista de frotas do PCM: as OS deles não entram no painel.' })) : null);
     const lista = el('article', { class: 'cartao c12', id: 'aud-lista' });
     raiz.replaceChildren(el('div', { class: 'grade' }, cartaoConferencia(mv, sel, sel.ate >= D.base ? todas.filter((o) => IND.abreDepois(o, D.base)).length : 0),
-      conferir, funil, porFil, atencao, comparar, historico, lista));
+      conferir, funil, porFil, atencao, cartaoDtOrig(todas, sel, cab, verPonto), comparar, historico, lista));
     if (filiais) {
       tabela(tFil, { id: 'aud-fil', linhas: filiais.map(([f, x]) => ({ f, ...x, saidas: x.repetidas + x.semFim + x.antesDe + (x.semNumero || 0), painel: x.corretivas + x.preventivas })), padrao: { k: 'linhas', dir: 'desc' },
         cols: [{ k: 'f', rot: 'Filial' }, { k: 'linhas', rot: 'Linhas da STJ', num: true }, { k: 'fora', rot: 'Bens fora da lista', num: true }, { k: 'canceladas', rot: 'Canceladas', num: true },

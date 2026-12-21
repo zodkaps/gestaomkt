@@ -78,7 +78,9 @@ as inspeções de frota (suspensas: ficam como estão).
 1. **Confiabilidade, sem mudar regra** — feita (21/12/2026).
 2. **A Dt. Original:** contar com o dado real quantas OS têm a data mexida (só
    contagens) e perguntar à TI se a STJ pode trazer uma data de inclusão que
-   não muda. Depois o Mateus decide a regra.
+   não muda. Depois o Mateus decide a regra. A contagem está pronta (21/12/2026:
+   o cartão *A Dt. Original mudada pelo Protheus*, na Auditoria — no painel de
+   OS, abaixo); falta a resposta da TI e a decisão.
 3. **Leitura rápida:** cada gráfico numa aba só; uma palavra só para cada
    coisa; a Programação começando por 4 números, o gráfico semanal e a lista
    por executante; na Carteira, atalhos de um toque (Pendentes, Sem executante,
@@ -1337,6 +1339,27 @@ e preventivas, e **só ele ter acesso**.
   —, com "23/11: regra nova" e o aviso na nota: as colunas de antes e de depois
   não são medidas do mesmo jeito. Só aparece quando o gráfico pega datas dos
   dois lados.
+- **A Dt. Original mudada pelo Protheus** (21/12/2026, a etapa 2 da
+  auditoria): a contagem, na Auditoria. O cartão *A Dt. Original mudada pelo
+  Protheus* tem o botão **Contar nas cópias guardadas**: ele lê as cópias do
+  painel, uma por dia de export (da mais velha até a versão no ar), e segue a
+  Dt. Original de cada corretiva de uma cópia para a outra. Mostra quantas OS
+  têm a Dt. Original de hoje diferente da primeira vista; quantas mudanças, em
+  que momento (ao encerrar a OS, com ela em aberto…) e para que lado (com a
+  mediana do adiamento); e em quantas a data nova era a P. In. Man. de antes. E
+  o peso disso nos números de hoje, se valesse a primeira data vista: das
+  *lançadas depois do serviço*, quantas têm a data mudada e quantas deixariam
+  de ser; das em aberto, quantas teriam mais de 90 dias; das OS novas do
+  período, quantas eram de antes dele. Os filtros da barra valem (menos a
+  Situação). Contada, ela vira um ponto de atenção (*Dt. Original mudada*), e o
+  número abre a lista das OS. **Só conta:** nenhum número do painel muda, e a
+  regra é decisão do Mateus — falta perguntar à TI se a STJ pode trazer uma
+  data de inclusão que não muda. O que ela não vê: a mudança de antes da
+  primeira cópia guardada e a que mudou e voltou entre duas cópias. Da cópia, a
+  conta lê só a abertura, a situação, o fim, o tipo e a P. In. Man. — nunca o
+  CPF de quem abriu —, e baixa uma cópia por vez (pode demorar um pouco). A
+  contagem é feita no navegador de quem abre a Auditoria, com as cópias do
+  bucket: o dado do Protheus não sai de lá.
 
 **As telas da oficina saíram do menu, mas nada foi apagado.** Painel, Hoje,
 Programação, Semana, Resultados e Frota continuam no código, e os lançamentos

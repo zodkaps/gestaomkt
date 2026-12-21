@@ -386,6 +386,113 @@ export function registradoReconstruido(X, H) {
   return r;
 }
 
+// ── a Dt. Original de cópia em cópia (21/12/2026, a etapa 2 da auditoria) ─────────────────────────────────────
+// A Dt. Original da STJ é a "abertura" do painel, e o Protheus a muda: quando a OS programada é reprogramada ou
+// encerrada, ele põe nela a P. In. Man. de antes (o estudo das reprogramações, 02/12/2026). A idade, as OS novas do
+// período e o backlog refeito dependem dela. Aqui só se conta, para o Mateus decidir a regra: as cópias guardadas
+// (uma por dia de export), em ordem; de cada corretiva, a Dt. Original da última vez em que foi vista; e o que mudou.
+// Nenhum número do painel muda com isto. Só aparece o que mudou entre duas cópias: o que mudou antes da primeira, ou
+// mudou e voltou entre duas, não. As preventivas ficam de fora, como na carteira.
+
+/** As corretivas de um pacote, para seguir a Dt. Original: chave → [abertura, situação A/P/F, P. In. Man., fim]. A
+ *  P. In. Man. é null quando o pacote não a traz (os de antes dela). Da linha, só o que a conta usa: a coluna de quem
+ *  abriu (o CPF) nunca é lida. */
+export function retratoDaAbertura(D) {
+  const m = new Map();
+  for (const a of (D && Array.isArray(D.os) ? D.os : [])) {
+    if (a[8] !== "P") m.set(chaveOS(a[1], a[0]), [a[5] || "", a[6], a.length > 19 ? a[19] || "" : null, a[7] || ""]);
+  }
+  return m;
+}
+
+/** O rastro vazio: `visto` (a última linha vista de cada OS), `primeira` (chave → [a primeira Dt. Original vista, o
+ *  dia da cópia]), `mudancas` ([chave, de, para, dia da cópia, momento, virouProg]), as cópias lidas (`desde` a `ate`)
+ *  e as que não abriram (`falhas`). */
+export const novoRastroDaAbertura = () => ({ visto: new Map(), primeira: new Map(), mudancas: [], desde: "", ate: "", lidas: 0, falhas: 0 });
+
+/** Mais uma cópia no rastro: `ret`, o retratoDaAbertura dela; `dia`, o dia do export. A mudança é contra a última vez
+ *  em que a OS foi vista (ela pode faltar numa cópia). `momento`: "encerrou" (em aberto antes, encerrada agora),
+ *  "aberta" (em aberto nas duas: reprogramada ou outra mexida), "fechada" (encerrada nas duas) ou "reabriu".
+ *  `virouProg`: 1 se a Dt. Original nova é a P. In. Man. que a OS tinha antes, 0 se não, null se a cópia de antes não
+ *  trazia a P. In. Man. */
+export function rastrearAbertura(r, ret, dia) {
+  for (const [k, x] of ret) {
+    const v = r.visto.get(k);
+    if (x[0] && !r.primeira.has(k)) r.primeira.set(k, [x[0], dia]);
+    if (v && v[0] && x[0] && v[0] !== x[0]) {
+      const antes = v[1] !== "F", agora = x[1] !== "F";
+      r.mudancas.push([k, v[0], x[0], dia, antes ? (agora ? "aberta" : "encerrou") : agora ? "reabriu" : "fechada",
+        v[2] === null ? null : v[2] === x[0] ? 1 : 0]);
+    }
+    r.visto.set(k, x);
+  }
+  if (!r.desde) r.desde = dia;
+  r.ate = dia;
+  r.lidas++;
+  return r;
+}
+
+/** O rastro de todas as cópias: `copias` em ordem (uma por dia de export; o dia, ou { base }), `baixar(c)` → o pacote
+ *  ({ D } ou o próprio D). A que não baixou fica de fora (`falhas`): a seguinte compara com a última vez em que cada
+ *  OS foi vista. Uma cópia por vez (só o retrato de cada OS fica guardado). `aoAndar(i, n)`: o andamento. */
+export async function aberturasDasCopias(copias, baixar, { aoAndar = () => {} } = {}) {
+  const r = novoRastroDaAbertura();
+  for (let i = 0; i < copias.length; i++) {
+    aoAndar(i + 1, copias.length);
+    let p = null;
+    try { p = await baixar(copias[i]); } catch (e) { p = null; }
+    const D = p && (p.D || (Array.isArray(p.os) ? p : null));
+    if (!D || !Array.isArray(D.os)) { r.falhas++; continue; }
+    rastrearAbertura(r, retratoDaAbertura(D), D.base || (typeof copias[i] === "string" ? copias[i] : copias[i].base) || "");
+  }
+  r.visto = null;
+  return r;
+}
+
+/** A primeira Dt. Original vista da OS `o` (do rastro `r`), se é diferente da de hoje; se não, "". */
+export const primeiraAbertura = (r, o) => { const p = r && r.primeira.get(o.k); return p && o.abertura && p[0] !== o.abertura ? p[0] : ""; };
+
+/**
+ * O resumo da Dt. Original mudada, para as OS de hoje (`lista`: as do painel, com os filtros — k, sit, abertura, fim,
+ * dias) e o período da barra (`de`, `ate`, `base`):
+ *   as mudanças vistas nas cópias (das OS da lista): quantas OS, quantas mudanças, em que momento, para que lado (e a
+ *   mediana dos dias, das para depois) e quantas viraram a P. In. Man. de antes (das que dá para saber);
+ *   `mexidas`: as OS com a Dt. Original de hoje diferente da primeira vista;
+ *   o peso nos números de hoje, se valesse a primeira Dt. Original vista: das lançadas depois do serviço (o fim antes
+ *   da abertura), as mexidas e as que deixariam de ser; das em aberto, as mexidas e quantas teriam mais de 90 dias
+ *   (com a mesma conta da idade do painel, o `dias`); das OS novas do período, as que eram de antes dele.
+ */
+export function resumoDasAberturas(r, lista, { de, ate, base }) {
+  const hoje = new Set(lista.map((o) => o.k));
+  const x = { os: new Set(), mudancas: 0, encerrou: 0, aberta: 0, fechada: 0, reabriu: 0, depois: 0, antes: 0, diasDepois: null, comProg: 0, virouProg: 0,
+    mexidas: new Set(), lancDepois: 0, lancDepoisMexidas: new Set(), deixariam: new Set(), abertasMexidas: new Set(), mais90: 0, mais90Primeira: 0,
+    novas: 0, novasDeAntes: new Set() };
+  const dd = [];
+  for (const [k, d0, d1, , momento, vp] of r.mudancas) {
+    if (!hoje.has(k)) continue;
+    x.os.add(k); x.mudancas++; x[momento]++;
+    if (d1 > d0) { x.depois++; dd.push(Math.round((t(d1) - t(d0)) / DIA)); } else x.antes++;
+    if (vp !== null) { x.comProg++; x.virouProg += vp; }
+  }
+  x.diasDepois = mediana(dd);
+  const fimP = ate < base ? ate : base;
+  for (const o of lista) {
+    const prim = primeiraAbertura(r, o);
+    if (prim) x.mexidas.add(o.k);
+    if (o.sit === "F" && o.fim && o.abertura && o.fim < o.abertura) {
+      x.lancDepois++;
+      if (prim) { x.lancDepoisMexidas.add(o.k); if (o.fim >= prim) x.deixariam.add(o.k); }
+    }
+    if (o.sit !== "F" && o.dias != null) {
+      if (prim) x.abertasMexidas.add(o.k);
+      if (o.dias > 90) x.mais90++;
+      if (o.dias + (prim ? Math.round((t(o.abertura) - t(prim)) / DIA) : 0) > 90) x.mais90Primeira++;
+    }
+    if (o.abertura && o.abertura >= de && o.abertura <= fimP) { x.novas++; if (prim && prim < de) x.novasDeAntes.add(o.k); }
+  }
+  return x;
+}
+
 // ── a aderência semanal pelo plano de segunda (19/11/2026, pedido do Mateus) ───────────────────────────
 // O plano da semana é o que estava no painel na segunda-feira: as OS com a data programada (P. In. Man.) na semana
 // e executante (alguém da equipe ou terceiro na STL), na cópia publicada na segunda. O que passou a ter a data na

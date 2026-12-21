@@ -2001,6 +2001,54 @@ titulo("os/indicadores.js — entrada pela abertura, saída pelo fim, e a conta 
     [rr.encerradasNoDia.map((o) => o.os), rr.encerradasAntes.map((o) => o.os), rr.sumiram.map((o) => o.os).sort(), rr.reabertas.map((o) => o.os), rr.incluidasAntes.map((o) => o.os)],
     [["10"], ["9"], ["2", "5"], ["3"], ["7"]]);
   igual("e a soma fecha: 6 − 4 + 2 = 4", [rr.registrado - rr.saiu + rr.entrou], [rr.reconstruido]);
+  // (21/12/2026, a etapa 2 da auditoria) a Dt. Original de cópia em cópia: a linha inteira (23 colunas: a P. In. Man. na
+  // 19 e quem abriu na 20, que a conta não lê); a cópia velha (C0) vem sem a P. In. Man., como as de antes dela
+  {
+    const Lc = (os, ab, sit, fim = "", prog = "", tipo = "C") => { const a = [os, "010101", "F-1", 0, "SERVICO", ab, sit, fim, tipo];
+      while (a.length < 23) a.push(""); a[19] = prog; a[20] = "ABRIU-TESTE"; return a; };
+    const C0 = { base: "2026-10-28", os: [["3", "010101", "F-1", 0, "SERVICO", "2026-09-08", "F", "2026-09-15"]] };
+    const C1 = { base: "2026-11-01", os: [Lc("1", "2026-10-01", "A", "", "2026-10-20"), Lc("2", "2026-10-05", "A", "", "2026-10-05"), Lc("3", "2026-09-10", "F", "2026-09-15"),
+      Lc("4", "2026-10-10", "P"), Lc("5", "2026-08-01", "A", "", "2026-08-01"), Lc("7", "2026-10-01", "A", "", "", "P")] };
+    const C2 = { base: "2026-11-05", os: [Lc("1", "2026-10-20", "F", "2026-11-04"), Lc("2", "2026-10-07", "A", "", "2026-10-07"), Lc("3", "2026-09-12", "F", "2026-09-15"),
+      Lc("4", "2026-10-10", "P"), Lc("7", "2026-10-09", "A", "", "", "P"), Lc("8", "2026-10-01", "A", "", "2026-10-30"), Lc("10", "2026-08-05", "A", "", "2026-08-20")] };
+    const C3 = { base: "2026-11-10", os: [Lc("1", "2026-10-20", "F", "2026-11-04"), Lc("2", "2026-10-01", "A", "", "2026-10-01"), Lc("3", "2026-09-12", "F", "2026-09-15"),
+      Lc("4", "2026-10-10", "P"), Lc("5", "2026-08-03", "A"), Lc("6", "2026-11-08", "A"), Lc("8", "2026-10-30", "F", "2026-10-15"), Lc("9", "2026-10-20", "F", "2026-10-10"),
+      Lc("10", "2026-08-20", "A", "", "2026-08-20")] };
+    const ret1 = IND.retratoDaAbertura(C1);
+    ok("o retrato da Dt. Original: só as corretivas (a preventiva 7 fica fora) e nada da coluna de quem abriu",
+      ret1.size === 5 && !ret1.has(IND.chaveOS("010101", "7")) && !JSON.stringify([...ret1.values()]).includes("ABRIU-TESTE") &&
+      IND.retratoDaAbertura(C0).get(IND.chaveOS("010101", "3"))[2] === null);
+    const copias = ["2026-10-28", "2026-11-01", "2026-11-05", "2026-11-07", "2026-11-10"], pac = { "2026-10-28": C0, "2026-11-01": { D: C1 }, "2026-11-05": { D: C2 }, "2026-11-10": C3 };
+    const andou = [];
+    const r = await IND.aberturasDasCopias(copias, async (d) => { if (!pac[d]) throw new Error("não abriu"); return pac[d]; }, { aoAndar: (i, n) => andou.push(`${i}/${n}`) });
+    const m = (k) => IND.chaveOS("010101", k);
+    igual("de cópia em cópia: 4 lidas (de 28/10 a 10/11), a de 07/11 não abriu e fica de fora; o andamento passa por todas",
+      [r.lidas, r.falhas, r.desde, r.ate, andou.join(" "), r.visto], [4, 1, "2026-10-28", "2026-11-10", "1/5 2/5 3/5 4/5 5/5", null]);
+    igual("as mudanças, contra a última vez em que a OS foi vista: a 3 (encerrada) duas vezes; a 1 e a 8 ao encerrar, a Dt. Original virando a P. In. Man. de antes; a 2 para depois e para antes; a 5 sumiu numa cópia e voltou mudada; a 10 reprogramada em aberto",
+      r.mudancas,
+      [[m("3"), "2026-09-08", "2026-09-10", "2026-11-01", "fechada", null],
+        [m("1"), "2026-10-01", "2026-10-20", "2026-11-05", "encerrou", 1], [m("2"), "2026-10-05", "2026-10-07", "2026-11-05", "aberta", 0], [m("3"), "2026-09-10", "2026-09-12", "2026-11-05", "fechada", 0],
+        [m("2"), "2026-10-07", "2026-10-01", "2026-11-10", "aberta", 0], [m("5"), "2026-08-01", "2026-08-03", "2026-11-10", "aberta", 0], [m("8"), "2026-10-01", "2026-10-30", "2026-11-10", "encerrou", 1],
+        [m("10"), "2026-08-05", "2026-08-20", "2026-11-10", "aberta", 1]]);
+    igual("a primeira Dt. Original vista e o dia da cópia (a preventiva não entra)", [r.primeira.get(m("3")), r.primeira.get(m("2")), r.primeira.get(m("6")), r.primeira.has(m("7"))],
+      [["2026-09-08", "2026-10-28"], ["2026-10-05", "2026-11-01"], ["2026-11-08", "2026-11-10"], false]);
+    // as OS de hoje (a cópia de 10/11), como o painel as monta: o `dias` das em aberto é a idade até o export
+    const hojeL = [["1", "F", "2026-10-20", "2026-11-04"], ["2", "A", "2026-10-01", "", 40], ["3", "F", "2026-09-12", "2026-09-15"], ["4", "P", "2026-10-10", "", 31], ["5", "A", "2026-08-03", "", 99],
+      ["6", "A", "2026-11-08", "", 2], ["8", "F", "2026-10-30", "2026-10-15"], ["9", "F", "2026-10-20", "2026-10-10"], ["10", "A", "2026-08-20", "", 82]]
+      .map(([os, sit, abertura, fim, dias = null]) => ({ k: m(os), os, sit, abertura, fim, dias }));
+    ok("a primeira Dt. Original da OS, se é diferente da de hoje", IND.primeiraAbertura(r, hojeL[1]) === "2026-10-05" && IND.primeiraAbertura(r, hojeL[3]) === "" &&
+      IND.primeiraAbertura(null, hojeL[1]) === "");
+    const x = IND.resumoDasAberturas(r, hojeL, { de: "2026-10-15", ate: "2026-10-31", base: "2026-11-10" });
+    igual("o resumo: 6 OS, 8 mudanças (2 ao encerrar, 4 em aberto, 2 depois de encerrada); 7 para depois (mediana de 2 dias) e 1 para antes; 3 de 7 viraram a P. In. Man. de antes",
+      [x.os.size, x.mudancas, x.encerrou, x.aberta, x.fechada, x.reabriu, x.depois, x.antes, x.diasDepois, x.virouProg, x.comProg], [6, 8, 2, 4, 2, 0, 7, 1, 2, 3, 7]);
+    igual("hoje, com a Dt. Original diferente da primeira vista: 1, 2, 3, 5, 8 e 10 (a 4 não mudou; a 6 e a 9 só apareceram na última)",
+      [...x.mexidas].sort(), ["1", "2", "3", "5", "8", "10"].map(m).sort());
+    igual("o peso: 2 lançadas depois do serviço, 1 com a data mudada (a 8), e ela deixaria de ser; 3 em aberto mudadas; mais de 90 dias: 1 hoje, 2 com a primeira data (a 10 passa)",
+      [x.lancDepois, x.lancDepoisMexidas.size, x.deixariam.size, x.abertasMexidas.size, x.mais90, x.mais90Primeira], [2, 1, 1, 3, 1, 2]);
+    igual("as OS novas de 15/10 a 31/10 (pela Dt. Original de hoje): 3; com a primeira data vista, 2 eram de antes do período (a 1 e a 8)",
+      [x.novas, [...x.novasDeAntes].sort()], [3, [m("1"), m("8")].sort()]);
+    igual("com os filtros (só a 2 e a 4 na tela): só as mudanças delas contam", (({ os, mudancas }) => [os.size, mudancas])(IND.resumoDasAberturas(r, [hojeL[1], hojeL[3]], { de: "2026-10-15", ate: "2026-10-31", base: "2026-11-10" })), [1, 2]);
+  }
   // a comparação com o período anterior: a semana nos mesmos dias, o mês nos mesmos dias (até o fim dele)
   const ant = (x) => (({ desde, ate }) => [desde, ate])(IND.anterior(x));
   igual("a semana de agora (até quarta, o dia do export) compara com segunda a quarta da semana anterior",
