@@ -163,9 +163,10 @@ nem a equipe, e no site o menu só tem a OS Makro. Regras:
   contas dele continuam no código, e o que segue vale para quando voltar.
 - **Uma régua só para a programação** (21/12/2026, a auditoria, aprovado pelo
   Mateus): o % de programação à vista é executadas ÷ programadas (`exec` do
-  `progFin`, a conta da aderência), em toda aba. O gráfico da Visão geral é o
-  mesmo da Programação (`grafExec`: programadas × executadas, o período em curso
-  sem %); as encerradas no Protheus (Término = Sim) são o detalhe — a nota, a
+  `progFin`, a conta da aderência), em toda aba. O gráfico programadas ×
+  executadas (`grafExec`, o período em curso sem %) mora só na Programação desde
+  a etapa 3 (a cópia do "Mais análises" da Visão geral saiu); as encerradas no
+  Protheus (Término = Sim) são o detalhe — a nota, a
   Conclusão e o "Programadas e encerradas" do "Mais análises" da Programação.
   Gráfico novo de programação usa o `grafExec`. Comparação com o período
   anterior é pela mesma conta dos dois lados (as encerradas da Programação: o
@@ -438,7 +439,34 @@ Mudou arquivo em `js/`? Acrescentar em `sw.js` (lista e versão) — o
   Programação, programei/executei/pendente/% (`IND.progFin`); o Avanço, a conta
   do backlog (`IND.movimento`); a Visão geral, a carteira de agora; os
   Indicadores, só o que nenhuma outra aba mostra. Número novo vai para a aba
-  dele, não para três.
+  dele, não para três. **Cada gráfico numa aba só** (21/12/2026, a etapa 3 da
+  auditoria, aprovada pelo Mateus): a *Evolução do backlog* e as *Novas e
+  encerradas* moram na Visão geral, o *Programadas × executadas* na Programação,
+  o *Backlog por frota* (`#fr-backlog`) na Frotas; o saldo vem embaixo das
+  colunas das *Novas e encerradas* (o gráfico do saldo saiu); a aderência dos
+  Indicadores (`#c-ader`) fica no "Mais análises" da Desempenho. Gráfico que já
+  existe em outra aba não ganha cópia (nem no `REL`, o PDF): leva até a aba dele.
+- **Uma palavra só para cada coisa** (21/12/2026, a etapa 3): *encerrada*
+  (Término = Sim; nunca finalizada, fechada ou baixada), *aberta* (nunca "para
+  fechar"), *não liberada* (a situação Pendente do Protheus; nunca "aguardando
+  liberação"), *nova* (aberta no período; nunca "entraram"). *Executada* e
+  *pendente* só na Programação (*não executada* com o período passado). Com
+  número, `plural(n, 'não liberada', 'não liberadas')`. Ficam como são: a
+  "semana fechada" (a semana), o "pendente" das Tratativas (o pedido) e a
+  comparação de duas atualizações da Auditoria (o que entrou e saiu do export).
+  Texto novo, PDF, CSV e Resumo seguem elas; identificador e classe de CSS não
+  mudam.
+- **A Programação começa pelos números** (21/12/2026, a etapa 3, aprovada pelo
+  Mateus; desfaz a ordem de 19/11/2026): `#pg-topo` (os 4 números, com a barra
+  e as notas), `#pg-seq` (o gráfico semana a semana), `#pg-exec` (o *Por
+  executante*, fora do "Mais análises"), `#pg-prox`, as reprogramações e a lista
+  (o plano de segunda, desligado, continua antes de tudo). O `REL` segue a ordem.
+- **O Enviar só quando há o que mandar** (21/12/2026, a etapa 3;
+  `prepararImagem` e `oQueMandar` em `painel.js`): gráfico (`.graf svg`), número
+  (`.kpi`) ou números guardados (`data-dados`); sem nada, o botão fica escondido
+  (abria um menu vazio). O `desenhar` passa por todos os cartões no fim: o
+  cartão do molde fica, e o botão some e volta com o gráfico dele. Cartão novo
+  com Enviar põe o conteúdo num desses três.
 - CSV sai por `celulaCSV` (`js/texto.js`), que não deixa célula virar fórmula.
 - Número escrito sobre o gráfico de linha leva `halo: true` no `txt` (o contorno da cor
   do fundo; 03/12/2026): a linha não risca o texto. Título de coluna das tabelas de

@@ -57,9 +57,14 @@ mês.
    comparado com uma conta diferente no período anterior; a conta interna dos
    indicadores ainda com a aderência antiga — **resolvidos na etapa 1** (no
    painel de OS, abaixo: *Uma régua só para a programação*).
-3. A conferir: no comparativo do Desempenho, as novas e as encerradas entram
-   com OS sem abertura ou sem fim, que o Avanço deixa de fora (o "início +
-   novas − encerradas" pode não dar o "fim").
+3. No comparativo do Desempenho, as encerradas contam a OS sem Dt. Original
+   (com o fim no período), que o Avanço deixa de fora (o "início + novas −
+   encerradas" pode não dar o "fim"). **Conferido na etapa 3:** a diferença é só
+   essa — a encerrada sem data de fim o painel nem recebe (fica de fora na
+   montagem, *Do Protheus ao painel*) — e do tamanho das OS sem Dt. Original
+   encerradas no período (estão no ponto *Sem data de abertura* da Auditoria;
+   nos dados de teste, nenhuma). A conta não mudou: mexer nela é decisão do
+   Mateus.
 
 **A leitura.** O painel tem 8 botões, 14 filtros e uns 35 cartões; três
 gráficos aparecem em duas abas (*Evolução do backlog*, o de programação e
@@ -81,10 +86,12 @@ as inspeções de frota (suspensas: ficam como estão).
    não muda. Depois o Mateus decide a regra. A contagem está pronta (21/12/2026:
    o cartão *A Dt. Original mudada pelo Protheus*, na Auditoria — no painel de
    OS, abaixo); falta a resposta da TI e a decisão.
-3. **Leitura rápida:** cada gráfico numa aba só; uma palavra só para cada
-   coisa; a Programação começando por 4 números, o gráfico semanal e a lista
-   por executante; na Carteira, atalhos de um toque (Pendentes, Sem executante,
-   Não liberadas, Mais de 90 dias).
+3. **Leitura rápida** — feita (21/12/2026): cada gráfico numa aba só; uma
+   palavra só para cada coisa; a Programação começando pelos 4 números, o
+   gráfico semanal e o *Por executante*; os atalhos de um toque da Carteira já
+   existiam (o de "aguardando liberação" virou *não liberadas*); e o Enviar só
+   quando o cartão tem o que mandar (no painel de OS, abaixo: *Leitura
+   rápida*).
 4. **A programação da manutenção:** uma lista "a programar" (liberadas sem data
    ou sem executante) e a carga da próxima semana por executante, para decidir
    no Protheus.
@@ -1360,6 +1367,44 @@ e preventivas, e **só ele ter acesso**.
   CPF de quem abriu —, e baixa uma cópia por vez (pode demorar um pouco). A
   contagem é feita no navegador de quem abre a Auditoria, com as cópias do
   bucket: o dado do Protheus não sai de lá.
+- **Leitura rápida** (21/12/2026, a etapa 3 da auditoria, aprovada pelo
+  Mateus). Nenhuma conta, regra ou número mudou — só o que aparece e onde:
+  - **Cada gráfico numa aba só.** Saíram as cópias: do *Mais análises* da
+    Visão geral, o *Programadas × executadas* (fica na Programação) e o
+    *Backlog por frota* (fica na Frotas); da Desempenho, a *Evolução do
+    backlog* e as *Novas e encerradas* (ficam na Visão geral) e o *Saldo da
+    carteira* (o saldo já vem embaixo de cada coluna das *Novas e
+    encerradas*). O gráfico da aderência dos Indicadores foi para o *Mais
+    análises* da Desempenho (no mês ele soma as semanas; a conta semana a
+    semana está na Programação). O PDF dos gestores perdeu as mesmas cópias.
+    O cartão do Avanço que separa as encerradas do backlog inicial e as das
+    novas (o total do período) não é cópia e ficou, com o nome *Novas e
+    encerradas no período*, para não repetir o da Visão geral.
+  - **Uma palavra só para cada coisa**, na tela, no PDF, no Resumo e nas
+    planilhas: *encerrada* (Término = Sim; no lugar de finalizada, fechada e
+    baixada), *aberta* (no lugar de "para fechar"), *não liberada* (a situação
+    Pendente do Protheus; no lugar de "aguardando liberação" e "pendente de
+    liberação") e *nova* (aberta no período; no lugar de "entraram" e
+    "entrada"). *Executada* e *pendente* ficam só na Programação, e *não
+    executada* quando o período já passou. Ficaram como eram: a "semana
+    fechada" (é a semana, não a OS), o "pendente" das Tratativas (é o pedido) e
+    a comparação de duas atualizações da Auditoria (lá é o que entrou e saiu do
+    export).
+  - **A Programação começa pelos números:** os 4 números (com a barra e as
+    notas), o gráfico semana a semana, o *Por executante* (saiu do *Mais
+    análises*), a próxima semana, as reprogramações e a lista. Desfaz a ordem
+    de 19/11/2026, que punha o gráfico no alto. O PDF segue a ordem nova.
+  - **O Enviar só quando há o que mandar:** na *Conferência do backlog*, na
+    próxima semana sem nada programado e em cartões da Auditoria ele abria um
+    menu vazio. Agora só aparece com gráfico, números ou tabela no cartão — e
+    some e volta com o filtro, se o gráfico some e volta.
+  - Os atalhos da Carteira (abertas, não liberadas, sem executante, há mais de
+    30, 60 ou 90 dias, encerradas no período) já existiam desde 13/11; só o
+    nome do "aguardando liberação" mudou.
+  - Achado, para o Mateus decidir: no **Resumo do dia** (o texto do grupo e a
+    imagem do celular), o "%" da programação ainda é *já encerradas ÷
+    programadas*, e não a régua das abas (*executadas ÷ programadas*). Só a
+    palavra mudou ("já fechadas" → "já encerradas"); a conta é a de antes.
 
 **As telas da oficina saíram do menu, mas nada foi apagado.** Painel, Hoje,
 Programação, Semana, Resultados e Frota continuam no código, e os lançamentos

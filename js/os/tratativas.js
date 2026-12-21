@@ -102,6 +102,6 @@ export function noProtheus(t, o, cancelada = false) {
   // (03/12/2026) a data que programa a OS, como a coluna e a ficha (IND.dataProgramadaDe): a da STJ ou, sem ela, a
   // previsão da STL — antes a OS programada só pela STL aparecia "aberta", sem data
   const dp = dataProgramadaDe(o);
-  return { txt: (o.sit === 'P' ? 'aberta, aguardando liberação' : 'aberta') + (dp.data ? ' · programada para ' + dm(dp.data) + (dp.daSTL ? ' (STL)' : '') : ''), feito: false };
+  return { txt: (o.sit === 'P' ? 'aberta, não liberada' : 'aberta') + (dp.data ? ' · programada para ' + dm(dp.data) + (dp.daSTL ? ' (STL)' : '') : ''), feito: false };
 }
 const dm = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '');

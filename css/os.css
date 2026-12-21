@@ -1204,9 +1204,6 @@ table.img-tabela td { padding: 8px; }
   .entra .graf svg g.col > path { transform-box: view-box; transform-origin: 0 var(--base, 100%); animation: os-cresce-y .4s var(--mola) both;
     animation-delay: calc(var(--da, 0ms) + var(--d, 0ms) + 60ms); }
   .entra .graf svg.horiz g.col > path { transform-origin: var(--base, 0) 0; animation-name: os-cresce-x; }
-  .entra .graf svg g.col > rect.bs-pos, .entra .graf svg g.col > rect.bs-neg { transform-box: fill-box; transform-origin: 50% 100%;
-    animation: os-cresce-y .4s var(--mola) both; animation-delay: calc(var(--da, 0ms) + var(--d, 0ms) + 60ms); }
-  .entra .graf svg g.col > rect.bs-neg { transform-origin: 50% 0; }
   .entra .graf svg g.col > text { animation: os-aparece .25s ease-out both; animation-delay: calc(var(--da, 0ms) + var(--d, 0ms) + 220ms); }
   /* a linha se desenha da esquerda para a direita; a área embaixo dela aparece junto */
   .entra .graf svg path.linha { animation: os-desenha .6s cubic-bezier(.45, 0, .2, 1) backwards; animation-delay: calc(var(--da, 0ms) + 60ms); }

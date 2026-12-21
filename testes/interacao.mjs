@@ -2620,7 +2620,7 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   await mt.waitForFunction(() => !document.querySelector(".os-host").shadowRoot.querySelector("#os-importar .imp-acoes .botao.prim").disabled, null, { timeout: 30000 });
   const res = (await mt.innerText(".imp-resumo")).replace(/\s+/g, " ");
   ok("as frotas do PCM na atualização: 2, da base histórica", (await mt.textContent(".imp-frotas-info")) === "2 frotas (da base histórica)", await mt.textContent(".imp-frotas-info"));
-  ok("com a STJ desde janeiro, a STL e a base histórica: o resumo antes de gravar", /2 abertas · 1 liberadas, 1 aguardando/.test(res) && /5 OS em 2 frotas/.test(res), res);
+  ok("com a STJ desde janeiro, a STL e a base histórica: o resumo antes de gravar", /2 abertas · 1 liberada, 1 não liberada/.test(res) && /5 OS em 2 frotas/.test(res), res);
   await mt.click('button:has-text("Publicar no painel")');
   await mt.waitForSelector("#kpis .kpi", { timeout: 30000 });
   await mt.waitForTimeout(600);
@@ -2644,7 +2644,7 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   const maisDepois = { bt: await mt.textContent("#geral .mais-bt"), exp: await mt.getAttribute("#geral .mais-bt", "aria-expanded"), cats: await mt.isVisible("#c-cats"),
     larg: await mt.$eval("#g-cats svg", (s) => Math.round(s.getBoundingClientRect().width)).catch(() => 0) };
   ok("o secundário da Visão geral fica em 'Mais análises' fechado, e um clique mostra (os gráficos com a largura certa)",
-    /^Mais análises \(5\)/.test(maisAntes.bt) && maisAntes.exp === "false" && !maisAntes.cats &&
+    /^Mais análises \(3\)/.test(maisAntes.bt) && maisAntes.exp === "false" && !maisAntes.cats &&
     /^Menos análises/.test(maisDepois.bt) && maisDepois.exp === "true" && maisDepois.cats && maisDepois.larg > 200, JSON.stringify([maisAntes, maisDepois]));
   await mt.click("#geral .mais-bt");
   await mt.waitForTimeout(150);
@@ -2751,8 +2751,14 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   // (25/11/2026, pedido do Mateus) as preventivas são sistemáticas: o índice de preventiva e a rosca corretiva × preventiva saíram
   ok("as preventivas fora dos Indicadores: sem o índice de preventiva (nem no comparativo) e sem a rosca corretiva × preventiva",
     ind.length > 0 && !ind.some((x) => /preventiva/i.test(x)) && !comp.some((x) => /preventiva/i.test(x)) && !(await mt.$("#c-tipo")) && !!(await mt.$("#c-sit")), ind.join(" | "));
-  const grafs = await Promise.all(["#g-ind-backlog svg", "#g-ind-ne svg", "#g-ind-saldo svg", "#g-ind-taxa svg"].map((x) => mt.$$(x).then((l) => l.length)));
-  ok("e os gráficos da evolução: o backlog com a tendência, novas × encerradas, o saldo e encerradas ÷ novas", grafs.every((n) => n === 1), grafs.join(","));
+  // (21/12/2026, a etapa 3: cada gráfico numa aba só) a evolução do backlog, as novas e encerradas e o saldo eram cópias
+  // dos da Visão geral e saíram; o gráfico da aderência (o % do gráfico da Programação) foi para o Mais análises
+  const grafs = await Promise.all(["#g-tempo svg", "#g-ind-taxa svg", "#g-ader svg"].map((x) => mt.$$(x).then((l) => l.length)));
+  const copiasInd = await Promise.all(["#c-ind-backlog", "#c-ind-ne", "#c-ind-saldo"].map((x) => mt.$(x)));
+  const aderNoMais = !!(await mt.$('#avanco .mais-analises[data-mais="avanco"] .mais-corpo > #c-ader'));
+  const tempoAVista = !!(await mt.$("#avanco > .grade > #c-tempo.c12"));
+  ok("e os gráficos: o tempo para encerrar à vista, na largura toda; a aderência e as encerradas ÷ novas no Mais análises; sem as cópias da Visão geral",
+    grafs.every((n) => n === 1) && copiasInd.every((x) => !x) && aderNoMais && tempoAVista, JSON.stringify({ grafs, aderNoMais, tempoAVista }));
   const regraVisivel = () => mt.isVisible("#c-ind-kpis .kpi.ind .regra >> nth=0");
   const semRegra = !(await regraVisivel());
   await mt.click('#c-ind-kpis button:has-text("Como é calculado")');
@@ -2773,7 +2779,7 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
     const raiz = document.querySelector(".os-host").shadowRoot;
     const c = [...raiz.querySelectorAll("#frotas .cartao")].find((x) => x.querySelector("h2")?.textContent === "Idade da carteira por frota");
     return c ? { ordem: [...raiz.querySelectorAll("#frotas .cartao h2")].map((h) => h.textContent), leg: [...c.querySelectorAll(".legenda span")].map((s) => s.textContent),
-      nota: c.querySelector(".nota")?.textContent || "", barras: c.querySelectorAll(".graf svg g.col").length, enviar: !!c.querySelector(".baixar") } : null;
+      nota: c.querySelector(".nota")?.textContent || "", barras: c.querySelectorAll(".graf svg g.col").length, enviar: !!c.querySelector(".env:not([hidden]) .baixar") } : null;
   });
   ok("Frotas: a idade da carteira por frota entre o backlog por frota e os números, com as faixas da mais antiga à mais nova e o Enviar",
     !!idadeFrota && idadeFrota.ordem.slice(0, 3).join("|") === "Backlog por frota|Idade da carteira por frota|Os números de cada frota" &&
@@ -2806,7 +2812,7 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   await mt.click("#detalhe .mostrar-cpf");
   ok("e o \"mostrar\" põe o CPF inteiro", (await mt.innerText("#detalhe")).includes("000.000.001-91"));
   ok("na ordem da ficha: abertura, liberação ou fim, idade, quem fecha", caixaOS.fatos.slice(0, 4).join("|") === "Aberta em|Liberada em|Aberta há|Quem fecha" ||
-    caixaOS.fatos.slice(0, 4).join("|") === "Aberta em|Finalizada em|Levou|Quem fecha", caixaOS.fatos.join("|"));
+    caixaOS.fatos.slice(0, 4).join("|") === "Aberta em|Encerrada em|Levou|Quem fecha", caixaOS.fatos.join("|"));
   ok("com o essencial em quadros (idade, abertura, previsão, quem fecha) e o resto recolhido",
     ["Aberta em", "Prevista para", "Quem fecha"].every((x) => caixaOS.fatos.includes(x)) && caixaOS.fatos.some((x) => x === "Aberta há" || x === "Levou") &&
     caixaOS.mais && !caixaOS.aberto, JSON.stringify(caixaOS.fatos));
@@ -2854,26 +2860,21 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   } else ok("o Mais só aparece quando falta lugar (aqui, coube tudo)", await mt.evaluate(() => document.querySelector(".os-host").shadowRoot.querySelector("#aba-mais").hidden));
   await irAba(mt, "carteira");
   await mt.waitForTimeout(200);
-  // programadas × finalizadas (10/11/2026): em novembro (dados de 05/11), a 100001 — programada pela previsão da STL para
-  // 04/11 (19/11/2026: a data da STJ ou da STL) —, e a 100003 (programada para 25/10, o dia da abertura) finalizada em 03/11
-  // conta como finalizada de fora da programação
+  // (21/12/2026, a etapa 3 da auditoria: cada gráfico numa aba só) as programadas × executadas e o backlog por frota
+  // saíram do "Mais análises" da Visão geral: eram os mesmos da Programação e da aba Frotas. A programação do período fica
+  // na linha do resumo — em novembro (dados de 05/11), a 100001, programada pela previsão da STL para 04/11
   await irAba(mt, "geral");
   await periodoPronto("Mês atual");
-  const notaPF = await mt.textContent("#nota-progfin");
-  // (21/12/2026, a auditoria: uma régua só) o gráfico da Visão geral é o das programadas × executadas, como a frase do
-  // resumo e a Programação; as encerradas ficam como detalhe na nota
-  ok("Visão geral: as programadas e as executadas no período da barra (o mês), e as encerradas como detalhe",
-    notaPF.startsWith("Mês atual") && notaPF.includes(": 1 programada · 0 executadas (0%)") && notaPF.includes("1 encerrada no período (1 extra programação)"), notaPF);
+  const linhaMes = (await mt.textContent("#resumo-prog")).replace(/\s+/g, " ");
+  ok("Visão geral: sem as cópias (programadas × executadas e backlog por frota), com o resto do Mais análises, e a programação do mês na linha do resumo",
+    !(await mt.$("#c-progfin")) && !(await mt.$("#c-frotas")) && !!(await mt.$("#c-quem")) && !!(await mt.$("#c-comp")) && !!(await mt.$("#c-cats")) &&
+    /Mês atual · [^:]*: 1 programada · 0 executadas \(0%\) · 1 pendente/.test(linhaMes), linhaMes);
   const rotulosDe = (sel) => mt.$$eval(`${sel} svg g.col`, (gs) => gs.map((g) => [...g.querySelectorAll("text")].slice(-2).map((x) => x.textContent).join(" ")));
-  const rotGeral = await rotulosDe("#g-progfin");
-  ok("Visão geral: o gráfico é o das programadas × executadas, com a legenda dele",
-    (await mt.textContent("#c-progfin h2")) === "Programadas × executadas" && (await mt.textContent("#leg-progfin")).includes("Executadas") && rotGeral.length > 0,
-    rotGeral.join(" | "));
   await irAba(mt, "programacao");
   await mt.waitForTimeout(300);
   const rotProg = await rotulosDe("#pg-seq");
-  ok("e o que vai embaixo de cada coluna é o mesmo do gráfico da Programação (a mesma régua)", rotProg.join("|") === rotGeral.join("|"),
-    rotGeral.join(" | ") + " × " + rotProg.join(" | "));
+  ok("e o gráfico das programadas × executadas fica na Programação, com o % de cada período embaixo",
+    (await mt.textContent("#pg-seq h2")).startsWith("Programadas × executadas") && rotProg.length > 0, rotProg.join(" | "));
   // (13/11/2026) a lista das OS começa fechada: abre pelo clique num número, na barra ou no "Ver a lista das OS"
   ok("Programação: a lista das OS começa fechada, com o botão para abrir", !(await mt.isVisible("#pg-lista")) &&
     (await mt.textContent('#programacao [data-mais="pg-lista"] > .mais-bt')).includes("Ver a lista das OS"));
@@ -2905,7 +2906,7 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   const botoesPg = await mt.$$eval("#pg-lista .segm button", (v) => v.map((x) => x.firstChild && x.textContent.replace(/\d+$/, "").trim()));
   // (02/12/2026) e o bloco das reprogramações, com o pacote que traz o histórico (D.reprog)
   ok("a lista da Programação com 7 botões em três blocos — as reprogramadas no terceiro (o detalhe só quando um número o abre)",
-    /^Programadas\|(Pendentes|Não executadas)\|Encerradas\|Sem executante\|Abertas\|Encerradas\|Reprogramadas$/.test(botoesPg.join("|")), botoesPg.join(" | "));
+    /^Programadas\|(Pendentes|Não executadas)\|Encerradas\|Sem executante\|Novas\|Encerradas\|Reprogramadas$/.test(botoesPg.join("|")), botoesPg.join(" | "));
   await mt.click('#pg-lista .segm button:has-text("Sem executante")');
   await mt.waitForTimeout(400);
   ok("e a sem executante fica no grupo dela, à parte", (await mt.innerText("#pg-lista tbody")).includes("100002"), (await mt.innerText("#pg-lista tbody")).slice(0, 120));
@@ -2967,13 +2968,15 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   await mt.waitForSelector("#aba-programacao", { state: "attached", timeout: 30000 });
   await irAba(mt, "programacao");
   await periodoPronto("Semana atual");
-  // (19/11/2026) o plano de segunda saiu da tela (na segunda o Protheus ainda não tem a programação da semana): a
-  // Programação abre com o gráfico semana a semana e a próxima semana. Na semana 45 (dados de 05/11), a 100001 está
-  // programada pela previsão da STL (04/11) e segue aberta
+  // (19/11/2026) o plano de segunda saiu da tela (na segunda o Protheus ainda não tem a programação da semana). Na
+  // semana 45 (dados de 05/11), a 100001 está programada pela previsão da STL (04/11) e segue aberta
+  // (21/12/2026, a etapa 3) a Programação abre com os 4 números, o gráfico semana a semana e o por executante (fora do
+  // "Mais análises"); a próxima semana vem logo depois
   await mt.waitForSelector("#pg-seq", { timeout: 15000 });
-  const ordemPg = await mt.$$eval("#programacao .grade > .cartao", (l) => l.map((x) => x.id).filter(Boolean).slice(0, 3));
-  ok("a Programação abre com o gráfico semana a semana, a próxima semana e os números do período — sem o cartão do plano de segunda",
-    ordemPg.join("|") === "pg-seq|pg-prox|pg-topo" && !(await mt.$("#pg-ader")), ordemPg.join("|"));
+  const ordemPg = await mt.$$eval("#programacao .grade > .cartao", (l) => l.map((x) => x.id).filter(Boolean).slice(0, 4));
+  const execNoMais = !!(await mt.$('#programacao .mais-analises[data-mais="programacao"] #pg-exec'));
+  ok("a Programação abre com os 4 números, o gráfico semana a semana, o por executante e a próxima semana — sem o cartão do plano de segunda",
+    ordemPg.join("|") === "pg-topo|pg-seq|pg-exec|pg-prox" && !execNoMais && !(await mt.$("#pg-ader")), ordemPg.join("|"));
   const prox = (await mt.textContent("#pg-prox")).replace(/\s+/g, " ");
   ok("a próxima semana, com as datas dela: nos dados de teste, nada programado", /Programado para a próxima semana/.test(prox) &&
     /Nada programado no Protheus para a próxima semana/.test(prox), prox.slice(0, 200));
@@ -2994,7 +2997,7 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   await mt.waitForTimeout(300);
   const dicaS43 = ((await mt.textContent("#dica")) || "").replace(/\s+/g, " ");
   ok("no gráfico semana a semana, as programadas fechadas depois da semana ficam em cima das executadas: na S43, a 100003 (encerrada em 03/11)",
-    legSeq.includes("Fechadas depois da semana") && /Fechadas depois do período\s*1 · 100%/.test(dicaS43) && /Ainda não fechadas\s*0/.test(dicaS43),
+    legSeq.includes("Encerradas depois da semana") && /Encerradas depois do período\s*1 · 100%/.test(dicaS43) && /Não executadas\s*0/.test(dicaS43),
     legSeq + " · " + dicaS43.slice(0, 260));
   await mt.mouse.move(2, 2);
   // (02/12/2026, pedido do Mateus) imprimir a programação da semana: a caixa abre na semana da barra (a 45), com as mesmas
@@ -3151,11 +3154,11 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   ok("o dia depois do export não se escolhe", await mt.evaluate(() => { const s = document.querySelector(".os-host").shadowRoot; s.querySelector("#f-periodo").click(); const b = s.querySelector('#pop .cal-dia[data-dia="2026-11-06"]'); return !!b && b.disabled; }));
   await mt.keyboard.press("Escape");
   // as frotas em colunas: uma por frota, a das abertas empilhada por liberação; clicar abre a frota
-  ok("o backlog por frota (padrão do PCM): uma barra deitada para cada frota com OS", (await mt.$$("#g-frotas svg .col")).length === 2);
-  // (13/11/2026) o backlog por frota está em "Mais análises" da Visão geral (é o mesmo da aba Frotas)
-  await mt.click("#geral .mais-bt");
-  await mt.waitForTimeout(250);
-  await mt.click("#g-frotas svg .col >> nth=1");
+  // (21/12/2026, a etapa 3: cada gráfico numa aba só) o backlog por frota mora só na aba Frotas
+  await irAba(mt, "frotas");
+  await mt.waitForTimeout(300);
+  ok("o backlog por frota (padrão do PCM): uma barra deitada para cada frota com OS", (await mt.$$("#fr-backlog .graf svg .col")).length === 2);
+  await mt.click("#fr-backlog .graf svg .col >> nth=1");
   await mt.waitForTimeout(400);
   ok("clicar numa frota do gráfico abre a ficha dela", mt.url().endsWith("#/os?aba=frotas") && (await mt.innerText("#chips")).includes("F-255"), mt.url());
   await mt.click('#chips button[aria-label^="Tirar o filtro Frota"]');
@@ -3169,13 +3172,13 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   const [dCSV] = await Promise.all([mt.waitForEvent("download", { timeout: 8000 }), mt.click("#carteira .baixar-csv >> visible=true")]);
   const tCSV = await readFile(await dCSV.path(), "utf8");
   ok("a lista da carteira sai em CSV para o Excel: cabeçalho e as OS", tCSV.startsWith("\uFEFFOS;Filial;Frota;") && tCSV.includes("100001"), tCSV.slice(0, 80));
-  await irAba(mt, "geral");
+  await irAba(mt, "frotas");
   await mt.waitForTimeout(500);
   // mandar no grupo (10/11/2026): o Enviar de cada cartão abre o menu — imagem (copiar, baixar) e os números
-  await mt.click("#c-frotas .baixar");
-  const itensEnv = await mt.$$eval("#c-frotas .menu-env button b", (v) => v.map((x) => x.textContent));
+  await mt.click("#fr-backlog .baixar");
+  const itensEnv = await mt.$$eval("#fr-backlog .menu-env button b", (v) => v.map((x) => x.textContent));
   ok("o Enviar de um gráfico oferece a imagem e os números", itensEnv.includes("Baixar imagem") && itensEnv.includes("Baixar os números"), itensEnv.join(" | "));
-  const [dPNG] = await Promise.all([mt.waitForEvent("download", { timeout: 8000 }), mt.click('#c-frotas .menu-env button:has-text("Baixar imagem")')]);
+  const [dPNG] = await Promise.all([mt.waitForEvent("download", { timeout: 8000 }), mt.click('#fr-backlog .menu-env button:has-text("Baixar imagem")')]);
   const bPNG = await readFile(await dPNG.path());
   ok("um gráfico sai como imagem PNG", bPNG.subarray(1, 4).toString() === "PNG", dPNG.suggestedFilename());
   // (12/11/2026) a identidade nas imagens: o logo da Makro no rodapé (o X vermelho dele, no canto de baixo à direita)
@@ -3192,19 +3195,36 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   }, [png.toString("base64"), canto]);
   const xCartao = await xVermelho(bPNG, { w: 0.15, h: 0.06, embaixo: true });
   ok("e leva o logo da Makro no rodapé", xCartao > 20, `${xCartao} pontos do X vermelho`);
-  await mt.click("#c-frotas .baixar");
-  const [dNum] = await Promise.all([mt.waitForEvent("download", { timeout: 8000 }), mt.click('#c-frotas .menu-env button:has-text("Baixar os números")')]);
+  await mt.click("#fr-backlog .baixar");
+  const [dNum] = await Promise.all([mt.waitForEvent("download", { timeout: 8000 }), mt.click('#fr-backlog .menu-env button:has-text("Baixar os números")')]);
   const tNum = await readFile(await dNum.path(), "utf8");
-  ok("e os números do gráfico saem em planilha: as frotas e as colunas", tNum.includes("Frota;Baixadas (encerradas no período);Pendentes (abertas);Total") && tNum.includes("F-255"), tNum.slice(0, 240));
-  await mt.click("#c-frotas .baixar");
+  ok("e os números do gráfico saem em planilha: as frotas e as colunas", tNum.includes("Frota;Encerradas no período;Abertas;Total") && tNum.includes("F-255"), tNum.slice(0, 240));
+  await mt.click("#fr-backlog .baixar");
   await mt.keyboard.press("Escape");
-  ok("o Esc fecha o menu do Enviar", await mt.isHidden("#c-frotas .menu-env"));
+  ok("o Esc fecha o menu do Enviar", await mt.isHidden("#fr-backlog .menu-env"));
   // o cartão só de números (o Avanço) também sai como imagem
   await irAba(mt, "avanco");
   await mt.waitForSelector(".av-kpis", { timeout: 10000 });
   await mt.click("#avanco .cartao >> nth=0 >> .baixar");
   const [dAv] = await Promise.all([mt.waitForEvent("download", { timeout: 8000 }), mt.click('#avanco .menu-env:visible button:has-text("Baixar imagem")')]);
   ok("o cartão de números do Avanço sai como imagem", (await readFile(await dAv.path())).subarray(1, 4).toString() === "PNG", dAv.suggestedFilename());
+  // (21/12/2026, a etapa 3 da auditoria) o Enviar só aparece quando o cartão tem o que mandar: ele abria um menu vazio
+  // na conferência do backlog, na próxima semana sem programação e em cartões da Auditoria. Aba por aba, cada cartão à
+  // vista: Enviar à vista ⇔ gráfico, número (.kpi) ou números guardados (data-dados)
+  const envios = {};
+  for (const aba of ["geral", "programacao", "carteira", "pendentes", "preventivas", "executantes", "frotas", "auditoria", "avanco"]) {   // o Avanço por último: o relatório volta a ele
+    await irAba(mt, aba);
+    await mt.waitForTimeout(500);
+    envios[aba] = await mt.evaluate(() => [...document.querySelector(".os-host").shadowRoot.querySelectorAll(".cartao[data-imagem]")].filter((c) => c.getClientRects().length)
+      .map((c) => { const env = c.querySelector(".acoes .env"), tem = !!c.querySelector(".graf svg, .kpi, [data-dados]");
+        return { id: c.id || (c.querySelector("h2") || {}).textContent || "?", tem, ve: !!env && !env.hidden && !!env.getClientRects().length }; }));
+  }
+  const todosEnv = Object.values(envios).flat(), errados = todosEnv.filter((x) => x.tem !== x.ve);
+  const doId = (id) => todosEnv.find((x) => x.id === id) || {};
+  ok("o Enviar só com o que mandar: em toda aba, à vista só no cartão com gráfico, número ou tabela; a conferência do backlog e os cartões da Auditoria sem ele",
+    todosEnv.length > 20 && !errados.length && doId("av-conferencia").ve === false && doId("aud-funil").ve === false && doId("aud-atencao").ve === false &&
+    doId("aud-stj").ve === false && doId("aud-comparar").ve === false && doId("fr-backlog").ve === true && doId("pg-seq").ve === true && doId("c-evolucao").ve === true,
+    JSON.stringify({ n: todosEnv.length, errados, ids: todosEnv.map((x) => x.id + (x.ve ? "+" : "-")) }).slice(0, 1500));
   // o relatório gerencial (11/11/2026): o PDF com as abas, a imagem para o celular e os dados para o Excel
   await mt.click("#os-relatorio");
   await mt.waitForSelector("#detalhe .rel-info", { timeout: 5000 });
@@ -3222,7 +3242,7 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   const [dDad] = await Promise.all([mt.waitForEvent("download", { timeout: 10000 }), mt.click('#detalhe button:has-text("Baixar os dados (Excel)")')]);
   const tDad = await readFile(await dDad.path(), "utf8");
   ok("os dados do relatório: o resumo, a conferência que fecha, o histórico, o comparativo e as OS do período",
-    ["Resumo do período;No período;No anterior", "= Backlog final calculado;", "Diferença;0", "Comparativo com o período anterior", "As OS que entraram ou saíram no período"].every((x) => tDad.includes(x)),
+    ["Resumo do período;No período;No anterior", "= Backlog final calculado;", "Diferença;0", "Comparativo com o período anterior", "As OS novas ou encerradas no período"].every((x) => tDad.includes(x)),
     tDad.slice(0, 300));
   await mt.keyboard.press("Escape");
   // o resumo do dia: o texto pronto para o grupo, com o negrito do WhatsApp
@@ -3230,7 +3250,7 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   await mt.waitForTimeout(300);
   const resumo = await mt.textContent("#detalhe .resumo-txt");
   ok("o Resumo do dia traz a carteira, o dia e a semana em texto para o grupo",
-    resumo.startsWith("*OS Makro · Protheus de 05/11/2026*") && resumo.includes("Abertas: *2* (1 liberada · 1 aguardando liberação)") && resumo.includes("*Semana 45"), resumo.slice(0, 300));
+    resumo.startsWith("*OS Makro · Protheus de 05/11/2026*") && resumo.includes("Abertas: *2* (1 liberada · 1 não liberada)") && resumo.includes("*Semana 45"), resumo.slice(0, 300));
   const [dRes] = await Promise.all([mt.waitForEvent("download", { timeout: 8000 }), mt.click('#detalhe button:has-text("Baixar imagem")')]);
   ok("e a imagem do resumo", (await readFile(await dRes.path())).subarray(1, 4).toString() === "PNG" && dRes.suggestedFilename() === "resumo-do-dia-2026-11-05.png", dRes.suggestedFilename());
   await mt.keyboard.press("Escape");
@@ -3360,7 +3380,7 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   await mt.waitForFunction(() => /2 cópias, de 01\/11\/2026 a 05\/11\/2026/.test((document.querySelector(".os-host").shadowRoot.querySelector("#aud-dtorig") || {}).textContent || ""),
     null, { timeout: 15000 });
   const dtoAntes = await mt.evaluate(() => { const s = document.querySelector(".os-host").shadowRoot;
-    return { enviar: !!s.querySelector("#aud-dtorig .baixar"), ponto: s.querySelector("#aud-atencao").textContent.includes("Dt. Original mudada") }; });
+    return { enviar: !!s.querySelector("#aud-dtorig .env:not([hidden]) .baixar"), ponto: s.querySelector("#aud-atencao").textContent.includes("Dt. Original mudada") }; });
   await mt.click('#aud-dtorig button:has-text("Contar nas cópias guardadas")');
   await mt.waitForSelector("#aud-dtorig .aud-par", { timeout: 20000 });
   const dto = (await mt.innerText("#aud-dtorig")).replace(/\s+/g, " ");
@@ -3374,7 +3394,7 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
       "· pela primeira data vista, seriam 0 Em aberto com a Dt. Original mudada 1 OS novas no período (abertas nele) 3 · pela primeira data vista, eram de antes 1") &&
     dto.includes("Nada aqui muda os números do painel"), dto.slice(0, 900));
   const dtoDepois = await mt.evaluate(() => { const s = document.querySelector(".os-host").shadowRoot;
-    return { enviar: !!s.querySelector("#aud-dtorig .baixar"), ponto: s.querySelector("#aud-atencao").textContent.replace(/\s+/g, " ") }; });
+    return { enviar: !!s.querySelector("#aud-dtorig .env:not([hidden]) .baixar"), ponto: s.querySelector("#aud-atencao").textContent.replace(/\s+/g, " ") }; });
   await mt.click('#aud-dtorig button.concil-ver:has-text("OS com a Dt. Original mudada")');
   await mt.waitForTimeout(600);
   const dtoLista = await mt.evaluate(() => { const l = document.querySelector(".os-host").shadowRoot.querySelector("#aud-lista");
@@ -3427,22 +3447,22 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   const chips = await pc.$$eval("#c-carteira .cart-chip", (v) => v.map((x) => `${x.querySelector("b").textContent} ${x.querySelector("span").textContent}`));
   // (26/11/2026) na frente, a coluna da caixinha de marcar para tratativa (sem nome)
   ok("a Carteira: o resumo que filtra no alto e a tabela com sete colunas (e a caixinha de marcar na frente)", cab.join("|") === "|OS|Frota|Serviço|Situação|Aberta em|Dias|Executante" &&
-    chips.some((c) => /^\d+ abertas$/.test(c)) && chips.some((c) => /^\d+ aguardando liberação$/.test(c)) && chips.some((c) => /^\d+ sem executante$/.test(c)),
+    chips.some((c) => /^(1 aberta|\d+ abertas)$/.test(c)) && chips.some((c) => /^(1 não liberada|\d+ não liberadas)$/.test(c)) && chips.some((c) => /^\d+ sem executante$/.test(c)),
     cab.join("|") + " · " + chips.join(" · "));
-  const chipP = '#c-carteira .cart-chip:has-text("aguardando liberação")';
+  const chipP = '#c-carteira .cart-chip:has-text("não liberada")';   // "1 não liberada" ou "N não liberadas"
   const nCartAntes = (await pc.textContent("#n-carteira")).trim();
   await pc.click(chipP);
   await pc.waitForTimeout(400);
   const soP = await pc.$$eval("#c-carteira tbody tr", (v) => v.map((tr) => (tr.querySelector('td[data-k="sit"]') || {}).textContent || ""));
   // (21/12/2026) o número da aba é o "Abertas agora": a Situação da barra muda a lista, não ele
   const nCartSoP = (await pc.textContent("#n-carteira")).trim();
-  ok("com a Situação ligada (aguardando liberação), o número da aba Carteira continua o das abertas", nCartAntes !== "" && nCartSoP === nCartAntes &&
+  ok("com a Situação ligada (não liberadas), o número da aba Carteira continua o das abertas", nCartAntes !== "" && nCartSoP === nCartAntes &&
     Number(nCartAntes) > soP.length, JSON.stringify({ nCartAntes, nCartSoP, nP: soP.length }));
   const comFiltro = { ligado: await pc.getAttribute(chipP, "aria-pressed"), chips: (await pc.innerText("#chips")).trim() };
   await pc.click(chipP);
   await pc.waitForTimeout(400);
   const semFiltro = { ligado: await pc.getAttribute(chipP, "aria-pressed"), chips: (await pc.innerText("#chips")).trim() };
-  ok("o número 'aguardando liberação' filtra a lista (o filtro aparece na barra) e, clicado de novo, solta",
+  ok("o número 'não liberadas' filtra a lista (o filtro aparece na barra) e, clicado de novo, solta",
     soP.length > 0 && soP.every((t) => t.trim() === "Não liberada") && comFiltro.ligado === "true" && !!comFiltro.chips && semFiltro.ligado === "false" && !semFiltro.chips,
     JSON.stringify({ soP, comFiltro, semFiltro }));
   await pc.context().close();

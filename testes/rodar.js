@@ -2337,7 +2337,7 @@ titulo("os/tratativas.js — o supervisor pede, quem atualiza o painel trata (26
   igual("o que o Protheus diz: encerrada (feito, para finalizar), programada na data pedida, aberta, cancelada, fora do painel",
     [TR.noProtheus({ acao: "finalizar" }, { sit: "F", fim: "2026-11-27" }), TR.noProtheus({ acao: "reprogramar", para: "2026-11-28" }, { sit: "A", progEm: "2026-11-28" }),
       TR.noProtheus({ acao: "trocar" }, { sit: "P", progEm: "" }), TR.noProtheus({ acao: "excluir" }, null, true), TR.noProtheus({ acao: "finalizar" }, null)],
-    [{ txt: "encerrada no Protheus em 27/11", feito: true }, { txt: "programada para 28/11 no Protheus", feito: true }, { txt: "aberta, aguardando liberação", feito: false },
+    [{ txt: "encerrada no Protheus em 27/11", feito: true }, { txt: "programada para 28/11 no Protheus", feito: true }, { txt: "aberta, não liberada", feito: false },
       { txt: "cancelada no Protheus", feito: true }, { txt: "não está no painel", feito: false }]);
   // (03/12/2026) a OS programada só pela previsão da STL diz a data dela, marcada — antes saía "aberta", sem data
   igual("e a OS programada só pela STL: aberta, programada para a data da previsão (STL)",
