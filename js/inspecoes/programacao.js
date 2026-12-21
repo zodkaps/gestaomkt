@@ -35,8 +35,8 @@ export function inspecoesPorProgramacao(inspecoes = []) {
 
 /** A situação de uma inspeção do plano, com a inspeção do módulo ligada a ela (ou null). Devolve
  *  { situacao, prevista, efetiva, original, reprogramada, cancelada, semRegistro, inspecao }:
- *  - Concluída: a inspeção ligada foi concluída (a efetiva é o dia da conclusão), ou o PCM deu a baixa à mão
- *    (`semRegistro`: sem o registro no módulo);
+ *  - Concluída: a inspeção ligada foi concluída (a efetiva é o dia da conclusão; na feita fora do sistema, a data em
+ *    que foi feita), ou o PCM deu a baixa à mão (`semRegistro`: sem o registro no módulo);
  *  - Em andamento: há um rascunho ligado (ou o PCM marcou em andamento);
  *  - Reprogramada: passou para o mês seguinte, ou a parada mudou de dia e o dia novo ainda não passou;
  *  - Atrasada: o dia previsto passou (ou o mês acabou) sem conclusão;
@@ -48,7 +48,10 @@ export function situacaoDe(p, insp = null, hoje = M.hoje()) {
   const base = { prevista, original, efetiva: "", reprogramada: !!(p.adiada || p.reprog_parada > 0),
     cancelada: false, semRegistro: false, inspecao: insp || null };
   if (p.cancelada) return { ...base, situacao: "Cancelada", cancelada: true };
-  if (insp && insp.situacao === "concluida") return { ...base, situacao: "Concluída", efetiva: diaLocal(insp.concluida_em) || insp.data || "" };
+  // a feita fora do sistema (sql/11) foi feita na data dela, não no dia em que foi registrada
+  if (insp && insp.situacao === "concluida") {
+    return { ...base, situacao: "Concluída", efetiva: (insp.origem === "importada" ? insp.data : diaLocal(insp.concluida_em)) || insp.data || "" };
+  }
   if (M.preventivaFeita(p)) return { ...base, situacao: "Concluída", efetiva: p.realizada_em || "", semRegistro: true };
   if ((insp && insp.situacao === "rascunho") || p.em_andamento) return { ...base, situacao: "Em andamento" };
   if (p.adiada) return { ...base, situacao: "Reprogramada" };

@@ -13,9 +13,10 @@ const PESSOAS = EQUIPE_TESTE;
 // (testes/postgrest_local.mjs). Sem PG_LOCAL, o servidor responde como um banco sem o 09.
 const PG = process.env.PG_LOCAL ? criarPostgrest({ sock: process.env.PG_LOCAL }) : null;
 if (PG) {
-  // o 10 depois do 09, sempre (rodar o 09 desfaz o que o 10 trocou nos gatilhos e nas vistas)
-  await PG.zerar(PESSOAS, readFileSync(new URL("../sql/09_inspecoes.sql", import.meta.url), "utf8") + "\n"
-    + readFileSync(new URL("../sql/10_inspecao_livre.sql", import.meta.url), "utf8"));
+  // o 10 depois do 09, e o 11 depois do 10, sempre (rodar o 09 desfaz o que o 10 e o 11 trocaram nos gatilhos e nas
+  // vistas)
+  await PG.zerar(PESSOAS, ["09_inspecoes", "10_inspecao_livre", "11_inspecao_apagar_e_de_fora", "12_inspecao_pecas_e_revisao"]
+    .map((n) => readFileSync(new URL(`../sql/${n}.sql`, import.meta.url), "utf8")).join("\n"));
   // (15/12/2026) a fita daqui começa vazia, a do Postgres também: o plano das inspeções (programacao_inspecoes) e a
   // baixa que a conclusão lança são de lá
   await PG.direto("truncate public.eventos restart identity");
@@ -28,7 +29,7 @@ if (PG) {
       ('falso-insp-2', 'Mateus', 'criada', 'movimentacao', 'M-T3', '{"frota":"F-TESTE-3"}')`);
   process.stderr.write(`[falso] inspeções no Postgres local (${process.env.PG_LOCAL})\n`);
 }
-const INSPECOES = /^\/rest\/v1\/(checklist_modelos|checklist_grupos|checklist_componentes|inspecoes|inspecao_itens|inspecao_irregularidades|inspecao_fotos|irregularidade_historico|inspecao_relatorios|inspecoes_resumo|irregularidades_pcm|rpc\/(ve_inspecoes|admin_inspecoes|frotas_inspecao|programacao_inspecoes))$/;
+const INSPECOES = /^\/rest\/v1\/(checklist_modelos|checklist_grupos|checklist_componentes|inspecoes|inspecao_itens|inspecao_irregularidades|inspecao_fotos|irregularidade_historico|inspecao_relatorios|inspecoes_resumo|irregularidades_pcm|inspecao_anexos|inspecoes_apagadas|irregularidade_pecas|inspecao_revisoes|irregularidade_comentarios|pecas_das_irregularidades|rpc\/(ve_inspecoes|admin_inspecoes|frotas_inspecao|programacao_inspecoes|registrar_inspecao_de_fora|apagar_inspecao|insp_conferir_arquivos|insp_recursos|salvar_revisao_inspecao|insp_pode_revisar))$/;
 
 // (15/12/2026) A fita fica aqui, na memória, mas o 10 lê e escreve nela no Postgres: o plano das inspeções
 // (programacao_inspecoes) e a baixa que a conclusão de uma inspeção programada lança (origem 'inspecao'). Então cada

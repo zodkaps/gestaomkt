@@ -1,11 +1,13 @@
-// A camada de dados das inspeções (js/inspecoes/banco.js) contra as regras de verdade do sql/09_inspecoes.sql e do
-// sql/10_inspecao_livre.sql, fora do navegador (15/12/2026; refeito em 16/12/2026 para a inspeção livre): o rascunho
-// que nasce sem sinal e sobe depois, os registros livres e os do checklist de referência, as fotos, o registro que
-// espera no aparelho, a conclusão com o número, o vínculo com a programação do mês (a baixa que a conclusão lança, a
-// reprogramação, duas da mesma frota no mês), a inspeção de antes do sql/10, o descarte, e quem não pode o quê.
+// A camada de dados das inspeções (js/inspecoes/banco.js) contra as regras de verdade do sql/09_inspecoes.sql ao
+// sql/12_inspecao_pecas_e_revisao.sql, fora do navegador (15/12/2026; refeito em 16/12/2026 para a inspeção livre): o
+// rascunho que nasce sem sinal e sobe depois, os registros livres e os do checklist de referência, as fotos, o
+// registro que espera no aparelho, a conclusão com o número, o vínculo com a programação do mês (a baixa que a
+// conclusão lança, a reprogramação, duas da mesma frota no mês), a inspeção de antes do sql/10, o descarte, e quem
+// não pode o quê. Da quarta etapa (o 11 e o 12): a peça, a livre sem registro, a revisão da concluída (com duas
+// pessoas editando ao mesmo tempo e sem sinal), a conversa do acompanhamento, a feita fora com os arquivos e apagar.
 //
 //     bash testes/banco_local.sh --novo                           # o Postgres local, LIMPO (o número começa no 0001)
-//     PG_LOCAL=<socket> node testes/supabase_falso.mjs &          # o servidor de mentira, com o 09 e o 10 de verdade
+//     PG_LOCAL=<socket> node testes/supabase_falso.mjs &          # o servidor de mentira, com o 09 ao 12 de verdade
 //     node testes/inspecoes_banco.mjs
 //
 // Nenhuma chamada sai da máquina: tudo o que não for 127.0.0.1 é recusado aqui mesmo. Dados inventados (F-TESTE-*).
@@ -13,9 +15,11 @@
 const NUVEM = process.env.NUVEM_FALSA || "http://127.0.0.1:8124";
 const fetchDeVerdade = globalThis.fetch;
 let semSinal = false;
+let perderResposta = "";          // o pedido chega ao banco, mas a resposta se perde no caminho (o sinal caiu)
 globalThis.fetch = async (url, op) => {
   if (!String(url).startsWith(NUVEM)) throw new Error("teste: rede de fora bloqueada — " + url);
   if (semSinal) throw new TypeError("Failed to fetch");
+  if (perderResposta && String(url).includes(perderResposta)) { await fetchDeVerdade(url, op); throw new TypeError("Failed to fetch"); }
   return fetchDeVerdade(url, op);
 };
 
@@ -308,6 +312,218 @@ igual("a fila do PCM junta as irregularidades das livres, das do checklist e a d
 igual("o PCM não é quem cuida do checklist (o Lucas não tem a marca)", await B.souAdmin(), false);
 await entrar("Mateus");
 igual("o Mateus tem a marca", await B.souAdmin(), true);
+
+console.log("\nO que o banco já tem (o 11 e o 12)");
+await entrar("Igor");
+const rec = await B.recursos({ deNovo: true });
+igual("o banco diz o que tem (a tela esconde o que ainda não rodou)",
+  [rec.versao, rec.apagar, rec.de_fora, rec.pecas, rec.revisao, rec.comentarios, rec.destaque, rec.livre_sem_registro], [12, true, true, true, true, true, true, true]);
+
+console.log("\nA peça, no rascunho");
+const rp = await B.Rascunho.nova({ frota: "F-TESTE-3", data: HOJE, modo: "livre" });
+const kp = rp.novoRegistro({ sistema: "Freios", componente: "Pastilha", resultado: "irregular" });
+rp.mudarRegistro(kp, { descricao: "Pastilha no fim", prioridade: 2 });
+const fp = await rp.anexarFoto(null, kp, { preparada: foto(2000) });
+const p1 = rp.novaPeca(kp, { descricao: "Jogo de pastilhas", quantidade: "2", unidade: "jg" });
+const p2 = rp.novaPeca(kp);                                                  // em branco: espera no aparelho
+const p3 = rp.novaPeca(kp, { codigo: "GRX-3", descricao: "Graxa", quantidade: "0,5", unidade: "kg" });
+st = await rp.subir();
+const pecasSrv = (id) => linhas(`irregularidade_pecas?inspecao_id=eq.${id}&select=id,codigo,descricao,quantidade,unidade,criada_por,revisao&order=criada_em.asc,id.asc`);
+igual("sobem as completas, na ordem em que entraram; a em branco espera no aparelho; a irregularidade fica marcada (precisa de peça)",
+  [st.ok, (await pecasSrv(rp.doc.id)).map((x) => [x.codigo, x.descricao, Number(x.quantidade), x.unidade, x.criada_por, x.revisao]), rp.pendentes(), rp.incompletos(),
+    (await linhas(`inspecao_irregularidades?inspecao_id=eq.${rp.doc.id}&select=precisa_peca`))[0].precisa_peca],
+  [true, [["", "Jogo de pastilhas", 2, "jg", "Igor", null], ["GRX-3", "Graxa", 0.5, "kg", "Igor", null]], 1, 1, true]);
+await recusa("a peça em branco não conclui (ficaria só no aparelho)", () => rp.concluir(), "1 peça sem o código ou a descrição");
+rp.mudarPeca(p2, { codigo: "PST-9" });
+rp.apagarPeca(p1);
+rp.destacarFoto(fp.id, true);
+st = await rp.subir();
+igual("completa, sobe; a apagada sai do banco; a foto em destaque (a do relatório inteira na largura)",
+  [st.ok, (await pecasSrv(rp.doc.id)).map((x) => x.codigo), rp.pendentes(), (await linhas(`inspecao_fotos?id=eq.${fp.id}&select=destaque`))[0].destaque],
+  [true, ["GRX-3", "PST-9"], 0, true]);
+B.esquecer(rp.doc.id);
+const rp2 = await B.Rascunho.abrir(rp.doc.id);
+igual("aberto em outro aparelho: as mesmas peças, na mesma ordem, e o destaque",
+  [rp2.pecasDoRegistro(rp2.registros()[0].chave).map((x) => R.textoPeca(x)), rp2.doc.fotos.map((f) => f.destaque)],
+  [["0,5 kg · GRX-3 · Graxa", "1 un · PST-9"], [true]]);
+const conclP = await rp2.concluir();
+igual("concluída com as peças: o resumo e a lista do PCM contam à parte (2 peças, 1 sem código; 1 irregularidade com peça)",
+  [/^INS-\d{4}-0007$/.test(conclP.numero), (await linhas(`inspecoes_resumo?id=eq.${rp.doc.id}&select=irr_com_peca,pecas,pecas_sem_codigo`))[0]],
+  [true, { irr_com_peca: 1, pecas: 2, pecas_sem_codigo: 0 }]);
+igual("depois de concluída, a peça não muda pela tabela (só pela revisão: a RLS esconde, 0 mudadas)",
+  await nuvem.rest(`irregularidade_pecas?inspecao_id=eq.${rp.doc.id}&select=id`, { metodo: "PATCH", prefer: "return=representation", corpo: { quantidade: 9 } }).catch((x) => x.message),
+  []);
+
+console.log("\nA livre sem nenhum registro (a frota em ordem)");
+const rz = await B.Rascunho.nova({ frota: "F-TESTE-1", data: HOJE, modo: "livre" });
+igual("nada para concluir além da confirmação da tela", [rz.faltas(), rz.semIrregularidade()], [[], true]);
+const cz = await rz.concluir();
+igual("o banco conclui e dá o número, sem registro e sem irregularidade",
+  [/^INS-\d{4}-0008$/.test(cz.numero), (await linhas(`inspecoes_resumo?id=eq.${rz.doc.id}&select=situacao,registros,itens_irregulares`))[0]],
+  [true, { situacao: "concluida", registros: 0, itens_irregulares: 0 }]);
+const rck = await B.Rascunho.nova({ frota: "F-TESTE-2", data: HOJE, modo: "checklist" }, ck);
+await recusa("a do checklist sem nenhum registro, não", () => rck.concluir(), "nenhum registro");
+await rck.descartar();
+
+console.log("\nEditar a inspeção concluída (a revisão)");
+const ed = await B.Revisao.abrir(rp.doc.id, { nova: true });
+const kR = ed.registros()[0].chave;
+const pGraxa = ed.pecasDoRegistro(kR).find((x) => x.codigo === "GRX-3");
+ed.mudarRegistro(kR, { descricao: "Pastilha no fim, disco riscado" });
+ed.novaPeca(kR, { codigo: "DSC-1", descricao: "Disco de freio", quantidade: 2 });
+ed.mudarPeca(pGraxa.id, { quantidade: "1" });
+const kN = ed.novoRegistro({ sistema: "Diferencial", componente: "Retentor", descricao: "Vazamento", prioridade: 3 });
+const fN = await ed.anexarFoto(null, kN, { preparada: foto(2500) });
+ed.retirarFoto(fp.id);
+ed.mudarMotivo("Faltou o disco");
+perderResposta = "rpc/salvar_revisao_inspecao";
+const perdida = await ed.salvar().catch((x) => x);
+perderResposta = "";
+const nRevs = async () => (await linhas(`inspecao_revisoes?inspecao_id=eq.${rp.doc.id}&select=numero`)).length;
+igual("a resposta se perdeu no caminho (o banco salvou): a edição fica guardada aqui, com a foto nova, para mandar de novo",
+  [!!perdida.semRede, (await B.revisoesGuardadas()).map((x) => [x.inspecao_id, x.pendente]), await nRevs()], [true, [[rp.doc.id, true]], 1]);
+igual("mandada de novo, o banco devolve a mesma revisão, sem repetir nada (o id da revisão nasce no aparelho)",
+  [await B.subirRevisoes(), (await B.revisoesGuardadas()).length, await nRevs()], [1, 0, 1]);
+const [insR] = await linhas(`inspecoes?id=eq.${rp.doc.id}&select=revisao,numero,situacao`);
+const revs = await linhas(`inspecao_revisoes?inspecao_id=eq.${rp.doc.id}&select=numero,autor,papel,motivo,mudancas&order=numero.asc`);
+igual("salva de uma vez: a revisão 1, com o número e a situação de antes; quem, o papel e o motivo",
+  [insR, revs.map((v) => [v.numero, v.autor, v.papel, v.motivo])],
+  [{ revisao: 1, numero: conclP.numero, situacao: "concluida" }, [[1, "Igor", "inspetor", "Faltou o disco"]]]);
+igual("cada mudança com o antes e o depois, em palavras",
+  R.linhasDaRevisao(revs[0]),
+  ["Registro novo: Diferencial › Retentor", "Corrigiu a descrição de Freios › Pastilha: Pastilha no fim → Pastilha no fim, disco riscado",
+    "Irregularidade nova em Diferencial › Retentor: Vazamento",
+    "Peça corrigida em Freios › Pastilha: 0,5 kg · GRX-3 · Graxa → 1 kg · GRX-3 · Graxa", "Peça nova em Freios › Pastilha: 2 un · DSC-1 · Disco de freio",
+    "Foto nova em Diferencial › Retentor", "Foto retirada do relatório (guardada): Freios › Pastilha"]);
+const fotosR = await linhas(`inspecao_fotos?inspecao_id=eq.${rp.doc.id}&select=id,removida_em,removida_por&order=criada_em.asc`);
+igual("a foto retirada fica guardada (marcada, com quem retirou); a nova está no bucket",
+  [fotosR.map((f) => [f.id === fp.id, !!f.removida_em, f.removida_por]), (await nuvem.baixarArquivo("inspecoes", B.caminhoFoto(rp.doc.id, fN.id)))?.size,
+    (await nuvem.baixarArquivo("inspecoes", B.caminhoFoto(rp.doc.id, fp.id)))?.size],
+  [[[true, true, "Igor"], [false, false, ""]], 2500, 2000]);
+const histR = await linhas(`irregularidade_historico?select=campo,de,para,autor,papel,revisao&revisao=eq.1&order=em.asc,campo.asc`);
+ok("o histórico da irregularidade guarda o que a revisão mudou, com o papel de quem mudou e o número da revisão",
+  histR.some((h) => h.campo === "descricao" && h.de === "Pastilha no fim" && h.papel === "inspetor") && histR.some((h) => h.campo === "peca") &&
+  histR.some((h) => h.campo === "foto" && h.para === "retirada") && histR.some((h) => h.campo === "entrada") && histR.every((h) => h.autor === "Igor"),
+  JSON.stringify(histR));
+const resumoR = (await linhas(`inspecoes_resumo?id=eq.${rp.doc.id}&select=registros,itens_irregulares,fotos,pecas,revisao`))[0];
+igual("o resumo conta o registro novo, a peça nova e só as fotos à vista", resumoR, { registros: 2, itens_irregulares: 2, fotos: 1, pecas: 3, revisao: 1 });
+const baixasDepois = (await (async () => { await entrar("Mateus"); return nuvem.baixarDesde(0); })()).filter((x) => x.tipo === "prev_realizada").length;
+igual("editar não mexe na programação (a baixa do mês continua uma só por inspeção)", baixasDepois, 3);
+
+console.log("\nDuas pessoas editando ao mesmo tempo");
+const edPCM = await B.Revisao.abrir(rp.doc.id, { nova: true });          // o Mateus (PCM) abre na revisão 1
+await entrar("Igor");
+const edIgor = await B.Revisao.abrir(rp.doc.id, { nova: true });         // o Igor também
+const kPast = (rv_) => rv_.registros().find((x) => x.componente === "Pastilha").chave;
+edIgor.mudarRegistro(kPast(edIgor), { observacaoTecnica: "Trocar na próxima parada" });
+igual("o Igor salva primeiro: revisão 2", (await edIgor.salvar()).numero, 2);
+await entrar("Mateus");
+edPCM.mudarRegistro(kPast(edPCM), { prioridade: 1 });
+const s3 = await edPCM.salvar();
+const irrPast = (await linhas(`inspecao_irregularidades?inspecao_id=eq.${rp.doc.id}&componente=eq.Pastilha&select=observacao,prioridade`))[0];
+igual("o Mateus mudou outra coisa: a edição dele é refeita em cima da do Igor (sem perder nenhuma) e vira a revisão 3",
+  [s3.numero, irrPast], [3, { observacao: "Trocar na próxima parada", prioridade: 1 }]);
+const edA = await B.Revisao.abrir(rp.doc.id, { nova: true });
+await entrar("Igor");
+const edB = await B.Revisao.abrir(rp.doc.id, { nova: true });
+edB.mudarRegistro(kPast(edB), { descricao: "Pastilha gasta (Igor)" });
+await edB.salvar();
+await entrar("Mateus");
+edA.mudarRegistro(kPast(edA), { descricao: "Pastilha gasta (Mateus)" });
+let conflito = null;
+try { await edA.salvar(); } catch (x) { conflito = x; }
+igual("os dois mudaram a mesma descrição: nada é salvo por cima, e o conflito volta para quem salvou depois decidir",
+  [!!conflito, conflito && conflito.conflitos.map((c) => [c.campo, c.agora, c.minha]),
+    (await linhas(`inspecao_irregularidades?inspecao_id=eq.${rp.doc.id}&componente=eq.Pastilha&select=descricao`))[0].descricao, edA.e.erro],
+  [true, [["Descrição", "Pastilha gasta (Igor)", "Pastilha gasta (Mateus)"]], "Pastilha gasta (Igor)", "conflito"]);
+edA.refazerSobre(await B.inspecaoCompleta(rp.doc.id));
+edA.mudarRegistro(kPast(edA), { descricao: "Pastilha gasta (Igor e Mateus)" });
+igual("refeita em cima da de agora, a pessoa decide e salva: revisão 5", (await edA.salvar()).numero, 5);
+
+console.log("\nA revisão sem sinal");
+await entrar("Igor");
+const edOff = await B.Revisao.abrir(rp.doc.id, { nova: true });
+edOff.mudarObs("Revisada no pátio, sem sinal");
+semSinal = true;
+const off = await edOff.salvar().catch((x) => x);
+semSinal = false;
+igual("sem sinal: fica guardada neste aparelho (a tela avisa) e sobe sozinha quando o sinal volta",
+  [!!off.semRede, (await B.revisoesGuardadas()).map((x) => x.inspecao_id), await B.subirRevisoes(), (await B.revisoesGuardadas()).length,
+    (await linhas(`inspecoes?id=eq.${rp.doc.id}&select=revisao,obs_gerais`))[0]],
+  [true, [rp.doc.id], 1, 0, { revisao: 6, obs_gerais: "Revisada no pátio, sem sinal" }]);
+
+console.log("\nQuem pode editar a concluída");
+await entrar("Iara");
+await recusa("a Iara não edita a inspeção do Igor", () => B.Revisao.abrir(rp.doc.id, { nova: true }), "de quem fez a inspeção e do PCM");
+const forjada = new B.Revisao({ ...edOff.e, id: R.novoId(), dono: nuvem.emailAtual(), quem: "Iara", pendente: false, erro: "",
+  base: { ...edOff.e.base, revisao: 6 }, doc: { ...edOff.e.base, revisao: 6, obs_gerais: "da Iara" } });
+await recusa("nem pelo banco direto", () => forjada.salvar(), "de quem fez a inspeção e do PCM");
+const irrDaIara = (await linhas(`inspecao_irregularidades?inspecao_id=eq.${rp.doc.id}&select=id&limit=1`))[0].id;
+await recusa("nem a peça pela tabela", () => nuvem.rest("irregularidade_pecas", { metodo: "POST", prefer: "return=minimal",
+  corpo: [{ id: R.novoId(), inspecao_id: rp.doc.id, irregularidade_id: irrDaIara, codigo: "X", quantidade: 1 }] }), "");
+
+console.log("\nA conversa do acompanhamento");
+await entrar("Mateus");
+const irrP = (await linhas(`inspecao_irregularidades?inspecao_id=eq.${rp.doc.id}&componente=eq.Pastilha&select=id`))[0].id;
+await B.comentar({ inspecao_id: rp.doc.id, irregularidade_id: irrP, texto: "O disco precisa de usinagem ou troca?", pede_resposta: true });
+await entrar("Igor");
+const filaIgor = (await linhas(`irregularidades_pcm?id=eq.${irrP}&select=comentarios,pergunta_de,pergunta_papel`))[0];
+igual("a pergunta do PCM aparece para o inspetor, esperando a resposta", filaIgor, { comentarios: 1, pergunta_de: "Mateus", pergunta_papel: "pcm" });
+const idResp = R.novoId();
+await B.comentar({ id: idResp, inspecao_id: rp.doc.id, irregularidade_id: irrP, texto: "Troca: está abaixo da espessura mínima." });
+await B.comentar({ id: idResp, inspecao_id: rp.doc.id, irregularidade_id: irrP, texto: "Troca: está abaixo da espessura mínima." });
+const conv = await B.comentarios({ irregularidade_id: irrP });
+igual("o inspetor responde (mandar de novo não repete); a pergunta fecha; cada mensagem assinada pelo banco, com o papel",
+  [conv.map((c) => [c.autor, c.papel, c.pede_resposta]), R.perguntaAberta(conv),
+    (await linhas(`irregularidades_pcm?id=eq.${irrP}&select=comentarios,pergunta_de`))[0]],
+  [[["Mateus", "pcm", true], ["Igor", "inspetor", false]], null, { comentarios: 2, pergunta_de: null }]);
+await recusa("a conversa não se reescreve", () => nuvem.rest(`irregularidade_comentarios?id=eq.${idResp}`, { metodo: "PATCH", prefer: "return=representation",
+  corpo: { texto: "outra coisa" } }).then((x) => { if (!x || !x.length) throw new Error("nada mudou"); }), "");
+igual("e o inspetor continua sem tratar (o tratamento é do PCM: 0 mudadas)",
+  await nuvem.rest(`inspecao_irregularidades?id=eq.${irrP}&select=id`, { metodo: "PATCH", prefer: "return=representation", corpo: { situacao: "resolvida" } })
+    .catch((x) => x.message).then((x) => Array.isArray(x) ? x.length : x), 0);
+
+console.log("\nA inspeção feita fora do sistema");
+const pD = pl.find((p) => p.id === "P-TESTE-D");
+const fora = await B.registrarDeFora({ frota: "F-TESTE-2", data: "2026-12-09", inspetor: "Igor", obs: "Feita em papel, antes do sistema", programacao: pD });
+igual("nasce concluída, com o número, na data em que foi feita, ligada à programação",
+  [/^INS-\d{4}-0009$/.test(fora.numero), fora.situacao, fora.origem, fora.data, fora.programacao_id, fora.registrada_por], [true, "concluida", "importada", "2026-12-09", "P-TESTE-D", "Igor"]);
+const pdf = new File([new Uint8Array(4096).fill(37)], "inspecao-em-papel.pdf", { type: "application/pdf" });
+const anexo = await B.anexarArquivo(fora.id, pdf);
+igual("o arquivo de fora: a linha (o caminho montado pelo banco) e o arquivo no bucket",
+  [anexo.nome, anexo.tipo, anexo.bytes, anexo.caminho, (await B.baixarAnexo(anexo)).size], ["inspecao-em-papel.pdf", "application/pdf", 4096, `anexos/${fora.id}/${anexo.id}.pdf`, 4096]);
+await recusa("a feita fora não se edita pela revisão (não tem registros)", () => B.Revisao.abrir(fora.id, { nova: true }), "feita fora do sistema");
+await entrar("Mateus");
+const fitaFora = (await nuvem.baixarDesde(0)).filter((x) => x.tipo === "prev_realizada" && x.alvo === "P-TESTE-D");
+igual("a baixa da programação, uma só, no dia em que foi feita (marcada como de fora)", fitaFora.map((x) => [x.origem, x.dados.em, x.dados.de_fora, x.dados.inspecao_numero]),
+  [["inspecao", "2026-12-09", true, fora.numero]]);
+const prevsF = [...reconstruir(await nuvem.baixarDesde(0)).preventiva.values()].filter((p) => p.inspecao);
+const pmF = P.programacaoDoMes(prevsF, await B.listar({ de: "2026-12-01", ate: "2026-12-31" }), "Dez-26", HOJE);
+igual("e a programação do mês: a da F-TESTE-2 concluída na data da feita fora (não no dia em que foi lançada)",
+  pmF.linhas.filter((l) => l.p.id === "P-TESTE-D").map((l) => [l.situacao, l.efetiva, l.semRegistro]), [["Concluída", "2026-12-09", false]]);
+await B.tirarAnexo(anexo);
+igual("o PCM tira o arquivo: a linha e o arquivo saem", [(await linhas(`inspecao_anexos?inspecao_id=eq.${fora.id}&select=id`)).length,
+  await nuvem.baixarArquivo("inspecoes", anexo.caminho)], [0, null]);
+
+console.log("\nApagar (só o PCM, de vez)");
+await entrar("Igor");
+await recusa("o inspetor não apaga", () => B.apagarInspecao(fora.id, "Lançada por engano"), "");
+await entrar("Mateus");
+const ap = await B.apagarInspecao(fora.id, "Lançada por engano no teste");
+igual("o PCM apaga: a função diz o que era, desfaz a baixa da programação e os arquivos saem",
+  [ap.numero, ap.frota, ap.baixa, ap.ficaram, (await linhas(`inspecoes?id=eq.${fora.id}&select=id`)).length],
+  [fora.numero, "F-TESTE-2", "desfeita", [], 0]);
+const apagadas = await B.listarApagadas();
+igual("fica só a linha do porquê (quem, o motivo), sem dado da inspeção", apagadas.filter((x) => x.id === fora.id).map((x) => [x.numero, x.apagada_por, x.motivo]),
+  [[fora.numero, "Mateus", "Lançada por engano no teste"]]);
+const pmA = P.programacaoDoMes([...reconstruir(await nuvem.baixarDesde(0)).preventiva.values()].filter((p) => p.inspecao),
+  await B.listar({ de: "2026-12-01", ate: "2026-12-31" }), "Dez-26", HOJE);
+igual("e a programação volta a ficar em aberto (atrasada: o dia previsto passou)", pmA.linhas.filter((l) => l.p.id === "P-TESTE-D").map((l) => l.situacao), ["Atrasada"]);
+const apR = await B.apagarInspecao(rp.doc.id, "Teste de apagar com revisão, peça, conversa e foto");
+igual("a concluída com revisões, peças, conversa e fotos também sai inteira (nada fica preso no banco nem no bucket)",
+  [apR.baixa, apR.ficaram, (await pecasSrv(rp.doc.id)).length, (await linhas(`inspecao_revisoes?inspecao_id=eq.${rp.doc.id}&select=id`)).length,
+    (await B.comentarios({ inspecao_id: rp.doc.id })).length, await nuvem.baixarArquivo("inspecoes", B.caminhoFoto(rp.doc.id, fp.id))],
+  ["sem", [], 0, 0, 0, null]);
 
 console.log(`\n${passou} passaram, ${falhou} falharam`);
 process.exit(falhou ? 1 : 0);

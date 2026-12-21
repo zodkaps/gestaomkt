@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Um Postgres local com as migrações do site, para o servidor de mentira testar as inspeções contra as regras de
 # verdade (15/12/2026): o testes/supabase_falso.mjs, com PG_LOCAL apontando para o socket, manda para cá o que é do
-# sql/09_inspecoes.sql e do sql/10_inspecao_livre.sql (testes/postgrest_local.mjs). Nada aqui fala com o Supabase do
-# projeto.
+# sql/09_inspecoes.sql, do sql/10_inspecao_livre.sql, do sql/11_inspecao_apagar_e_de_fora.sql e do
+# sql/12_inspecao_pecas_e_revisao.sql (testes/postgrest_local.mjs). Nada aqui fala com o Supabase do projeto.
 #
 #     bash testes/banco_local.sh          # sobe (se já estiver de pé, só diz onde)
 #     bash testes/banco_local.sh --novo   # apaga e sobe do zero
@@ -34,7 +34,8 @@ create role anon nologin;
 create role authenticated nologin;
 create schema if not exists auth;
 create or replace function auth.email() returns text language sql stable as $$
-  select nullif(current_setting('request.jwt.claims', true)::json ->> 'email', '')
+  -- como o do Supabase: sem ninguém entrado (o SQL Editor), nulo — e não erro com a marca vazia
+  select nullif(nullif(current_setting('request.jwt.claims', true), '')::json ->> 'email', '')
 $$;
 grant usage on schema public to anon, authenticated;
 create schema if not exists storage;
@@ -45,7 +46,7 @@ grant usage on schema storage to anon, authenticated;
 grant select, insert, update, delete on storage.objects to authenticated;
 grant usage, select on sequence storage.objects_id_seq to authenticated;
 SQL
-for f in 01_esquema 02_acesso 04_painel_os 06_painel_os_so_ver 07_consulta 08_tratativas 09_inspecoes 10_inspecao_livre; do
+for f in 01_esquema 02_acesso 04_painel_os 06_painel_os_so_ver 07_consulta 08_tratativas 09_inspecoes 10_inspecao_livre 11_inspecao_apagar_e_de_fora 12_inspecao_pecas_e_revisao; do
   $P -f "$AQUI/sql/$f.sql" 2>&1 | grep -v NOTICE >&2 || true
 done
 echo "$D/sock"

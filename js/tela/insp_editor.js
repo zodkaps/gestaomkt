@@ -4,6 +4,12 @@
 // checklist, os componentes do checklist de referência aparecem no sistema deles, com as respostas rápidas; nada é
 // obrigatório, e o que não estiver nele entra como registro livre no mesmo sistema.
 //
+// Desde 16/12/2026 (a quarta etapa, o que o David viu no uso): a inspeção livre registra só o que está errado — o
+// registro novo já nasce irregularidade, sem a condição nem o OK (os OK de antes continuam, com a condição à vista
+// para corrigir) — e a livre sem nenhuma irregularidade conclui depois da confirmação. A irregularidade diz se
+// precisa de peça, com as peças (o código pode ficar para depois), e a foto pode ir em destaque no relatório (a
+// largura toda). O que o banco ainda não tem (o sql/12 não rodou) não aparece (`B.recursos()`).
+//
 // Um registro aberto por vez (os outros numa linha só): com 40 ou 50 registros a página continua curta. O registro
 // aberto fica no lugar enquanto a pessoa escreve (trocar o sistema não o faz pular) e vai para o sistema certo quando
 // fecha. Tudo o que muda fica no aparelho na hora e sobe sozinho (js/inspecoes/banco.js).
@@ -74,6 +80,10 @@ export async function editor(raiz, id, { ir, desmontes, conferir = false, irAte 
 
   // os nomes que a tela sugere (sem sinal, os da última vez; sem nada, a pessoa escreve)
   const ck = await B.checklist().catch(() => ({ grupos: [], componentes: [] }));
+  const rec = await B.recursos().catch(() => ({ versao: 0 }));
+  // a livre registra só irregularidades (o checklist continua com OK, irregularidade e "não se aplica")
+  const soIrr = d.modo !== "checklist";
+  const NOVO = soIrr ? "Nova irregularidade" : "Novo registro";
   if (irAte) abertoPor.set(id, irAte);
   if (!fechadosPor.has(id)) fechadosPor.set(id, primeirosFechados(d));
   const fechados = fechadosPor.get(id);
@@ -91,7 +101,7 @@ export async function editor(raiz, id, { ir, desmontes, conferir = false, irAte 
   const obs = el("textarea", { id: "insp-obs-gerais", maxLength: R.LIMITES.obs_gerais, rows: 3, value: d.obs_gerais || "",
     placeholder: "O que vale para a inspeção toda (opcional)", oninput: () => mudarCab({ obs_gerais: obs.value }) });
   const barra = el("div", { class: "insp-barra" },
-    el("button", { type: "button", class: "insp-novo", onclick: () => novo("") }, icone("adicionar", 18), "Novo registro"),
+    el("button", { type: "button", class: "insp-novo", onclick: () => novo("") }, icone("adicionar", 18), NOVO),
     el("span", { class: "espaco" }),
     el("button", { type: "button", class: "primario insp-grande", onclick: () => {
       const k = abertoK();
@@ -101,7 +111,8 @@ export async function editor(raiz, id, { ir, desmontes, conferir = false, irAte 
   raiz.append(el("div", { class: "insp insp-editor" }, voltar(ir, voltarPara), topo.raiz,
     el("p", { class: "insp-nota insp-guia" }, d.modo === "checklist"
       ? "O checklist é a referência: responda o que olhar. O que ficar sem resposta sai como não avaliado, e o que não estiver nele entra pelo Novo registro."
-      : "Registre cada componente que olhar: o sistema, o componente, a condição e, se quiser, a descrição e as fotos. Tudo fica guardado neste aparelho e sobe sozinho."),
+      : "Registre só o que estiver errado: o sistema, o componente, a descrição, a prioridade e as fotos" +
+        (rec.pecas ? " (e as peças, se precisar)" : "") + ". O que está OK não precisa ser registrado. Tudo fica guardado neste aparelho e sobe sozinho."),
     lista,
     el("section", { class: "insp-bloco insp-consid" },
       el("label", { class: "campo" }, el("span", {}, "Considerações finais"), obs,
@@ -147,10 +158,13 @@ export async function editor(raiz, id, { ir, desmontes, conferir = false, irAte 
     limpar(lista);
     if (!gs.length) {
       lista.append(el("div", { class: "insp-bloco insp-vazio-reg" },
-        el("p", {}, el("b", {}, "Nenhum registro ainda.")),
-        el("p", { class: "insp-nota" }, "Toque em Novo registro para registrar o primeiro componente: o sistema (ex.: Suspensão), " +
-          "o componente (ex.: Amortecedor dianteiro), a condição e, se quiser, a descrição e as fotos."),
-        el("button", { type: "button", class: "primario", onclick: () => novo("") }, icone("adicionar", 18), "Novo registro")));
+        el("p", {}, el("b", {}, soIrr ? "Nenhuma irregularidade registrada." : "Nenhum registro ainda.")),
+        el("p", { class: "insp-nota" }, soIrr
+          ? "Toque em Nova irregularidade para registrar a primeira: o sistema (ex.: Suspensão), o componente (ex.: Amortecedor " +
+            "dianteiro), a descrição, a prioridade e as fotos. Se a frota estiver em ordem, é só conferir e concluir."
+          : "Toque em Novo registro para registrar o primeiro componente: o sistema (ex.: Suspensão), " +
+            "o componente (ex.: Amortecedor dianteiro), a condição e, se quiser, a descrição e as fotos."),
+        el("button", { type: "button", class: "primario", onclick: () => novo("") }, icone("adicionar", 18), NOVO)));
       return;
     }
     if (gs.some((g) => g.doChecklist)) {
@@ -204,14 +218,16 @@ export async function editor(raiz, id, { ir, desmontes, conferir = false, irAte 
     const soONovo = !G.k && temAberto && G.entradas.length === 1;
     const nome = G.sistema || (soONovo ? "Novo registro" : "Sem sistema");
     const idCorpo = "sis-" + slug(G.k || "sem-sistema");
+    const outros = G.entradas.length - irr;
     const conta = G.doChecklist
       ? `${respondidos} de ${doCk.length}${livres ? ` · +${livres}` : ""}`
-      : plural(G.entradas.length, "registro", "registros");
+      : soIrr ? plural(irr, "irregularidade", "irregularidades") + (outros ? ` · ${plural(outros, "registro de antes", "registros de antes")}` : "")
+        : plural(G.entradas.length, "registro", "registros");
     const partes = [
       el("span", { class: "insp-grupo-nome" }, nome),
       el("span", { class: "insp-grupo-conta" + (G.doChecklist && respondidos === doCk.length ? " completo" : ""),
         title: G.doChecklist ? `${respondidos} de ${doCk.length} componentes do checklist respondidos${livres ? `, mais ${plural(livres, "registro livre", "registros livres")}` : ""}` : null }, conta),
-      irr ? chip(plural(irr, "irregular", "irregulares"), "hoje") : null,
+      irr && !soIrr ? chip(plural(irr, "irregular", "irregulares"), "hoje") : null,
     ];
     const cab = G.doChecklist
       ? el("button", { type: "button", class: "insp-grupo-cab", id: idCorpo + "-cab", "aria-expanded": String(!fechado), "aria-controls": idCorpo,
@@ -223,7 +239,7 @@ export async function editor(raiz, id, { ir, desmontes, conferir = false, irAte 
     const corpo = el("div", { class: "insp-grupo-itens", id: idCorpo, hidden: fechado },
       fechado ? null : G.entradas.map(cartao),
       !fechado && G.sistema ? el("button", { type: "button", class: "discreto insp-outro", onclick: () => novo(G.sistema) },
-        icone("adicionar", 16), `Outro componente em ${G.sistema}`) : null);
+        icone("adicionar", 16), soIrr ? `Outra irregularidade em ${G.sistema}` : `Outro componente em ${G.sistema}`) : null);
     return el("section", { class: "insp-grupo" + (G.k || soONovo ? "" : " sem-sistema") }, cab, corpo);
   }
 
@@ -243,15 +259,19 @@ export async function editor(raiz, id, { ir, desmontes, conferir = false, irAte 
     }
     const faltas = faltasPor.get(chave) || [];
     const nf = reg ? reg.fotos.length : 0;
+    const np = reg ? rasc.pecasDoRegistro(chave).length : 0;
+    const precisa = reg && reg.irregularidades[0] && reg.irregularidades[0].precisa_peca;
     return el("article", { class: cls, id: "reg-" + chave },
       el("button", { type: "button", class: "insp-reg-resumo", id: `reg-${chave}-resumo`, "aria-expanded": "false",
         onclick: () => abrir(chave) },
         el("span", { class: "insp-reg-linha1" },
           el("span", { class: "insp-reg-nome" }, (reg && reg.componente) || el("i", { class: "insp-fraco" }, "Sem componente")),
           el("span", { class: "insp-reg-chips" },
-            res !== "pendente" ? chip(CURTO[res], CHIP[res]) : null,
+            res !== "pendente" && !(soIrr && res === "irregular") ? chip(CURTO[res], CHIP[res]) : null,
             prio ? chip("P" + prio, prio === 1 ? "p1" : "") : null,
             nf ? el("span", { class: "insp-reg-nfotos", title: plural(nf, "foto", "fotos") }, icone("camera", 15), String(nf)) : null,
+            np ? el("span", { class: "insp-reg-nfotos", title: plural(np, "peça", "peças") }, icone("peca", 15), String(np))
+              : precisa ? el("span", { class: "insp-reg-nfotos", title: "Precisa de peça (a definir)" }, icone("peca", 15), "?") : null,
             faltas.length ? chip(faltas[0].curto, "vencida") : null)),
         reg && reg.descricao ? el("span", { class: "insp-reg-desc" }, reg.descricao) : null,
         el("span", { class: "insp-seta", "aria-hidden": "true" }, "›")));
@@ -268,7 +288,7 @@ export async function editor(raiz, id, { ir, desmontes, conferir = false, irAte 
     const raiz = el("article", { class: cls + " aberto", id: "reg-" + chave });
     const titulo = () => {
       const r = rasc.registro(chave);
-      return (r && r.componente) || (livre ? "Novo registro" : "Registro");
+      return (r && r.componente) || (livre ? NOVO : "Registro");
     };
     const tit = el("h3", { class: "insp-reg-tit", id: `reg-${chave}-tit`, tabIndex: -1 }, titulo());
     const aviso = el("p", { class: "insp-reg-falta", id: `reg-${chave}-falta`, "aria-live": "polite" });
@@ -310,13 +330,15 @@ export async function editor(raiz, id, { ir, desmontes, conferir = false, irAte 
       partes.push(el("p", { class: "insp-reg-onde" }, `${(reg0 && reg0.sistema) || "Sem sistema"} · ${(reg0 && reg0.componente) || x.componente}`));
     }
 
-    // a condição
-    if (!solto) {
+    // a condição: no checklist e no registro de antes da livre (o OK de antes fica à vista para corrigir); a
+    // irregularidade da livre não tem o que escolher
+    if (!solto && !(soIrr && livre && res === "irregular")) {
       partes.push(el("div", { class: "campo" }, el("span", { id: `reg-${chave}-cond-rot` }, "Condição"),
         el("div", { class: "insp-resp", role: "group", "aria-labelledby": `reg-${chave}-cond-rot` },
           (doCk ? CONDICOES_CHECKLIST : CONDICOES_LIVRE).map(([v, rot]) => el("button", { type: "button",
             class: `insp-r insp-r-${v}` + (res === v ? " on" : ""), id: `reg-${chave}-r-${v}`, "aria-pressed": String(res === v),
-            onclick: () => mudarCondicao(chave, v) }, rot)))));
+            onclick: () => mudarCondicao(chave, v) }, rot))),
+        soIrr && livre ? el("small", {}, "Registro de antes: a inspeção livre agora registra só irregularidades. Se ele não for uma, pode apagar.") : null));
     }
 
     // a descrição: na irregularidade, a dela; no OK, a observação; no "não se aplica", o porquê
@@ -357,12 +379,13 @@ export async function editor(raiz, id, { ir, desmontes, conferir = false, irAte 
           oninput: () => mudar({ obsItem: fItem.value }) });
         partes.push(el("label", { class: "campo" }, el("span", {}, "Observação do item"), fItem));
       }
+      if (rec.pecas) partes.push(blocoPecas(rasc, chave, pintarFalta));
     }
 
     partes.push(galeria(chave), aviso);
     partes.push(el("div", { class: "insp-reg-pe" },
       el("button", { type: "button", class: "discreto insp-perigo-texto", onclick: () => apagar(chave) },
-        doCk ? "Limpar a resposta" : "Apagar o registro"),
+        doCk ? "Limpar a resposta" : soIrr && res === "irregular" ? "Apagar a irregularidade" : "Apagar o registro"),
       el("span", { class: "espaco" }),
       el("button", { type: "button", class: "insp-pronto", id: `reg-${chave}-fechar`, onclick: () => fechar(chave) }, "Pronto")));
     raiz.append(...partes.filter(Boolean));
@@ -432,12 +455,16 @@ export async function editor(raiz, id, { ir, desmontes, conferir = false, irAte 
     if (!apagou) mostrar("reg-" + chave);
   }
 
-  /** O registro livre que nasceu e ficou em branco sai sozinho ao fechar (não fica "incompleto" à toa). */
+  /** O registro livre que nasceu e ficou em branco sai sozinho ao fechar (não fica "incompleto" à toa). Na livre ele
+   *  nasce irregularidade: em branco é sem nada escrito, sem prioridade, sem foto e sem peça. */
   function limparSeVazio(chave) {
     const r = rasc.registro(chave);
     if (!r || !r.livre || r.solto) return false;
     const x = r.item;
-    if (x.grupo || x.componente || x.resultado !== "pendente" || r.descricao || r.fotos.length || r.irregularidades.length) return false;
+    const irr = r.irregularidades[0];
+    const nasceuAssim = x.resultado === "pendente" || (soIrr && x.resultado === "irregular");
+    if (!nasceuAssim || x.grupo || x.componente || r.descricao || r.observacaoTecnica || r.prioridade || r.fotos.length ||
+      rasc.pecasDoRegistro(chave).length || (irr && irr.precisa_peca) || (!soIrr && r.irregularidades.length)) return false;
     try { rasc.apagarRegistro(chave); } catch (e) { return false; }
     return true;
   }
@@ -446,7 +473,7 @@ export async function editor(raiz, id, { ir, desmontes, conferir = false, irAte 
     const antes = abertoK();
     if (antes) limparSeVazio(antes);
     let chave;
-    try { chave = rasc.novoRegistro({ sistema }); } catch (e) { erro(e.message); return; }
+    try { chave = rasc.novoRegistro({ sistema, resultado: soIrr ? "irregular" : "pendente" }); } catch (e) { erro(e.message); return; }
     abertoPor.set(id, chave);
     congelado = { chave, sistema: R.limparNome(sistema) };
     pintarLista({ foco: sistema ? `reg-${chave}-comp` : `reg-${chave}-sis` });
@@ -456,11 +483,13 @@ export async function editor(raiz, id, { ir, desmontes, conferir = false, irAte 
   async function apagar(chave) {
     const r = rasc.registro(chave);
     if (!r) return;
-    const nf = r.fotos.length;
+    const nf = r.fotos.length, np = rasc.pecasDoRegistro(chave).length;
     const nome = r.componente || "Este registro";
-    if (r.resultado !== "pendente" || r.descricao || r.observacaoTecnica || nf) {
-      const ok = await confirmar(r.doChecklist ? "Limpar a resposta?" : "Apagar o registro?",
-        `${nome}: ${r.doChecklist ? "a resposta e a descrição" : "o registro e a descrição"}${nf ? ` e ${plural(nf, "foto", "fotos")}` : ""} ` +
+    const ehIrr = soIrr && r.resultado === "irregular" && !r.doChecklist;
+    if (r.resultado !== "pendente" || r.descricao || r.observacaoTecnica || nf || np) {
+      const junto = [nf ? plural(nf, "foto", "fotos") : "", np ? plural(np, "peça", "peças") : ""].filter(Boolean).join(" e ");
+      const ok = await confirmar(r.doChecklist ? "Limpar a resposta?" : ehIrr ? "Apagar a irregularidade?" : "Apagar o registro?",
+        `${nome}: ${r.doChecklist ? "a resposta e a descrição" : ehIrr ? "a irregularidade e a descrição" : "o registro e a descrição"}${junto ? ` e ${junto}` : ""} ` +
         "saem da inspeção. Não dá para desfazer.", r.doChecklist ? "Limpar" : "Apagar");
       if (!ok) return;
     }
@@ -523,6 +552,99 @@ export async function editor(raiz, id, { ir, desmontes, conferir = false, irAte 
   }
 }
 
+// ── as peças da irregularidade (sql/12) ────────────────────────────────────
+
+/** "Necessita de peça?" Não/Sim; no Sim, as peças: o código (opcional), a descrição, a quantidade, a unidade e a
+ *  observação. Uma irregularidade pode pedir mais de uma. A peça sem código nem descrição fica só neste aparelho
+ *  (e impede concluir) até a pessoa completar. `alvo` é o rascunho ou a edição da concluída (`B.Revisao`): os dois têm
+ *  `registro`, `pecasDoRegistro`, `novaPeca`, `mudarPeca`, `apagarPeca`, `mudarRegistro` e `doc.pecas`. `falta`: o que
+ *  acontece enquanto faltar alguma coisa na peça (no rascunho ela não sobe; na edição, a edição não salva). */
+export function blocoPecas(alvo, chave, depois = () => {}, { falta = "enquanto faltar, a peça fica só neste aparelho" } = {}) {
+  const raiz = el("div", { class: "insp-pecas", id: `reg-${chave}-pecas` });
+  const pintar = (foco = "") => {
+    const r = alvo.registro(chave);
+    const irr = r && r.irregularidades[0];
+    const pecas = alvo.pecasDoRegistro(chave);
+    const sim = !!(irr && (irr.precisa_peca || pecas.length));
+    const bt = (v, rot) => el("button", { type: "button", class: "insp-r" + (sim === v ? " on" : ""), id: `reg-${chave}-peca-${v ? "sim" : "nao"}`,
+      "aria-pressed": String(sim === v), onclick: () => marcar(v) }, rot);
+    limpar(raiz).append(
+      el("div", { class: "campo" }, el("span", { id: `reg-${chave}-peca-rot` }, "Necessita de peça?"),
+        el("div", { class: "insp-resp", role: "group", "aria-labelledby": `reg-${chave}-peca-rot` }, bt(false, "Não"), bt(true, "Sim"))),
+      ...(sim ? [
+        el("div", { class: "insp-pecas-lista" }, pecas.map((pc, i) => linhaPeca(alvo, chave, pc, i, pintar, falta))),
+        ...(pecas.length ? [] : [el("p", { class: "insp-nota" }, "Sem a peça registrada, a irregularidade fica marcada como \"precisa de peça\" (a definir).")]),
+        el("button", { type: "button", class: "discreto insp-outro", id: `reg-${chave}-peca-nova`, onclick: () => nova() },
+          icone("adicionar", 16), pecas.length ? "Outra peça" : "Registrar a peça"),
+      ] : []));
+    if (foco) document.getElementById(foco)?.focus();
+    depois();
+  };
+  const marcar = async (v) => {
+    try {
+      alvo.mudarRegistro(chave, { precisaPeca: v });
+    } catch (e) {
+      if (!e.precisaConfirmar) { erro(e.message); return; }
+      if (!(await confirmar("Não precisa de peça?", `${e.message} Não dá para desfazer.`, "Tirar as peças"))) return;
+      try { alvo.mudarRegistro(chave, { precisaPeca: v }, { confirmar: true }); } catch (x) { erro(x.message); return; }
+    }
+    pintar(v ? `reg-${chave}-peca-nova` : `reg-${chave}-peca-nao`);
+  };
+  const nova = () => {
+    let pid;
+    try { pid = alvo.novaPeca(chave); } catch (e) { erro(e.message); return; }
+    pintar(`peca-${pid}-cod`);
+  };
+  pintar();
+  return raiz;
+}
+
+function linhaPeca(alvo, chave, pc, i, repintar, falta) {
+  const idb = `peca-${pc.id}`;
+  const aviso = el("small", { class: "insp-peca-falta", id: `${idb}-falta`, "aria-live": "polite" });
+  const pintarFalta = () => {
+    const f = R.faltaNaPeca(alvo.doc.pecas.find((x) => x.id === pc.id) || pc);
+    aviso.textContent = f.length ? `Falta ${f.join(" e ")} (${falta}).` : "";
+  };
+  const mudar = (campos) => {
+    try { alvo.mudarPeca(pc.id, campos); } catch (e) { erro(e.message); }
+    pintarFalta();
+  };
+  const fCod = el("input", { type: "text", id: `${idb}-cod`, value: pc.codigo || "", maxLength: R.LIMITES.peca_codigo, autocomplete: "off",
+    placeholder: "Opcional", oninput: () => mudar({ codigo: fCod.value }) });
+  const fDesc = el("input", { type: "text", id: `${idb}-desc`, value: pc.descricao || "", maxLength: R.LIMITES.peca_descricao, autocomplete: "off",
+    placeholder: "Ex.: jogo de pastilhas dianteiras", oninput: () => mudar({ descricao: fDesc.value }) });
+  const fQtd = el("input", { type: "text", inputMode: "decimal", id: `${idb}-qtd`, value: R.textoQuantidade(pc.quantidade), maxLength: 12,
+    autocomplete: "off", "aria-describedby": `${idb}-falta`, oninput: () => {
+      const ok = R.quantidadeValida(fQtd.value) != null;
+      fQtd.setAttribute("aria-invalid", String(!ok));
+      if (ok) mudar({ quantidade: fQtd.value });
+      else aviso.textContent = "A quantidade é um número maior que zero (ex.: 2 ou 1,5).";
+    } });
+  const unidades = R.UNIDADES.includes(pc.unidade || "un") ? R.UNIDADES : [...R.UNIDADES, pc.unidade];
+  const fUn = el("select", { id: `${idb}-un`, onchange: () => mudar({ unidade: fUn.value }) },
+    unidades.map((u) => el("option", { value: u, selected: u === (pc.unidade || "un") }, u)));
+  const fObs = el("input", { type: "text", id: `${idb}-obs`, value: pc.observacao || "", maxLength: R.LIMITES.peca_observacao, autocomplete: "off",
+    placeholder: "Opcional", oninput: () => mudar({ observacao: fObs.value }) });
+  const tirar = async () => {
+    const atual = alvo.doc.pecas.find((x) => x.id === pc.id) || pc;
+    if ((atual.codigo || atual.descricao) && !(await confirmar("Tirar a peça?", `${R.textoPeca(atual)} sai da irregularidade.`, "Tirar"))) return;
+    try { alvo.apagarPeca(pc.id); } catch (e) { erro(e.message); return; }
+    repintar(`reg-${chave}-peca-nova`);
+  };
+  const linha = el("fieldset", { class: "insp-peca", id: idb },
+    el("legend", {}, `Peça ${i + 1}`),
+    el("label", { class: "campo insp-peca-cod" }, el("span", {}, "Código"), fCod),
+    el("label", { class: "campo insp-peca-desc" }, el("span", {}, "Descrição"), fDesc),
+    el("label", { class: "campo insp-peca-qtd" }, el("span", {}, "Quantidade"), fQtd),
+    el("label", { class: "campo insp-peca-un" }, el("span", {}, "Unidade"), fUn),
+    el("label", { class: "campo insp-peca-obs" }, el("span", {}, "Observação"), fObs),
+    el("button", { type: "button", class: "discreto insp-perigo-texto insp-peca-tirar", "aria-label": `Tirar a peça ${i + 1}`, onclick: tirar }, "Tirar"),
+    aviso);
+  pintarFalta();
+  return linha;
+}
+
 /** Na primeira visita ao rascunho do checklist, abre só o primeiro sistema com componente por avaliar. */
 function primeirosFechados(d) {
   const s = new Set();
@@ -539,7 +661,7 @@ function cabecalho(rasc, { editarDados }) {
   const d = rasc.doc;
   const raiz = el("header", { class: "insp-topo" });
   const pintar = () => {
-    const c = rasc.contas();
+    const c = rasc.contas(), cp = R.contarPecas(d);
     const st = rasc.estado, pend = rasc.pendentes(), inc = rasc.incompletos();
     let sinal, cls;
     if (st.subindo) { sinal = "Subindo para o banco…"; cls = "andando"; }
@@ -557,14 +679,16 @@ function cabecalho(rasc, { editarDados }) {
         el("button", { type: "button", class: "discreto", onclick: editarDados }, "Editar dados")),
       el("div", { class: "insp-topo-linha insp-topo-contas" },
         chipProgramacao(d),
-        el("span", { class: "insp-topo-num" }, plural(c.registros, "registro", "registros")),
-        c.irregularidades ? chip(plural(c.irregularidades, "irregularidade", "irregularidades"), "hoje") : null,
+        d.modo === "checklist" ? el("span", { class: "insp-topo-num" }, plural(c.registros, "registro", "registros"))
+          : el("span", { class: "insp-topo-num" }, plural(c.irregularidades, "irregularidade", "irregularidades")),
+        d.modo === "checklist" && c.irregularidades ? chip(plural(c.irregularidades, "irregularidade", "irregularidades"), "hoje") : null,
         c.p1 ? chip(`${c.p1} P1`, "p1") : null,
         c.fotos ? el("span", { class: "insp-topo-num insp-fraco" }, plural(c.fotos, "foto", "fotos")) : null,
+        cp.pecas ? el("span", { class: "insp-topo-num insp-fraco" }, plural(cp.pecas, "peça", "peças")) : null,
         d.modo === "checklist" ? el("span", { class: "insp-topo-num insp-fraco" }, `checklist: ${c.checklistAvaliados} de ${c.checklistTotal} avaliados`) : null),
       el("div", { class: "insp-topo-linha insp-sinal", role: "status" },
         chip(sinal, cls),
-        inc ? chip(`${plural(inc, "registro incompleto", "registros incompletos")}: só neste aparelho`, "hoje") : null,
+        inc ? chip(`${plural(inc, "item incompleto", "itens incompletos")}: só neste aparelho`, "hoje") : null,
         (st.erro || st.semRede) && pend > inc ? el("button", { type: "button", class: "mini", onclick: () => rasc.subir() }, "Tentar de novo") : null),
       ...d.avisos.map((a) => el("p", { class: "insp-alerta" }, a)));
     if (novo.textContent === raiz.textContent && raiz.firstChild) return;
@@ -624,20 +748,45 @@ async function editarDados(rasc) {
 function miniatura(rasc, f, i, depois) {
   const img = el("img", { alt: `Foto ${i + 1}`, loading: "lazy", decoding: "async" });
   B.urlDaFoto(f).then((u) => { if (u) img.src = u; });
-  return el("button", { type: "button", class: "insp-mini" + (f._subiu ? "" : " so-aqui"),
-    title: f._subiu ? "Foto no banco" : "Foto guardada neste aparelho (sobe com sinal)",
-    "aria-label": `Foto ${i + 1}${f._subiu ? "" : ", ainda neste aparelho"}`, onclick: () => verFoto(rasc, f, i, depois) }, img);
+  return el("button", { type: "button", class: "insp-mini" + (f._subiu ? "" : " so-aqui") + (f.destaque ? " destaque" : ""),
+    title: (f._subiu ? "Foto no banco" : "Foto guardada neste aparelho (sobe com sinal)") + (f.destaque ? " · em destaque no relatório" : ""),
+    "aria-label": `Foto ${i + 1}${f._subiu ? "" : ", ainda neste aparelho"}${f.destaque ? ", em destaque" : ""}`,
+    onclick: () => verFoto(rasc, f, i, depois) }, img,
+    ...(f.destaque ? [el("span", { class: "insp-mini-marca", "aria-hidden": "true" }, icone("estrela", 14))] : []));
+}
+
+/** A foto aberta, grande. Tocar nela amplia no tamanho de verdade (e se arrasta para ver o detalhe); tocar de novo
+ *  volta. No rascunho: pôr ou tirar o destaque (no relatório, a de destaque vai na largura toda) e apagar. */
+export function fotoAmpliavel(src, alt) {
+  const img = el("img", { class: "insp-foto-grande", alt });
+  if (src) img.src = src;
+  const quadro = el("button", { type: "button", class: "insp-foto-quadro", "aria-pressed": "false", title: "Tocar para ampliar",
+    onclick: () => {
+      const amplia = !quadro.classList.contains("ampliada");
+      quadro.classList.toggle("ampliada", amplia);
+      quadro.setAttribute("aria-pressed", String(amplia));
+      quadro.title = amplia ? "Tocar para voltar" : "Tocar para ampliar";
+    } }, img);
+  return { quadro, img };
 }
 
 async function verFoto(rasc, f, i, depois) {
-  const img = el("img", { class: "insp-foto-grande", alt: `Foto ${i + 1}` });
+  const { quadro, img } = fotoAmpliavel("", `Foto ${i + 1}`);
   B.urlDaFoto(f).then((u) => { if (u) img.src = u; });
-  const r = await caixa({ titulo: `Foto ${i + 1}`, largura: "920px",
-    corpo: el("div", {}, img, el("p", { class: "insp-nota" }, `${f.largura}×${f.altura} px · ${Math.round((f.bytes || 0) / 1024)} kB · ` +
-      (f._subiu ? "no banco" : "guardada neste aparelho"))),
-    acoes: rasc.somenteLeitura ? [{ rotulo: "Fechar", valor: false }]
-      : [{ rotulo: "Apagar a foto", classe: "perigo", valor: "apagar" }, { rotulo: "Fechar", classe: "primario", valor: false }] });
-  if (r === "apagar" && await confirmar("Apagar a foto?", "Ela sai do registro e do banco. Não dá para desfazer.", "Apagar")) {
+  const rec = B.recursosConhecidos() || {};
+  const acoes = rasc.somenteLeitura ? [{ rotulo: "Fechar", valor: false }] : [
+    { rotulo: "Apagar a foto", classe: "perigo", valor: "apagar" },
+    ...(rec.destaque ? [{ rotulo: f.destaque ? "Tirar o destaque" : "Destacar no relatório", valor: "destaque" }] : []),
+    { rotulo: "Fechar", classe: "primario", valor: false }];
+  const r = await caixa({ titulo: `Foto ${i + 1}${f.destaque ? " · em destaque" : ""}`, largura: "920px",
+    corpo: el("div", {}, quadro, el("p", { class: "insp-nota" }, `${f.largura}×${f.altura} px · ${Math.round((f.bytes || 0) / 1024)} kB · ` +
+      (f._subiu ? "no banco" : "guardada neste aparelho") + " · toque na foto para ampliar" +
+      (rec.destaque ? ". A foto em destaque vai na largura toda do relatório; as outras, de duas em duas." : ""))),
+    acoes });
+  if (r === "destaque") {
+    try { rasc.destacarFoto(f.id, !f.destaque); } catch (e) { erro(e.message); }
+    depois();
+  } else if (r === "apagar" && await confirmar("Apagar a foto?", "Ela sai do registro e do banco. Não dá para desfazer.", "Apagar")) {
     try { rasc.apagarFoto(f.id); } catch (e) { erro(e.message); }
     depois();
   }
@@ -671,33 +820,40 @@ async function conferencia(raiz, rasc, { ir, desmontes, voltarPara }) {
       el("small", {}, "Opcional. Entra no fim do relatório, como você escreveu."))),
     pe);
 
+  const livre = d.modo !== "checklist";
   const pintar = () => {
-    const c = rasc.contas(), faltas = rasc.faltas(), pend = rasc.pendentes();
+    const c = rasc.contas(), cp = R.contarPecas(d), faltas = rasc.faltas(), pend = rasc.pendentes();
     const novo = el("div", {},
-      el("h2", { class: "insp-h2" }, "Registros"),
-      el("div", { class: "kpis" },
-        kpi("Registros", c.registros, d.modo === "checklist" && c.registrosLivres ? `${c.registrosLivres} fora do checklist` : ""),
-        kpi("OK", c.registrosOk, "", "ok"),
-        kpi("Com irregularidade", c.registrosIrregulares, "", c.registrosIrregulares ? "hoje" : ""),
-        ...(d.modo === "checklist" || c.registrosNA ? [kpi("Não se aplica", c.registrosNA)] : [])),
-      ...(d.modo === "checklist" ? [
+      // na livre, os registros são as irregularidades (sem OK): a conta dos registros é só a do checklist
+      ...(livre ? [] : [
+        el("h2", { class: "insp-h2" }, "Registros"),
+        el("div", { class: "kpis" },
+          kpi("Registros", c.registros, c.registrosLivres ? `${c.registrosLivres} fora do checklist` : ""),
+          kpi("OK", c.registrosOk, "", "ok"),
+          kpi("Com irregularidade", c.registrosIrregulares, "", c.registrosIrregulares ? "hoje" : ""),
+          kpi("Não se aplica", c.registrosNA)),
         el("h2", { class: "insp-h2" }, "Checklist de referência"),
         el("div", { class: "kpis" },
           kpi("Avaliados", `${c.checklistAvaliados} de ${c.checklistTotal}`, "OK + irregularidade"),
           kpi("Não se aplica", c.checklistNA),
-          kpi("Não avaliados", c.checklistNaoAvaliados, "não impedem concluir"))] : []),
+          kpi("Não avaliados", c.checklistNaoAvaliados, "não impedem concluir"))]),
       el("h2", { class: "insp-h2" }, "Irregularidades"),
       el("div", { class: "kpis" },
-        kpi("Irregularidades", c.irregularidades, "vão para o tratamento do PCM"),
+        kpi("Irregularidades", c.irregularidades, "vão para o acompanhamento"),
         kpi("P1", c.p1, "", c.p1 ? "vencida" : ""), kpi("P2", c.p2), kpi("P3", c.p3),
-        kpi("Fotos", c.fotos)),
+        kpi("Fotos", c.fotos),
+        ...(cp.pecas || cp.irregularidadesComPeca ? [kpi("Peças", cp.pecas, cp.pecasSemCodigo ? `${cp.pecasSemCodigo} sem código`
+          : cp.irregularidadesComPeca ? plural(cp.irregularidadesComPeca, "irregularidade pede", "irregularidades pedem") : "")] : [])),
+      livre && c.registrosOk ? el("p", { class: "insp-nota" }, `${plural(c.registrosOk, "registro OK de antes continua", "registros OK de antes continuam")} na inspeção (a livre agora registra só irregularidades).`) : null,
       faltas.length ? el("section", { class: "insp-bloco insp-faltas", role: "alert" },
         el("h2", { class: "insp-h2" }, "Falta para concluir"),
         el("p", {}, R.fraseDasFaltas(faltas)),
         el("ul", {}, faltas.map((f) => el("li", {}, f.chave
           ? el("button", { type: "button", class: "insp-link", onclick: () => ir(`r=${d.id}&reg=${encodeURIComponent(f.chave)}`) }, f.texto)
           : f.texto))))
-        : el("p", { class: "insp-ok" }, "Pronto para concluir. As irregularidades não impedem: elas vão para o tratamento do PCM."),
+        : rasc.semIrregularidade()
+          ? el("p", { class: "insp-ok" }, "Nenhuma irregularidade registrada: ao concluir, a inspeção fica registrada como frota sem irregularidade (a tela pede a confirmação).")
+          : el("p", { class: "insp-ok" }, "Pronto para concluir. As irregularidades não impedem: elas vão para o acompanhamento do inspetor e do PCM."),
       listaRegistros(rasc, { ir }));
     if (novo.textContent !== corpo.textContent || !corpo.firstChild) limpar(corpo).append(...novo.childNodes);
     limpar(pe).append(
@@ -731,7 +887,13 @@ async function conferencia(raiz, rasc, { ir, desmontes, voltarPara }) {
   async function concluir(e) {
     const b = e.currentTarget;          // antes de esperar: depois do await o evento já não tem alvo
     const prog = d.programacao_id ? ` A programação de ${d.programacao_mes || "do mês"} fica concluída.` : "";
-    if (!(await confirmar("Concluir a inspeção?", "Depois de concluída, ela não muda mais: o relatório sai com o número e as irregularidades vão para o PCM." + prog, "Concluir"))) return;
+    const rec = B.recursosConhecidos() || {};
+    const depois = rec.revisao ? "Depois de concluída, o relatório sai com o número, as irregularidades vão para o acompanhamento e o que for corrigido fica registrado como revisão."
+      : "Depois de concluída, ela não muda mais: o relatório sai com o número e as irregularidades vão para o PCM.";
+    const ok = rasc.semIrregularidade()
+      ? await confirmar("Concluir sem irregularidade?", `Nenhuma irregularidade foi registrada: a inspeção da ${d.frota} fica concluída como frota sem irregularidade (o relatório diz isso).${prog}`, "Concluir sem irregularidade")
+      : await confirmar("Concluir a inspeção?", depois + prog, "Concluir");
+    if (!ok) return;
     b.disabled = true;
     b.textContent = "Concluindo…";
     try {
@@ -767,17 +929,23 @@ async function conferencia(raiz, rasc, { ir, desmontes, voltarPara }) {
 /** Os registros por sistema, curtos (a conferência): cada um leva ao registro no rascunho. */
 function listaRegistros(rasc, { ir }) {
   const d = rasc.doc;
+  const livre = d.modo !== "checklist";
   const gs = R.emSistemas(rasc.registros());
-  if (!gs.length) return el("p", { class: "insp-nota" }, "Nenhum registro ainda.");
+  if (!gs.length) return el("p", { class: "insp-nota" }, livre ? "Nenhuma irregularidade registrada." : "Nenhum registro ainda.");
   return el("section", { class: "insp-bloco insp-conf-regs" },
-    el("h2", { class: "insp-h2" }, "Os registros"),
+    el("h2", { class: "insp-h2" }, livre ? "As irregularidades" : "Os registros"),
     gs.map((g) => el("div", { class: "insp-conf-sis" },
-      el("h3", {}, g.sistema, el("span", { class: "insp-fraco" }, ` · ${plural(g.registros.length, "registro", "registros")}`)),
-      el("ul", { class: "insp-lista-reg" }, g.registros.map((r) => el("li", {},
-        el("button", { type: "button", class: "insp-conf-reg", onclick: () => ir(`r=${d.id}&reg=${encodeURIComponent(r.chave)}`) },
-          el("span", { class: "insp-reg-nome" }, r.componente || "Sem componente"),
-          chip(CURTO[r.resultado] || r.resultado, CHIP[r.resultado]),
-          r.prioridade ? chip("P" + r.prioridade, r.prioridade === 1 ? "p1" : "") : null,
-          r.fotos.length ? el("span", { class: "insp-reg-nfotos" }, icone("camera", 15), String(r.fotos.length)) : null,
-          r.descricao ? el("span", { class: "insp-conf-desc" }, r.descricao) : null)))))));
+      el("h3", {}, g.sistema, el("span", { class: "insp-fraco" }, ` · ${livre && g.registros.every((r) => r.resultado === "irregular")
+        ? plural(g.registros.length, "irregularidade", "irregularidades") : plural(g.registros.length, "registro", "registros")}`)),
+      el("ul", { class: "insp-lista-reg" }, g.registros.map((r) => {
+        const np = rasc.pecasDoRegistro(r.chave).length;
+        return el("li", {},
+          el("button", { type: "button", class: "insp-conf-reg", onclick: () => ir(`r=${d.id}&reg=${encodeURIComponent(r.chave)}`) },
+            el("span", { class: "insp-reg-nome" }, r.componente || "Sem componente"),
+            livre && r.resultado === "irregular" ? null : chip(CURTO[r.resultado] || r.resultado, CHIP[r.resultado]),
+            r.prioridade ? chip("P" + r.prioridade, r.prioridade === 1 ? "p1" : "") : null,
+            r.fotos.length ? el("span", { class: "insp-reg-nfotos", title: plural(r.fotos.length, "foto", "fotos") }, icone("camera", 15), String(r.fotos.length)) : null,
+            np ? el("span", { class: "insp-reg-nfotos", title: plural(np, "peça", "peças") }, icone("peca", 15), String(np)) : null,
+            r.descricao ? el("span", { class: "insp-conf-desc" }, r.descricao) : null));
+      })))));
 }

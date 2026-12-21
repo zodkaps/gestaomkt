@@ -227,14 +227,17 @@ export function gerandoParado(linha, agora = Date.now(), ms = 3 * 60e3) {
   return !Number.isFinite(em) || agora - em > ms;
 }
 
-/** A última versão pronta e se o tratamento mudou depois dela (o PCM pode pedir a versão nova). */
+/** A última versão pronta e o que mudou depois dela: o tratamento (`mudaram`: o PCM pede a versão nova) e as
+ *  revisões da inspeção (`revisoes`, sql/12: quem fez a inspeção também gera a dele, depois de editar). */
 export function versaoNovaCabe(insp) {
   const rels = insp.relatorios || [];
   const ultima = rels[rels.length - 1];
-  if (!ultima || ultima.situacao !== "pronto") return { cabe: false, ultima: ultima || null, mudaram: 0 };
+  if (!ultima || ultima.situacao !== "pronto") return { cabe: false, ultima: ultima || null, mudaram: 0, revisoes: 0 };
   const desde = Date.parse(ultima.gerado_em || "");
-  const mudaram = (insp.irregularidades || []).filter((r) => r.tratada_em && Date.parse(r.tratada_em) > desde).length;
-  return { cabe: mudaram > 0, ultima, mudaram };
+  const depois = (em) => !!em && Date.parse(em) > desde;
+  const mudaram = (insp.irregularidades || []).filter((r) => depois(r.tratada_em)).length;
+  const revisoes = (insp.revisoes || []).filter((v) => depois(v.em)).length;
+  return { cabe: mudaram > 0 || revisoes > 0, ultima, mudaram, revisoes };
 }
 
 // ── o desenho ──────────────────────────────────────────────────────────────
@@ -743,6 +746,7 @@ async function gerarUmaVez(id, { versaoNova = false, aoAndar = () => {} } = {}) 
   const insp = await B.inspecaoCompleta(id);
   if (!insp) throw new Error("A inspeção não foi encontrada.");
   if (insp.situacao !== "concluida") throw new Error("O relatório sai da inspeção concluída.");
+  if (R.feitaFora(insp)) throw new Error("A inspeção feita fora do sistema não tem relatório gerado aqui: os arquivos dela estão na ficha.");
   const rels = insp.relatorios || [];
   const ultima = rels[rels.length - 1] || null;
   let linha;
@@ -795,20 +799,27 @@ export async function gerarComTentativas(id, { aoAndar = () => {}, esperas = [0,
   throw ultimo;
 }
 
-/** Ao abrir as Inspeções: as inspeções que quem entrou concluiu (nos últimos 60 dias) sem o relatório pronto saem
- *  agora; as que já têm relatório deixam de ocupar o aparelho. Sem sinal, fica para a próxima. */
+/** Ao abrir as Inspeções: as inspeções que quem entrou concluiu (nos últimos 60 dias, as do site: a feita fora não
+ *  tem relatório gerado aqui) sem o relatório pronto saem agora; a revisada depois da última versão (a revisão salva
+ *  sem sinal, que subiu sozinha) ganha a versão nova; as que já têm relatório deixam de ocupar o aparelho. Sem sinal,
+ *  fica para a próxima. */
 export async function retomar() {
   if (!nuvem.autenticado()) return 0;
   const desde = new Date(Date.now() - 60 * 86400e3).toISOString();
   let ls;
   try {
-    ls = (await nuvem.rest(`inspecoes_resumo?situacao=eq.concluida&registrada_por=eq.${enc(pessoas.nome())}` +
-      `&concluida_em=gte.${enc(desde)}&select=id,relatorio_situacao,relatorio_em,relatorio_versao&limit=200`)) || [];
+    // `select=*`: a coluna da última revisão (`revisao_em`) só existe com o sql/12
+    ls = (await nuvem.rest(`inspecoes_resumo?situacao=eq.concluida&origem=eq.site&registrada_por=eq.${enc(pessoas.nome())}` +
+      `&concluida_em=gte.${enc(desde)}&select=*&limit=200`)) || [];
   } catch (e) { return 0; }
   let n = 0;
   for (const l of ls) {
     if (l.relatorio_situacao === "pronto") {
       if (await L.lerRascunho(l.id).catch(() => null)) await esquecerNoAparelho(l.id);
+      if (!revisadaDepois(l)) continue;
+      try { await gerar(l.id, { versaoNova: true }); n++; } catch (e) {
+        if (B.semRede(e.original || e)) break;
+      }
       continue;
     }
     if (l.relatorio_situacao === "gerando" && !gerandoParado({ situacao: "gerando", gerado_em: l.relatorio_em })) continue;
@@ -818,6 +829,9 @@ export async function retomar() {
   }
   return n;
 }
+
+/** A inspeção foi revisada depois da última versão do relatório (a linha da vista `inspecoes_resumo` do 12)? */
+export const revisadaDepois = (l) => !!(l && l.revisao_em && l.relatorio_em && Date.parse(l.revisao_em) > Date.parse(l.relatorio_em));
 
 /** O PDF de uma versão, do bucket (privado: baixa com o token de quem pediu). */
 export async function baixarPDF(linha) {

@@ -10,6 +10,12 @@
 //
 // Três contas que não se misturam (regra do Mateus): os REGISTROS, os COMPONENTES do checklist avaliados (quando a
 // inspeção usa o checklist) e as IRREGULARIDADES registradas (a fila do PCM). Uma tela que soma duas está errada.
+//
+// A quarta etapa (16/12/2026, o que o David viu no uso; sql/12_inspecao_pecas_e_revisao.sql): a inspeção LIVRE
+// registra só o que está errado — cada registro é uma irregularidade, sem o OK, e a frota sem nenhuma conclui sem
+// registro (a tela pede a confirmação). A irregularidade diz se precisa de PEÇA e quais (uma quarta conta, que também
+// não se mistura). A inspeção concluída muda só pela REVISÃO: a pessoa edita uma cópia, e o que mudou vai ao banco de
+// uma vez (`mudancasDaRevisao`), com o antes e o depois.
 
 import { chaveFrota, busca } from "../texto.js";
 
@@ -48,7 +54,10 @@ export const rotuloPrioridade = p => prioridadeValida(p) ? "P" + prioridadeValid
 /** Os tamanhos que o banco aceita (os `check` do sql/09): a tela corta antes, para o banco não recusar. */
 export const LIMITES = { frota: 40, tipo_veiculo: 60, local: 120, obs_gerais: 4000, justificativa: 1000,
   observacao: 2000, descricao: 2000, componente: 120, grupo: 80, analise: 4000, encaminhamento: 200,
-  responsavel: 120, fornecedor: 120, os_protheus: 40, nome_modelo: 80, nome_grupo: 80, nome_componente: 120 };
+  responsavel: 120, fornecedor: 120, os_protheus: 40, nome_modelo: 80, nome_grupo: 80, nome_componente: 120,
+  // os do sql/11 e do sql/12
+  peca_codigo: 60, peca_descricao: 300, peca_unidade: 20, peca_observacao: 1000, motivo_revisao: 500,
+  comentario: 2000, motivo_apagar: 500, anexo_nome: 200 };
 
 /** Os campos do tratamento que o histórico registra, com o nome que a tela mostra. */
 export const CAMPOS_TRATAMENTO = {
@@ -61,6 +70,26 @@ export const CAMPOS_TRATAMENTO = {
   os_protheus: "OS do Protheus",
   proxima_parada: "Na próxima parada",
 };
+
+/** Os campos do histórico da irregularidade: o tratamento (do PCM) e, desde o sql/12, o que o inspetor registrou e
+ *  muda pela revisão (a peça e a foto também). */
+export const CAMPOS_HISTORICO = {
+  ...CAMPOS_TRATAMENTO,
+  sistema: "Sistema",
+  componente: "Componente",
+  descricao: "Descrição",
+  observacao: "Observação técnica",
+  prioridade: "Prioridade",
+  precisa_peca: "Precisa de peça",
+  peca: "Peça",
+  foto: "Foto",
+};
+/** O campo é do tratamento (o PCM muda na hora) ou do registro (o inspetor registrou; muda pela revisão)? */
+export const ehDoTratamento = campo => Object.prototype.hasOwnProperty.call(CAMPOS_TRATAMENTO, campo);
+
+/** Quem mudou, pelo papel (o banco guarda o papel de quem entrou, no histórico, na revisão e na conversa). */
+const PAPEIS = { pcm: "PCM", inspetor: "Inspetor", operacao: "Operação", consulta: "Consulta", banco: "Banco" };
+export const rotuloPapel = p => PAPEIS[p] || "";
 
 /** Um identificador novo para o que nasce no aparelho (inspeção, registro, irregularidade, foto, relatório): o
  *  reenvio sem sinal não duplica, porque o banco já conhece o id. */
@@ -186,6 +215,345 @@ export function sugestoes(ck = {}, itens = []) {
     sistemas,
     componentes: (sistema) => [...(porSistema.get(limparNome(sistema)) || [])].sort((a, b) => a.localeCompare(b, "pt-BR")),
   };
+}
+
+// ── as peças (sql/12) ──────────────────────────────────────────────────────
+
+/** As unidades que a tela sugere (a pessoa escreve outra, se precisar). */
+export const UNIDADES = ["un", "pç", "jg", "kit", "par", "cj", "m", "l", "kg"];
+
+/** A quantidade como número (aceita "1,5"): maior que zero, até 99999, com até 3 casas. Null se não vale. */
+export function quantidadeValida(q) {
+  if (q === "" || q == null) return null;
+  const n = typeof q === "number" ? q : Number(String(q).trim().replace(/\s/g, "").replace(",", "."));
+  if (!Number.isFinite(n) || n <= 0 || n > 99999) return null;
+  return Math.round(n * 1000) / 1000;
+}
+
+/** A quantidade para ler: "1", "1,5", "0,25" (sem zero sobrando, com vírgula). */
+export function textoQuantidade(q) {
+  const n = quantidadeValida(q);
+  return n == null ? "" : String(n).replace(".", ",");
+}
+
+/** A peça em texto curto, como o banco escreve no histórico (`insp_texto_peca`): "2 jg · PST-001 · Jogo de
+ *  pastilhas"; sem código, "sem código". */
+export function textoPeca(p = {}) {
+  const q = textoQuantidade(p.quantidade) || "1";
+  const un = limparNome(p.unidade) || "un";
+  return [`${q} ${un}`, limparNome(p.codigo) || "sem código", limparNome(p.descricao)].filter(Boolean).join(" · ");
+}
+
+/** O que falta na peça para subir: o código ou a descrição (o código pode ficar para depois) e a quantidade. */
+export function faltaNaPeca(p = {}) {
+  const f = [];
+  if (vazio(p.codigo) && vazio(p.descricao)) f.push("o código ou a descrição");
+  if (quantidadeValida(p.quantidade) == null) f.push("a quantidade");
+  return f;
+}
+
+/** As peças de uma irregularidade, na ordem em que entraram: pela hora; na mesma hora (duas no mesmo instante, no
+ *  aparelho), na ordem da lista — o sort do JavaScript não troca os empatados de lugar. */
+export const pecasDa = (irregularidadeId, pecas = []) =>
+  pecas.filter(p => p.irregularidade_id === irregularidadeId)
+    .sort((a, b) => texto(a.criada_em).localeCompare(texto(b.criada_em)));
+
+/** A irregularidade precisa de peça? A marca, ou alguma peça registrada nela. */
+export const precisaPeca = (irr, pecas = []) => !!(irr && (irr.precisa_peca || pecas.some(p => p.irregularidade_id === irr.id)));
+
+/** A conta das peças, à parte das irregularidades: quantas peças, quantas sem código e quantas irregularidades
+ *  precisam de peça (com a marca ou com peça). */
+export function contarPecas({ irregularidades = [], pecas = [] } = {}) {
+  const ids = new Set(irregularidades.map(r => r.id));
+  const minhas = pecas.filter(p => ids.has(p.irregularidade_id));
+  return {
+    pecas: minhas.length,
+    pecasSemCodigo: minhas.filter(p => vazio(p.codigo)).length,
+    irregularidadesComPeca: irregularidades.filter(r => precisaPeca(r, minhas)).length,
+  };
+}
+
+// ── a revisão da inspeção concluída (sql/12) ───────────────────────────────
+
+const limpo = v => limparNome(v);
+const txtLivre = v => texto(v).trim();
+const mesmo = (a, b) => (a == null ? "" : String(a)) === (b == null ? "" : String(b));
+
+/** As mudanças de uma revisão: o que a pessoa mudou na cópia (`doc`) em relação ao que abriu (`base`), no formato da
+ *  função `salvar_revisao_inspecao` do banco. Só vai o que mudou (o banco guarda o antes e o depois). As duas são
+ *  { itens, irregularidades, pecas, fotos, obs_gerais }, como as linhas do banco. */
+export function mudancasDaRevisao(base = {}, doc = {}) {
+  const m = { registros: [], irregularidades: [], pecas: [], pecas_removidas: [], fotos_novas: [], fotos: [] };
+  const por = l => new Map((l || []).map(x => [x.id, x]));
+  const bItens = por(base.itens), bIrr = por(base.irregularidades), bPecas = por(base.pecas), bFotos = por(base.fotos);
+
+  // 1. os registros livres: os novos (sempre irregularidade) e os nomes mudados (o do checklist não muda)
+  for (const x of doc.itens || []) {
+    if (x.componente_id) continue;
+    const b = bItens.get(x.id);
+    if (!b) { m.registros.push({ id: x.id, novo: true, sistema: limpo(x.grupo), componente: limpo(x.componente) }); continue; }
+    const r = { id: x.id };
+    if (!mesmo(limpo(x.grupo), limpo(b.grupo))) r.sistema = limpo(x.grupo);
+    if (!mesmo(limpo(x.componente), limpo(b.componente))) r.componente = limpo(x.componente);
+    if (Object.keys(r).length > 1) m.registros.push(r);
+  }
+  // 2. as irregularidades: a nova (do registro novo) e a parte do inspetor das que já existiam
+  for (const r of doc.irregularidades || []) {
+    const b = bIrr.get(r.id);
+    if (!b) {
+      m.irregularidades.push({ id: r.id, novo: true, item_id: r.item_id, descricao: txtLivre(r.descricao),
+        observacao: txtLivre(r.observacao), prioridade: prioridadeValida(r.prioridade), precisa_peca: !!r.precisa_peca });
+      continue;
+    }
+    const d = { id: r.id };
+    if (!mesmo(txtLivre(r.descricao), txtLivre(b.descricao))) d.descricao = txtLivre(r.descricao);
+    if (!mesmo(txtLivre(r.observacao), txtLivre(b.observacao))) d.observacao = txtLivre(r.observacao);
+    if (prioridadeValida(r.prioridade) !== prioridadeValida(b.prioridade)) d.prioridade = prioridadeValida(r.prioridade);
+    if (!!r.precisa_peca !== !!b.precisa_peca) d.precisa_peca = !!r.precisa_peca;
+    // a adicional de antes, sem registro, guarda o nome nela mesma
+    if (!r.item_id && r.origem === "adicional") {
+      if (!mesmo(limpo(r.grupo), limpo(b.grupo))) d.sistema = limpo(r.grupo);
+      if (!mesmo(limpo(r.componente), limpo(b.componente))) d.componente = limpo(r.componente);
+    }
+    if (Object.keys(d).length > 1) m.irregularidades.push(d);
+  }
+  // 3. as peças: a nova inteira; a mudada, só o que mudou (com a irregularidade, que o banco confere)
+  const CAMPOS_PECA = ["codigo", "descricao", "unidade", "observacao"];
+  for (const p of doc.pecas || []) {
+    const b = bPecas.get(p.id);
+    const q = quantidadeValida(p.quantidade);
+    if (!b) {
+      m.pecas.push({ id: p.id, irregularidade_id: p.irregularidade_id, codigo: txtLivre(p.codigo), descricao: txtLivre(p.descricao),
+        quantidade: q, unidade: limpo(p.unidade) || "un", observacao: txtLivre(p.observacao) });
+      continue;
+    }
+    const d = { id: p.id, irregularidade_id: p.irregularidade_id };
+    for (const k of CAMPOS_PECA) {
+      const v = k === "unidade" ? (limpo(p[k]) || "un") : txtLivre(p[k]);
+      const v0 = k === "unidade" ? (limpo(b[k]) || "un") : txtLivre(b[k]);
+      if (!mesmo(v, v0)) d[k] = v;
+    }
+    if (q !== quantidadeValida(b.quantidade)) d.quantidade = q;
+    if (Object.keys(d).length > 2) m.pecas.push(d);
+  }
+  const agoraPecas = new Set((doc.pecas || []).map(p => p.id));
+  for (const id of bPecas.keys()) if (!agoraPecas.has(id)) m.pecas_removidas.push(id);
+  // 4. as fotos: as novas (o arquivo sobe antes) e as que mudam (destaque, retirada ou devolvida)
+  for (const f of doc.fotos || []) {
+    const b = bFotos.get(f.id);
+    if (!b) {
+      if (f.removida_em) continue;              // pôs e tirou na mesma revisão: não vai
+      m.fotos_novas.push({ id: f.id, ...(f.item_id ? { item_id: f.item_id } : { irregularidade_id: f.irregularidade_id }),
+        largura: f.largura || null, altura: f.altura || null, bytes: f.bytes || null, destaque: !!f.destaque });
+      continue;
+    }
+    const d = { id: f.id };
+    if (!!f.destaque !== !!b.destaque) d.destaque = !!f.destaque;
+    if (!!f.removida_em !== !!b.removida_em) d.removida = !!f.removida_em;
+    if (Object.keys(d).length > 1) m.fotos.push(d);
+  }
+  // 5. as observações gerais
+  if (!mesmo(txtLivre(doc.obs_gerais), txtLivre(base.obs_gerais))) m.obs_gerais = txtLivre(doc.obs_gerais);
+  return m;
+}
+
+/** A revisão não mudou nada? */
+export const revisaoVazia = (m = {}) => !("obs_gerais" in m) &&
+  ["registros", "irregularidades", "pecas", "pecas_removidas", "fotos_novas", "fotos"].every(k => !(m[k] || []).length);
+
+/** O que a revisão muda, em uma frase curta ("2 irregularidades corrigidas, 1 nova; 3 peças; 2 fotos novas"). */
+export function fraseDaRevisao(m = {}) {
+  const n = k => (m[k] || []).length;
+  const novas = (m.irregularidades || []).filter(r => r.novo).length;
+  const mudadas = n("irregularidades") - novas + (m.registros || []).filter(r => !r.novo).length;
+  const partes = [];
+  if (novas) partes.push(plural(novas, "irregularidade nova", "irregularidades novas"));
+  if (mudadas) partes.push(plural(mudadas, "correção", "correções"));
+  if (n("pecas") || n("pecas_removidas")) partes.push(plural(n("pecas") + n("pecas_removidas"), "mudança de peça", "mudanças de peça"));
+  if (n("fotos_novas")) partes.push(plural(n("fotos_novas"), "foto nova", "fotos novas"));
+  const retiradas = (m.fotos || []).filter(f => f.removida === true).length;
+  const outras = n("fotos") - retiradas;
+  if (retiradas) partes.push(plural(retiradas, "foto retirada", "fotos retiradas"));
+  if (outras) partes.push(plural(outras, "foto mudada", "fotos mudadas"));
+  if ("obs_gerais" in m) partes.push("as observações gerais");
+  return partes.join(", ");
+}
+
+/** O que impede salvar a revisão (as mesmas regras do banco): a irregularidade sem descrição ou prioridade, o
+ *  registro sem sistema ou componente, a peça sem código nem descrição. Um por linha, com o registro. */
+export function faltasNaRevisao(doc = {}) {
+  const faltas = [];
+  const regs = registros(doc);
+  for (const r of regs) {
+    const onde = `${r.sistema || "Sem sistema"} · ${r.componente || "sem componente"}`;
+    if (r.livre && (vazio(r.sistema) || vazio(r.componente))) {
+      faltas.push({ chave: r.chave, texto: `${onde}: falta o sistema ou o componente` });
+    }
+    for (const irr of r.irregularidades) {
+      const f = [];
+      if (vazio(irr.descricao)) f.push("a descrição");
+      if (!prioridadeValida(irr.prioridade)) f.push("a prioridade");
+      if (f.length) faltas.push({ chave: r.chave, texto: `${onde}: falta ${f.join(" e ")} da irregularidade` });
+      for (const p of pecasDa(irr.id, doc.pecas || [])) {
+        const fp = faltaNaPeca(p);
+        if (fp.length) faltas.push({ chave: r.chave, texto: `${onde}: falta ${fp.join(" e ")} da peça` });
+      }
+    }
+  }
+  return faltas;
+}
+
+/** Aplica as mudanças de uma revisão sobre uma inspeção (a cópia que a pessoa edita, refeita em cima do que o banco
+ *  tem agora quando outra pessoa salvou antes: `rebase`). Devolve uma cópia nova; não muda a de entrada. */
+export function aplicarMudancas(doc = {}, m = {}) {
+  const d = JSON.parse(JSON.stringify({ itens: [], irregularidades: [], pecas: [], fotos: [], ...doc }));
+  const achar = (l, id) => l.find(x => x.id === id);
+  for (const r of m.registros || []) {
+    if (r.novo) {
+      if (!achar(d.itens, r.id)) d.itens.push({ id: r.id, componente_id: null, grupo: r.sistema, componente: r.componente,
+        resultado: "irregular", justificativa: "", observacao: "", ordem_grupo: 0, ordem: 0, obrigatorio: false, criado_em: "" });
+      continue;
+    }
+    const x = achar(d.itens, r.id);
+    if (!x) continue;
+    if ("sistema" in r) x.grupo = r.sistema;
+    if ("componente" in r) x.componente = r.componente;
+    for (const i of d.irregularidades.filter(i => i.item_id === x.id)) { i.grupo = x.grupo; i.componente = x.componente; }
+  }
+  for (const r of m.irregularidades || []) {
+    if (r.novo) {
+      const x = achar(d.itens, r.item_id);
+      if (!achar(d.irregularidades, r.id)) d.irregularidades.push({ id: r.id, item_id: r.item_id, origem: "adicional",
+        componente_id: null, grupo: x ? x.grupo : "", componente: x ? x.componente : "", descricao: r.descricao,
+        observacao: r.observacao || "", prioridade: r.prioridade, precisa_peca: !!r.precisa_peca, situacao: "aguardando_analise", criada_em: "" });
+      continue;
+    }
+    const i = achar(d.irregularidades, r.id);
+    if (!i) continue;
+    for (const k of ["descricao", "observacao", "prioridade", "precisa_peca"]) if (k in r) i[k] = r[k];
+    if ("sistema" in r) i.grupo = r.sistema;
+    if ("componente" in r) i.componente = r.componente;
+  }
+  for (const p of m.pecas || []) {
+    const ja = achar(d.pecas, p.id);
+    if (ja) Object.assign(ja, p);
+    else d.pecas.push({ codigo: "", descricao: "", quantidade: 1, unidade: "un", observacao: "", criada_em: "", ...p });
+  }
+  const fora = new Set(m.pecas_removidas || []);
+  d.pecas = d.pecas.filter(p => !fora.has(p.id));
+  for (const f of m.fotos_novas || []) {
+    if (!achar(d.fotos, f.id)) d.fotos.push({ item_id: null, irregularidade_id: null, componente_id: null, ...f, removida_em: null, criada_em: "" });
+  }
+  for (const f of m.fotos || []) {
+    const ja = achar(d.fotos, f.id);
+    if (!ja) continue;
+    if ("destaque" in f) ja.destaque = !!f.destaque;
+    if ("removida" in f) ja.removida_em = f.removida ? (ja.removida_em || "revisao") : null;
+  }
+  if ("obs_gerais" in m) d.obs_gerais = m.obs_gerais;
+  return d;
+}
+
+/** Outra pessoa salvou uma revisão enquanto esta era editada: o que as duas mudaram no mesmo lugar. Para cada
+ *  campo desta revisão, compara o que era (`base`) com o que o banco tem agora (`atual`): mudou lá e aqui, para
+ *  valores diferentes, é conflito. [{ rotulo, campo, era, agora, minha }] */
+export function conflitosDaRevisao(m = {}, base = {}, atual = {}) {
+  const c = [];
+  const por = l => new Map((l || []).map(x => [x.id, x]));
+  const bI = por(base.itens), aI = por(atual.itens), bR = por(base.irregularidades), aR = por(atual.irregularidades);
+  const bP = por(base.pecas), aP = por(atual.pecas), bF = por(base.fotos), aF = por(atual.fotos);
+  const nome = (x) => x ? `${limpo(x.grupo) || "Sem sistema"} · ${limpo(x.componente) || "sem componente"}` : "";
+  const ver = (rotulo, campo, era, agora, minha) => {
+    if (!mesmo(era, agora) && !mesmo(agora, minha)) c.push({ rotulo, campo, era: texto(era), agora: texto(agora), minha: texto(minha) });
+  };
+  for (const r of m.registros || []) {
+    if (r.novo) continue;
+    const b = bI.get(r.id), a = aI.get(r.id);
+    if (!b || !a) continue;
+    if ("sistema" in r) ver(nome(b), "Sistema", limpo(b.grupo), limpo(a.grupo), r.sistema);
+    if ("componente" in r) ver(nome(b), "Componente", limpo(b.componente), limpo(a.componente), r.componente);
+  }
+  for (const r of m.irregularidades || []) {
+    if (r.novo) continue;
+    const b = bR.get(r.id), a = aR.get(r.id);
+    if (!b || !a) continue;
+    if ("descricao" in r) ver(nome(b), "Descrição", txtLivre(b.descricao), txtLivre(a.descricao), r.descricao);
+    if ("observacao" in r) ver(nome(b), "Observação técnica", txtLivre(b.observacao), txtLivre(a.observacao), r.observacao);
+    if ("prioridade" in r) ver(nome(b), "Prioridade", rotuloPrioridade(b.prioridade), rotuloPrioridade(a.prioridade), rotuloPrioridade(r.prioridade));
+    if ("precisa_peca" in r) ver(nome(b), "Precisa de peça", b.precisa_peca ? "sim" : "não", a.precisa_peca ? "sim" : "não", r.precisa_peca ? "sim" : "não");
+    if ("sistema" in r) ver(nome(b), "Sistema", limpo(b.grupo), limpo(a.grupo), r.sistema);
+    if ("componente" in r) ver(nome(b), "Componente", limpo(b.componente), limpo(a.componente), r.componente);
+  }
+  for (const p of m.pecas || []) {
+    const b = bP.get(p.id), a = aP.get(p.id);
+    if (!b) continue;                                       // peça nova: não tem como conflitar
+    if (!a) { c.push({ rotulo: textoPeca(b), campo: "Peça", era: textoPeca(b), agora: "retirada por outra pessoa", minha: textoPeca({ ...b, ...p }) }); continue; }
+    if (!mesmo(textoPeca(b) + txtLivre(b.observacao), textoPeca(a) + txtLivre(a.observacao))) {
+      ver(textoPeca(b), "Peça", textoPeca(b), textoPeca(a), textoPeca({ ...b, ...p }));
+    }
+  }
+  for (const id of m.pecas_removidas || []) {
+    const b = bP.get(id), a = aP.get(id);
+    if (b && a && !mesmo(textoPeca(b) + txtLivre(b.observacao), textoPeca(a) + txtLivre(a.observacao))) {
+      c.push({ rotulo: textoPeca(b), campo: "Peça", era: textoPeca(b), agora: textoPeca(a), minha: "retirada" });
+    }
+  }
+  for (const f of m.fotos || []) {
+    const b = bF.get(f.id), a = aF.get(f.id);
+    if (!b || !a) continue;
+    if ("removida" in f) ver("Foto", "Foto", b.removida_em ? "retirada" : "no relatório", a.removida_em ? "retirada" : "no relatório", f.removida ? "retirada" : "no relatório");
+    if ("destaque" in f) ver("Foto", "Destaque", b.destaque ? "sim" : "não", a.destaque ? "sim" : "não", f.destaque ? "sim" : "não");
+  }
+  if ("obs_gerais" in m) ver("Inspeção", "Observações gerais", txtLivre(base.obs_gerais), txtLivre(atual.obs_gerais), m.obs_gerais);
+  return c;
+}
+
+/** A edição refeita em cima do que o banco tem agora (outra revisão entrou antes): as mudanças desta, aplicadas
+ *  sobre a atual. Os conflitos ficam com o valor desta (a pessoa escolheu manter os dela). { base, doc } */
+export function rebaseRevisao(m = {}, atual = {}) {
+  const base = JSON.parse(JSON.stringify(atual));
+  return { base, doc: aplicarMudancas(base, m) };
+}
+
+/** As linhas de uma revisão, em texto (a ficha e o relatório): "Descrição de Freios · Pastilha: «antes» → «depois»". */
+export function linhasDaRevisao(rev = {}) {
+  const NOMES = { descricao: "a descrição", observacao: "a observação técnica", prioridade: "a prioridade",
+    precisa_peca: "a necessidade de peça", sistema: "o sistema", componente: "o componente", destaque: "o destaque",
+    obs_gerais: "as observações gerais" };
+  return (rev.mudancas || []).map(x => {
+    const onde = texto(x.rotulo);
+    const de = texto(x.de), para = texto(x.para);
+    switch (`${x.tipo}:${x.acao}`) {
+      case "registro:incluiu": return `Registro novo: ${onde}`;
+      case "irregularidade:incluiu": return `Irregularidade nova em ${onde}${para ? `: ${para}` : ""}`;
+      case "peca:incluiu": return `Peça nova${onde ? ` em ${onde}` : ""}: ${para}`;
+      case "peca:alterou": return `Peça corrigida${onde ? ` em ${onde}` : ""}: ${de} → ${para}`;
+      case "peca:removeu": return `Peça retirada${onde ? ` de ${onde}` : ""}: ${de}`;
+      case "foto:incluiu": return `Foto nova em ${onde}`;
+      case "foto:retirou": return `Foto retirada do relatório (guardada): ${onde}`;
+      case "foto:devolveu": return `Foto devolvida ao relatório: ${onde}`;
+      case "foto:alterou": return x.campo === "destaque" ? `Foto ${para === "sim" ? "posta em destaque" : "tirada do destaque"}: ${onde}`
+        : `Corrigiu a foto de ${onde}: ${de || "(vazio)"} → ${para || "(vazio)"}`;
+      default: {
+        const campo = NOMES[x.campo] || texto(x.campo);
+        return `Corrigiu ${campo}${onde && x.tipo !== "inspecao" ? ` de ${onde}` : ""}: ${de || "(vazio)"} → ${para || "(vazio)"}`;
+      }
+    }
+  });
+}
+
+// ── a conversa do acompanhamento (sql/12) ──────────────────────────────────
+
+/** A pergunta que espera resposta: o último pedido de complemento sem uma mensagem de outra pessoa depois dele (a
+ *  mesma regra da vista `irregularidades_pcm`). Null quando não há. */
+export function perguntaAberta(comentarios = []) {
+  const l = comentarios.slice().sort((a, b) => texto(a.em).localeCompare(texto(b.em)));
+  let aberta = null;
+  for (const c of l) {
+    if (c.pede_resposta) aberta = c;
+    else if (aberta && c.autor !== aberta.autor) aberta = null;
+  }
+  return aberta;
 }
 
 // ── os registros ───────────────────────────────────────────────────────────
@@ -362,17 +730,22 @@ export function contarDoResumo(l = {}) {
   return c;
 }
 
-/** A forma da inspeção, para mostrar: "Livre" ou "Checklist de referência" (a importada não tem nenhuma). */
-export const rotuloModo = (insp) => insp && insp.origem === "importada" ? "Relatório antigo" : MODOS[(insp && insp.modo) || "checklist"];
+/** A forma da inspeção, para mostrar: "Livre" ou "Checklist de referência"; a feita fora do sistema (a importada,
+ *  sql/11) não tem registros, só os arquivos dela. */
+export const rotuloModo = (insp) => insp && insp.origem === "importada" ? "Feita fora do sistema" : MODOS[(insp && insp.modo) || "checklist"];
+/** A inspeção foi feita fora do sistema (registrada depois, com os arquivos dela)? */
+export const feitaFora = (insp) => !!(insp && insp.origem === "importada");
 
 // ── o que falta para concluir ──────────────────────────────────────────────
 
 /** Tudo o que impede concluir, um por linha, com o registro onde está (para a tela levar até lá). As mesmas regras
- *  do banco (`insp_antes_inspecao` do sql/10): pelo menos um registro; "não se aplica" com o porquê; o registro
- *  irregular com a irregularidade dele; a irregularidade com descrição e prioridade; nenhuma presa a registro que
- *  não está irregular. E as do aparelho, que o banco nem vê: o registro livre sem sistema, componente ou condição.
- *  O checklist não precisa estar completo, e irregularidade não impede concluir. */
-export function faltasParaConcluir({ itens = [], irregularidades = [], fotos = [] } = {}) {
+ *  do banco (`insp_antes_inspecao` do sql/10 e do sql/12): no checklist, pelo menos um registro (a livre conclui sem
+ *  nenhum: a frota sem irregularidade — a tela pede a confirmação, ver `semIrregularidade`); "não se aplica" com o
+ *  porquê; o registro irregular com a irregularidade dele; a irregularidade com descrição e prioridade; nenhuma presa
+ *  a registro que não está irregular. E as do aparelho, que o banco nem vê: o registro livre sem sistema, componente
+ *  ou condição, e a peça sem código nem descrição. O checklist não precisa estar completo, e irregularidade não
+ *  impede concluir. */
+export function faltasParaConcluir({ itens = [], irregularidades = [], fotos = [], pecas = [], modo = "checklist" } = {}) {
   const faltas = [];
   const regs = registros({ itens, irregularidades, fotos });
   const onde = r => `${r.sistema || "Sem sistema"} · ${r.componente || "sem componente"}`;
@@ -396,10 +769,23 @@ export function faltasParaConcluir({ itens = [], irregularidades = [], fotos = [
       if (r.item && r.item.resultado !== "irregular") {
         falta("irregularidade_solta", r, `tem irregularidade registrada, mas a condição não é "Irregularidade"`, { irregularidade_id: irr.id });
       }
+      for (const p of pecasDa(irr.id, pecas)) {
+        const fp = faltaNaPeca(p);
+        if (fp.length) falta("peca_incompleta", r, `falta ${fp.join(" e ")} da peça`, { irregularidade_id: irr.id, peca_id: p.id });
+      }
     }
   }
-  if (!completos) faltas.unshift({ tipo: "sem_registro", chave: "", curto: "nenhum registro ainda", texto: "Nenhum registro ainda: registre pelo menos um componente." });
+  if (!completos && (modo || "checklist") === "checklist") {
+    faltas.unshift({ tipo: "sem_registro", chave: "", curto: "nenhum registro ainda", texto: "Nenhum registro ainda: registre pelo menos um componente." });
+  }
   return faltas;
+}
+
+/** A inspeção livre sem nenhuma irregularidade registrada (a frota está em ordem): conclui, mas a tela confirma
+ *  antes ("Nenhuma irregularidade encontrada?"). */
+export function semIrregularidade({ itens = [], irregularidades = [], fotos = [], modo = "checklist" } = {}) {
+  if ((modo || "checklist") !== "livre") return false;
+  return !registros({ itens, irregularidades, fotos }).some(r => r.resultado === "irregular");
 }
 
 /** As faltas em uma frase, com as palavras do banco ("Ainda não dá para concluir: …"): a tela e o banco dizem o
@@ -409,12 +795,14 @@ export function fraseDasFaltas(faltas = []) {
   const partes = [];
   const sem = n("sem_registro"), inc0 = n("registro_incompleto"), na = n("na_sem_justificativa");
   const semIrr = n("irregular_sem_registro"), inc = n("irregularidade_incompleta"), soltas = n("irregularidade_solta");
+  const pecasInc = n("peca_incompleta");
   if (sem) partes.push("a inspeção ainda não tem nenhum registro");
   if (inc0) partes.push(`${plural(inc0, "registro", "registros")} sem sistema, componente ou condição`);
   if (na) partes.push(`${na} "não se aplica" sem o porquê`);
   if (semIrr) partes.push(`${semIrr} ${semIrr === 1 ? "registro irregular" : "registros irregulares"} sem a descrição da irregularidade`);
   if (inc) partes.push(`${plural(inc, "irregularidade", "irregularidades")} sem descrição ou prioridade`);
   if (soltas) partes.push(`${plural(soltas, "irregularidade", "irregularidades")} presa${soltas === 1 ? "" : "s"} a registro que não está irregular`);
+  if (pecasInc) partes.push(`${plural(pecasInc, "peça", "peças")} sem o código ou a descrição (ou sem a quantidade)`);
   return partes.length ? `Ainda não dá para concluir: ${partes.join("; ")}.` : "";
 }
 

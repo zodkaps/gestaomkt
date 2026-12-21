@@ -32,7 +32,8 @@ create role anon nologin;
 create role authenticated nologin;
 create schema if not exists auth;
 create or replace function auth.email() returns text language sql stable as $$
-  select nullif(current_setting('request.jwt.claims', true)::json ->> 'email', '')
+  -- como o do Supabase: sem ninguém entrado (o SQL Editor), nulo — e não erro com a marca vazia
+  select nullif(nullif(current_setting('request.jwt.claims', true), '')::json ->> 'email', '')
 $$;
 grant usage on schema public to anon, authenticated;
 SQL
@@ -308,6 +309,77 @@ i10_falhou=$(printf "%s\n%s\n%s\n" "$i10a" "$i10" "$i10b" | grep -c "→ insp FA
 i10_erro=$(printf "%s\n%s\n%s\n" "$i10a" "$i10" "$i10b" | grep -c "ERROR" || true)
 echo "   $i10_ok de 116 conferências da segunda etapa · $i10_falhou falharam · $i10_erro erros soltos"
 [ "$i10_ok" = "116" ] && [ "$i10_falhou" = "0" ] && [ "$i10_erro" = "0" ] || { echo "FALHOU: a segunda etapa das inspeções não está como devia"; exit 1; }
+
+# O 11 (16/12/2026): apagar (só o PCM, de vez, com a linha do porquê; a baixa desfeita com um reaberta) e a inspeção
+# feita fora do sistema, com os arquivos dela. Roda por cima do que o 16 deixou: guarda a marca de tudo, aplica o 11
+# duas vezes, confere que nada mudou e que o novo funciona; depois roda o 09, o 10 e o 11 de novo e apaga mais uma.
+echo "── 17. Inspeções, terceira etapa: apagar e a feita fora do sistema"
+i11a=$(psql -h "$D/sock" -U postgres -q -v antes=1 -f "$AQUI/testes/inspecoes_11.sql" 2>&1)
+for vez in 1 2; do psql -h "$D/sock" -U postgres -q -v ON_ERROR_STOP=1 -f "$AQUI/sql/11_inspecao_apagar_e_de_fora.sql" 2>&1 | grep -v NOTICE || true; done
+i11=$(psql -h "$D/sock" -U postgres -q -f "$AQUI/testes/inspecoes_11.sql" 2>&1)
+for f in 09_inspecoes 10_inspecao_livre 11_inspecao_apagar_e_de_fora; do
+  psql -h "$D/sock" -U postgres -q -v ON_ERROR_STOP=1 -f "$AQUI/sql/$f.sql" 2>&1 | grep -v NOTICE || true
+done
+i11b=$(psql -h "$D/sock" -U postgres -q 2>&1 <<'SQL'
+select teste.confere('depois do 09, do 10 e do 11 de novo: as apagadas continuam lá', (select count(*) = 7 from public.inspecoes_apagadas));
+begin; set local role authenticated; set local request.jwt.claims = '{"email":"mateus@makroteste.com.br"}';
+  select teste.confere('e apagar continua passando pelos gatilhos (a feita fora do Igor, sem programação)',
+    (select (r->>'baixa') = 'sem' from public.apagar_inspecao('a1100000-0000-4000-8000-000000000006', 'Teste depois de rodar de novo.') r));
+  select teste.confere('ela saiu', (select count(*) = 0 from public.inspecoes where id = 'a1100000-0000-4000-8000-000000000006'));
+  select teste.confere('a inspeção concluída do site continua sem mudar pela tabela',
+    (select count(*) = 1 from public.inspecoes where id = 'a1100000-0000-4000-8000-000000000008' and situacao = 'concluida'));
+commit;
+begin; set local role authenticated; set local request.jwt.claims = '{"email":"igor@makroteste.com.br"}';
+  select teste.recusa('o registro da concluída continua sem sair pela tabela',
+    $c$delete from inspecao_itens where inspecao_id = 'a1100000-0000-4000-8000-000000000008'$c$);
+  select teste.confere('e o inspetor continua registrando a feita fora dele',
+    (select (r->>'situacao') = 'concluida' and (r->>'inspetor') = 'Igor'
+       from public.registrar_inspecao_de_fora('a1100000-0000-4000-8000-000000000010', 'T-404', '2026-12-03', 'Outro', '', 'P-INSP-11') r));
+commit;
+SQL
+)
+printf "%s\n%s\n%s\n" "$i11a" "$i11" "$i11b" | grep -E "→ insp|ERROR" | sed -E 's/^(psql:[^ ]+ )?NOTICE: +/   /'
+i11_ok=$(printf "%s\n%s\n%s\n" "$i11a" "$i11" "$i11b" | grep -c "→ insp ok" || true)
+i11_falhou=$(printf "%s\n%s\n%s\n" "$i11a" "$i11" "$i11b" | grep -c "→ insp FALHOU" || true)
+i11_erro=$(printf "%s\n%s\n%s\n" "$i11a" "$i11" "$i11b" | grep -c "ERROR" || true)
+echo "   $i11_ok de 108 conferências da terceira etapa · $i11_falhou falharam · $i11_erro erros soltos"
+[ "$i11_ok" = "108" ] && [ "$i11_falhou" = "0" ] && [ "$i11_erro" = "0" ] || { echo "FALHOU: a terceira etapa das inspeções não está como devia"; exit 1; }
+
+# O 12 (16/12/2026): a livre só com irregularidades (conclui sem registro), a peça, a revisão da inspeção concluída
+# (de quem fez e do PCM, tudo ou nada, com o histórico e a versão nova do relatório) e o acompanhamento com a conversa.
+# Roda por cima do que o 17 deixou: guarda a marca de tudo, aplica o 12 duas vezes, confere que nada mudou e que o
+# novo funciona; depois roda o 09, o 10, o 11 e o 12 de novo e confere que o que o 12 trouxe continua no lugar.
+echo "── 18. Inspeções, quarta etapa: a livre só com irregularidades, a peça, a revisão e o acompanhamento"
+i12a=$(psql -h "$D/sock" -U postgres -q -v antes=1 -f "$AQUI/testes/inspecoes_12.sql" 2>&1)
+for vez in 1 2; do psql -h "$D/sock" -U postgres -q -v ON_ERROR_STOP=1 -f "$AQUI/sql/12_inspecao_pecas_e_revisao.sql" 2>&1 | grep -v NOTICE || true; done
+i12=$(psql -h "$D/sock" -U postgres -q -f "$AQUI/testes/inspecoes_12.sql" 2>&1)
+for f in 09_inspecoes 10_inspecao_livre 11_inspecao_apagar_e_de_fora 12_inspecao_pecas_e_revisao; do
+  psql -h "$D/sock" -U postgres -q -v ON_ERROR_STOP=1 -f "$AQUI/sql/$f.sql" 2>&1 | grep -v NOTICE || true
+done
+i12b=$(psql -h "$D/sock" -U postgres -q 2>&1 <<'SQL'
+select teste.confere('depois do 09, do 10, do 11 e do 12 de novo: o banco diz que é o 12', (select (public.insp_recursos()->>'versao') = '12'));
+select teste.confere('as duas revisões da Iara continuam lá',
+  (select revisao = 2 from public.inspecoes where id = 'c1200000-0000-4000-8000-000000000002')
+  and (select count(*) = 2 from public.inspecao_revisoes where inspecao_id = 'c1200000-0000-4000-8000-000000000002'));
+begin; set local role authenticated; set local request.jwt.claims = '{"email":"iara@makroteste.com.br"}';
+  select teste.confere('e a revisão continua passando pelos gatilhos (a peça que faltava)',
+    (select (r->>'numero') = '3'
+       from public.salvar_revisao_inspecao('c1200000-0000-4000-8000-000000000002', 'c1205000-0000-4000-8000-000000000010', 2,
+       '{"irregularidades":[{"id":"c1202000-0000-4000-8000-000000000003","precisa_peca":true}],
+         "pecas":[{"id":"c1204000-0000-4000-8000-000000000010","irregularidade_id":"c1202000-0000-4000-8000-000000000003","descricao":"Lente da lanterna"}]}') r));
+  select teste.recusa('a concluída continua sem mudar pela tabela',
+    $c$update inspecao_irregularidades set descricao = 'outra' where id = 'c1202000-0000-4000-8000-000000000003'$c$);
+  select teste.recusa('e o inspetor continua sem tratar',
+    $c$update inspecao_irregularidades set situacao = 'concluida' where id = 'c1202000-0000-4000-8000-000000000003'$c$);
+commit;
+SQL
+)
+printf "%s\n%s\n%s\n" "$i12a" "$i12" "$i12b" | grep -E "→ insp|ERROR" | sed -E 's/^(psql:[^ ]+ )?NOTICE: +/   /'
+i12_ok=$(printf "%s\n%s\n%s\n" "$i12a" "$i12" "$i12b" | grep -c "→ insp ok" || true)
+i12_falhou=$(printf "%s\n%s\n%s\n" "$i12a" "$i12" "$i12b" | grep -c "→ insp FALHOU" || true)
+i12_erro=$(printf "%s\n%s\n%s\n" "$i12a" "$i12" "$i12b" | grep -c "ERROR" || true)
+echo "   $i12_ok de 136 conferências da quarta etapa · $i12_falhou falharam · $i12_erro erros soltos"
+[ "$i12_ok" = "136" ] && [ "$i12_falhou" = "0" ] && [ "$i12_erro" = "0" ] || { echo "FALHOU: a quarta etapa das inspeções não está como devia"; exit 1; }
 
 passou=$(echo "$saida" | grep -c "→ passou" || true)
 recusado=$(( $(echo "$saida" | grep -c "ERROR" || true) + $(echo "$fora_de_ordem" | grep -c "ERROR" || true) ))

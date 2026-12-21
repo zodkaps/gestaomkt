@@ -34,6 +34,11 @@ const DESENHOS = {
   tema: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 0 0 17z" fill="currentColor" stroke="none"/>',
   // (24/11/2026) recolher e abrir a barra lateral
   lateral: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9.5 4.5v15"/><path d="M15.5 9.5L13 12l2.5 2.5"/>',
+  // (16/12/2026) as inspeções, quarta etapa: a peça (a porca), a foto em destaque, o arquivo de fora e a conversa
+  peca: '<path d="M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9z"/><circle cx="12" cy="12" r="3.2"/>',
+  estrela: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>',
+  clipe: '<path d="M19.5 11.5l-7.6 7.6a5 5 0 0 1-7.1-7.1l8.3-8.3a3.3 3.3 0 0 1 4.7 4.7l-8.3 8.3a1.7 1.7 0 0 1-2.4-2.4l7.6-7.6"/>',
+  conversa: '<path d="M4.5 5.5h15v10h-8.5l-4.5 4v-4h-2z"/>',
 };
 
 /** O ícone como <svg>, na cor do texto em volta. */

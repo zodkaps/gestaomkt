@@ -1,5 +1,6 @@
-// O que as inspeções guardam no aparelho (15/12/2026): o rascunho (para o pátio sem sinal) e as fotos que ainda
-// não subiram, num IndexedDB só delas ("mkt-inspecoes") — a fita do site fica no dela (js/dados.js), sem mistura.
+// O que as inspeções guardam no aparelho (15/12/2026): o rascunho (para o pátio sem sinal), as fotos que ainda
+// não subiram e a edição da inspeção concluída (a revisão, 16/12/2026), num IndexedDB só delas ("mkt-inspecoes") — a
+// fita do site fica no dela (js/dados.js), sem mistura.
 //
 // A foto fica como ArrayBuffer, não como Blob: o Safari antigo perdia Blob guardado no IndexedDB. Sem IndexedDB
 // (aba anônima, navegador que nega), tudo fica só na memória: funciona até fechar a aba, e a tela avisa.
@@ -126,3 +127,23 @@ export async function lerCache(k, dono, padrao = null) {
   return c && c.dono === dono ? c.v : padrao;
 }
 export async function gravarCache(k, dono, v) { await gravar("cache", { k, dono, v, em: Date.now() }); }
+
+// ── a revisão da inspeção concluída (sql/12): a edição que ainda não subiu ──
+// Fica junto do que veio do banco, com a chave "rev:<dono>:<inspeção>": uma edição por inspeção e por pessoa (no
+// tablet de todo mundo, a edição que um deixou guardada não some quando outro edita a mesma inspeção). As fotos novas
+// da revisão ficam na loja das fotos, como as do rascunho.
+
+const chaveRevisao = (inspecaoId, dono) => `rev:${dono}:${inspecaoId}`;
+export async function gravarRevisao(estado) {
+  await gravar("cache", { k: chaveRevisao(estado.inspecao_id, estado.dono), dono: estado.dono, v: JSON.parse(JSON.stringify(estado)), em: Date.now() });
+}
+export const lerRevisao = (inspecaoId, dono) => lerCache(chaveRevisao(inspecaoId, dono), dono, null);
+export const apagarRevisao = (inspecaoId, dono) => apagar("cache", chaveRevisao(inspecaoId, dono));
+const ehRevisao = c => c && String(c.k).startsWith("rev:") && c.v && c.v.inspecao_id;
+export async function revisoesDe(dono) {
+  return (await todos("cache")).filter(c => ehRevisao(c) && c.dono === dono).map(c => c.v);
+}
+/** As edições de uma inspeção neste aparelho, de todo mundo (a inspeção apagada leva todas). */
+export async function apagarRevisoesDa(inspecaoId) {
+  for (const c of (await todos("cache")).filter(c => ehRevisao(c) && c.v.inspecao_id === inspecaoId)) await apagar("cache", c.k);
+}

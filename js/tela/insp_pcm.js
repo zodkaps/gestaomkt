@@ -1,8 +1,12 @@
-// Inspeções: o Tratamento PCM, os Indicadores e o Checklist (15/12/2026, pedido do Mateus).
+// Inspeções: o Acompanhamento das irregularidades, os Indicadores e o Checklist (15/12/2026, pedido do Mateus).
 //
-// Tratamento: a fila das irregularidades das inspeções concluídas (as livres e as do checklist, juntas — um cadastro
-// só). O PCM registra a análise, o encaminhamento, o responsável, o fornecedor, o número da OS que já existe no
-// Protheus (o site não cria OS) e a situação; o banco guarda quem mudou o quê (o histórico).
+// Acompanhamento de irregularidades (16/12/2026; antes "Tratamento PCM", só do PCM): a fila das irregularidades das
+// inspeções concluídas, do inspetor e do PCM juntos. O PCM trata: a análise, o encaminhamento, o responsável, o
+// fornecedor, o número da OS que já existe no Protheus (o site não cria OS), a próxima parada e a situação. O inspetor
+// acompanha, responde e pergunta pela conversa, e complementa o que registrou (a descrição, as fotos, as peças) pela
+// edição da inspeção. O banco confere quem pode o quê — o tratamento é do PCM; a conversa, dos dois; a edição, de quem
+// fez a inspeção e do PCM — e guarda o histórico: quem mudou, quando, com o papel, o antes e o depois. A lista das
+// peças fica ao lado: referência para separar ou comprar, sem estoque nem Protheus.
 //
 // Indicadores: poucos, e só contas dos registros. Registros, componentes do checklist e irregularidades nunca se
 // somam. A programação do mês (as situações) fica no Início, onde o inspetor também vê: aqui não se repete.
@@ -15,8 +19,10 @@ import * as nuvem from "../nuvem.js";
 import * as pessoas from "../pessoas.js";
 import * as R from "../inspecoes/regras.js";
 import * as B from "../inspecoes/banco.js";
-import { chaveFrota, busca as buscaTexto } from "../texto.js";
+import { chaveFrota, busca as buscaTexto, celulaCSV } from "../texto.js";
 import { el, limpar, br, quando, avisar, erro, caixa, fecharCaixa, vazio, chip, barras } from "../ui.js";
+import { icone } from "../icones.js";
+import { papelDe, verFotos, baixarBlob } from "./insp_historico.js";
 
 const enc = encodeURIComponent;
 const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
@@ -24,33 +30,59 @@ const isoDia = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2,
 const diasAtras = (n) => { const d = new Date(); d.setDate(d.getDate() - n + 1); return isoDia(d); };
 
 export async function aba(id, p, ctx) {
-  if (id === "tratamento") return abaTratamento(p, ctx);
+  if (id === "tratamento") return abaAcompanhamento(p, ctx);
   if (id === "indicadores") return abaIndicadores(p, ctx);
   if (id === "checklist") return abaChecklist(p, ctx);
   limpar(p).append(vazio("Esta área não existe."));
 }
 
-// ── o Tratamento PCM ───────────────────────────────────────────────────────
+// ── o Acompanhamento de irregularidades ────────────────────────────────────
 
-const ftrat = { situacao: "aberto", prioridade: "", frota: "", parada: false };
+const facomp = { vista: "irregularidades", situacao: "aberto", prioridade: "", frota: "", parada: false, pergunta: false, peca: false, minhas: false };
 
 const corSituacao = (s) => (s === "concluida" ? "ok" : s === "aguardando_analise" ? "hoje" : "andando");
 
-async function abaTratamento(p, { ir }) {
+async function abaAcompanhamento(p, { ir }) {
+  const rec = await B.recursos().catch(() => ({ versao: 0 }));
+  const corpo = el("div", { class: "insp-acomp" });
+  const troca = el("div", { class: "segmentos insp-troca", role: "group", "aria-label": "O que ver" });
+  const pintarTroca = () => limpar(troca).append(...[["irregularidades", "Irregularidades"], ["pecas", "Peças"]].map(([v, t]) =>
+    el("button", { type: "button", class: "seg-op" + (facomp.vista === v ? " on" : ""), "aria-pressed": String(facomp.vista === v), dataset: { vista: v },
+      onclick: () => { if (facomp.vista === v) return; facomp.vista = v; pintarTroca(); abrirVista(); } }, t)));
+  const abrirVista = () => (facomp.vista === "pecas" && rec.pecas ? listaDePecas(corpo) : filaDoAcompanhamento(corpo, { ir, rec }));
+  limpar(p).append(...(rec.pecas ? [troca] : []), corpo);
+  pintarTroca();
+  await abrirVista();
+}
+
+async function filaDoAcompanhamento(p, { ir, rec }) {
+  const pcm = pessoas.papel() === "pcm";
+  const eu = pessoas.nome();
   let linhas = [];
   const lista = el("div", { class: "insp-fila", "aria-live": "polite" });
   const numeros = el("div", { class: "kpis insp-fila-kpis" });
-  const fSit = el("select", { "aria-label": "Situação do tratamento", onchange: () => { ftrat.situacao = fSit.value; pintar(); } },
+  const fSit = el("select", { "aria-label": "Situação do tratamento", onchange: () => { facomp.situacao = fSit.value; pintar(); } },
     [["aberto", "Em aberto (tudo menos concluída)"], ["", "Todas as situações"], ...R.SITUACOES]
-      .map(([v, t]) => el("option", { value: v, selected: v === ftrat.situacao }, t)));
-  const fPrio = el("select", { "aria-label": "Prioridade", onchange: () => { ftrat.prioridade = fPrio.value; pintar(); } },
-    [["", "Qualquer prioridade"], ["1", "P1"], ["2", "P2"], ["3", "P3"]].map(([v, t]) => el("option", { value: v, selected: v === ftrat.prioridade }, t)));
+      .map(([v, t]) => el("option", { value: v, selected: v === facomp.situacao }, t)));
+  const fPrio = el("select", { "aria-label": "Prioridade", onchange: () => { facomp.prioridade = fPrio.value; pintar(); } },
+    [["", "Qualquer prioridade"], ["1", "P1"], ["2", "P2"], ["3", "P3"]].map(([v, t]) => el("option", { value: v, selected: v === facomp.prioridade }, t)));
   let tBusca = null;
-  const fFrota = el("input", { type: "search", class: "busca-frota", placeholder: "Buscar frota", value: ftrat.frota, "aria-label": "Buscar frota",
-    autocomplete: "off", spellcheck: false, oninput: () => { clearTimeout(tBusca); tBusca = setTimeout(() => { ftrat.frota = fFrota.value; pintar(); }, 180); } });
-  const fParada = el("input", { type: "checkbox", checked: ftrat.parada, onchange: () => { ftrat.parada = fParada.checked; pintar(); } });
-  limpar(p).append(numeros,
-    el("div", { class: "filtros insp-filtros" }, fFrota, fSit, fPrio, el("label", { class: "insp-check" }, fParada, "Só as da próxima parada")),
+  const fFrota = el("input", { type: "search", class: "busca-frota", placeholder: "Buscar frota", value: facomp.frota, "aria-label": "Buscar frota",
+    autocomplete: "off", spellcheck: false, oninput: () => { clearTimeout(tBusca); tBusca = setTimeout(() => { facomp.frota = fFrota.value; pintar(); }, 180); } });
+  const marca = (chave, rot) => {
+    const c = el("input", { type: "checkbox", checked: facomp[chave], onchange: () => { facomp[chave] = c.checked; pintar(); } });
+    return el("label", { class: "insp-check" }, c, rot);
+  };
+  limpar(p).append(
+    el("p", { class: "insp-nota" }, pcm
+      ? "O PCM trata cada irregularidade; o inspetor acompanha, responde e pergunta pela conversa. Tudo fica no histórico, com quem mudou."
+      : "O PCM trata cada irregularidade; aqui você acompanha, responde as perguntas e pergunta. Para corrigir ou complementar o que registrou " +
+        "(a descrição, uma foto, uma peça), abra a inspeção e use Editar a inspeção."),
+    numeros,
+    el("div", { class: "filtros insp-filtros" }, fFrota, fSit, fPrio, marca("parada", "Só as da próxima parada"),
+      ...(rec.comentarios ? [marca("pergunta", "Com pergunta sem resposta")] : []),
+      ...(rec.pecas ? [marca("peca", "Que precisam de peça")] : []),
+      ...(pcm ? [] : [marca("minhas", "Só as minhas inspeções")])),
     lista);
 
   async function carregar() {
@@ -64,22 +96,30 @@ async function abaTratamento(p, { ir }) {
     pintar();
   }
 
+  const precisaPeca = (r) => !!r.precisa_peca || Number(r.pecas) > 0;
+
   function pintar() {
     const abertas = linhas.filter((r) => R.tratamentoAberto(r.situacao));
     const kpi = (rot, val, det = "", cls = "") => el("div", { class: "kpi " + cls }, el("div", { class: "k-rot" }, rot),
       el("div", { class: "k-val" }, String(val)), det ? el("div", { class: "k-det" }, det) : null);
     const p1 = abertas.filter((r) => r.prioridade === 1).length;
     const aguardando = abertas.filter((r) => r.situacao === "aguardando_analise").length;
+    const perguntas = abertas.filter((r) => r.pergunta_de).length;
     limpar(numeros).append(
       kpi("Em aberto", abertas.length, "irregularidades na fila"),
       kpi("Aguardando análise", aguardando, "ninguém olhou ainda", aguardando ? "hoje" : ""),
       kpi("P1 em aberto", p1, "", p1 ? "vencida" : ""),
-      kpi("Na próxima parada", abertas.filter((r) => r.proxima_parada).length));
-    const k = chaveFrota(ftrat.frota);
+      kpi("Na próxima parada", abertas.filter((r) => r.proxima_parada).length),
+      ...(rec.comentarios ? [kpi("Perguntas sem resposta", perguntas, "na conversa", perguntas ? "hoje" : "")] : []),
+      ...(rec.pecas ? [kpi("Precisam de peça", abertas.filter(precisaPeca).length, "em aberto")] : []));
+    const k = chaveFrota(facomp.frota);
     const ls = linhas.filter((r) => {
-      if (ftrat.situacao === "aberto" ? !R.tratamentoAberto(r.situacao) : ftrat.situacao && r.situacao !== ftrat.situacao) return false;
-      if (ftrat.prioridade && String(r.prioridade) !== ftrat.prioridade) return false;
-      if (ftrat.parada && !r.proxima_parada) return false;
+      if (facomp.situacao === "aberto" ? !R.tratamentoAberto(r.situacao) : facomp.situacao && r.situacao !== facomp.situacao) return false;
+      if (facomp.prioridade && String(r.prioridade) !== facomp.prioridade) return false;
+      if (facomp.parada && !r.proxima_parada) return false;
+      if (facomp.pergunta && rec.comentarios && !r.pergunta_de) return false;
+      if (facomp.peca && rec.pecas && !precisaPeca(r)) return false;
+      if (facomp.minhas && !pcm && r.registrada_por !== eu && r.inspetor !== eu) return false;
       if (k && !chaveFrota(r.frota).includes(k)) return false;
       return true;
     }).sort((a, b) => Number(!R.tratamentoAberto(a.situacao)) - Number(!R.tratamentoAberto(b.situacao)) ||
@@ -94,10 +134,11 @@ async function abaTratamento(p, { ir }) {
   }
 
   function itemDaFila(r) {
-    const abrir = () => tratar(r.id, { aoSalvar: carregar, ir });
+    const abrir = () => acompanhar(r.id, { aoSalvar: carregar, ir });
     const dias = Math.max(0, Math.round((Date.now() - Date.parse(r.data + "T12:00:00")) / 86400e3));
+    const np = Number(r.pecas) || 0;
     return el("article", { class: "insp-fila-item p" + (R.prioridadeValida(r.prioridade) || 0), tabIndex: 0, role: "button",
-      "aria-label": `Tratar: frota ${r.frota}, ${r.componente}`,
+      "aria-label": `${pcm ? "Tratar" : "Acompanhar"}: frota ${r.frota}, ${r.componente}`,
       onclick: (e) => { if (!e.target.closest("button")) abrir(); },
       onkeydown: (e) => { if ((e.key === "Enter" || e.key === " ") && e.target === e.currentTarget) { e.preventDefault(); abrir(); } } },
       el("div", { class: "insp-fila-cab" },
@@ -109,6 +150,11 @@ async function abaTratamento(p, { ir }) {
       el("div", { class: "insp-fila-pe" },
         chip(R.rotuloSituacao(r.situacao), corSituacao(r.situacao)),
         r.proxima_parada ? chip("próxima parada", "andando") : null,
+        r.pergunta_de ? chip(r.pergunta_de === eu ? "esperando resposta" : `${R.rotuloPapel(r.pergunta_papel) || r.pergunta_de} perguntou`, "hoje") : null,
+        np ? el("span", { class: "insp-fila-peca" }, icone("peca", 14), ` ${plural(np, "peça", "peças")}`)
+          : r.precisa_peca ? el("span", { class: "insp-fila-peca" }, icone("peca", 14), " precisa de peça") : null,
+        Number(r.comentarios) ? el("span", { class: "insp-fraco insp-conversa-n", title: plural(Number(r.comentarios), "mensagem", "mensagens") },
+          icone("conversa", 14), ` ${r.comentarios}`) : null,
         r.responsavel ? el("span", {}, `Resp.: ${r.responsavel}`) : null,
         r.os_protheus ? el("span", {}, `OS ${r.os_protheus}`) : null,
         r.fotos ? el("span", { class: "insp-fraco" }, plural(r.fotos, "foto", "fotos")) : null,
@@ -118,44 +164,206 @@ async function abaTratamento(p, { ir }) {
   await carregar();
 }
 
-/** A caixa do tratamento de uma irregularidade. Confere antes de gravar que ninguém mexeu nela enquanto a caixa
- *  estava aberta (o `tratada_em` de quando abriu); se mexeu, abre de novo com o que está no banco. */
-export async function tratar(irrId, { aoSalvar = () => {}, ir = null } = {}) {
-  let r, hist, fotos;
+// ── as peças das irregularidades (referência; sem estoque nem Protheus) ────
+
+const fpec = { frota: "", aberto: true };
+
+async function listaDePecas(p) {
+  let linhas = [];
+  const lista = el("div", { class: "insp-fila", "aria-live": "polite" });
+  const resumo = el("p", { class: "insp-nota insp-resumo-lista" });
+  let tBusca = null;
+  const fFrota = el("input", { type: "search", class: "busca-frota", placeholder: "Buscar frota", value: fpec.frota, "aria-label": "Buscar frota",
+    autocomplete: "off", spellcheck: false, oninput: () => { clearTimeout(tBusca); tBusca = setTimeout(() => { fpec.frota = fFrota.value; pintar(); }, 180); } });
+  const fAberto = el("input", { type: "checkbox", checked: fpec.aberto, onchange: () => { fpec.aberto = fAberto.checked; pintar(); } });
+  const bCSV = el("button", { type: "button", onclick: () => baixarCSV() }, "Baixar a lista (CSV)");
+  limpar(p).append(
+    el("p", { class: "insp-nota" }, "As peças que as irregularidades pedem, como foram registradas: referência para separar ou comprar. " +
+      "Nada aqui mexe no estoque nem no Protheus."),
+    el("div", { class: "filtros insp-filtros" }, fFrota, el("label", { class: "insp-check" }, fAberto, "Só das irregularidades em aberto"), bCSV),
+    resumo, lista);
+
+  async function carregar() {
+    limpar(lista).append(el("p", { class: "insp-carregando" }, "Carregando…"));
+    try {
+      linhas = (await B.pecasDasIrregularidades()).filter((x) => x.inspecao_situacao === "concluida");
+    } catch (e) {
+      limpar(lista).append(vazio(e.message));
+      return;
+    }
+    pintar();
+  }
+
+  const filtradas = () => {
+    const k = chaveFrota(fpec.frota);
+    return linhas.filter((x) => (!fpec.aberto || R.tratamentoAberto(x.situacao)) && (!k || chaveFrota(x.frota).includes(k)))
+      .sort((a, b) => Number(!R.tratamentoAberto(a.situacao)) - Number(!R.tratamentoAberto(b.situacao)) ||
+        (a.prioridade || 9) - (b.prioridade || 9) || String(a.frota).localeCompare(String(b.frota)) || String(a.criada_em).localeCompare(String(b.criada_em)));
+  };
+
+  function pintar() {
+    const ls = filtradas();
+    const semCod = ls.filter((x) => !String(x.codigo || "").trim()).length;
+    bCSV.disabled = !ls.length;
+    resumo.textContent = ls.length ? `${plural(ls.length, "peça", "peças")} em ${plural(new Set(ls.map((x) => x.irregularidade_id)).size, "irregularidade", "irregularidades")}` +
+      (semCod ? ` · ${plural(semCod, "sem código", "sem código")}` : "") : "";
+    limpar(lista);
+    if (!ls.length) { lista.append(vazio(linhas.length ? "Nenhuma peça com esses filtros." : "Nenhuma peça registrada nas irregularidades.")); return; }
+    for (const x of ls.slice(0, 600)) lista.append(itemDaPeca(x));
+    if (ls.length > 600) lista.append(el("p", { class: "insp-nota" }, `Mostrando 600 de ${ls.length}. Use os filtros ou baixe a lista.`));
+  }
+
+  function itemDaPeca(x) {
+    const abrir = () => acompanhar(x.irregularidade_id, { aoSalvar: carregar });
+    return el("article", { class: "insp-pecas-item p" + (R.prioridadeValida(x.prioridade) || 0), tabIndex: 0, role: "button",
+      "aria-label": `Peça ${R.textoPeca(x)}: frota ${x.frota}, ${x.componente}`,
+      onclick: abrir,
+      onkeydown: (e) => { if ((e.key === "Enter" || e.key === " ") && e.target === e.currentTarget) { e.preventDefault(); abrir(); } } },
+      el("div", { class: "insp-fila-cab" }, icone("peca", 16), el("b", {}, R.textoPeca(x)),
+        String(x.codigo || "").trim() ? null : chip("sem código", "hoje")),
+      x.observacao ? el("p", { class: "insp-fila-desc" }, x.observacao) : null,
+      el("div", { class: "insp-fila-pe" },
+        el("b", { class: "insp-fila-frota" }, x.frota),
+        el("span", {}, `${x.sistema ? x.sistema + " · " : ""}${x.componente}`),
+        chip(R.rotuloPrioridade(x.prioridade), x.prioridade === 1 ? "p1" : ""),
+        chip(R.rotuloSituacao(x.situacao), corSituacao(x.situacao)),
+        x.os_protheus ? el("span", {}, `OS ${x.os_protheus}`) : null,
+        el("span", { class: "insp-fraco insp-fila-origem" }, `${x.numero || ""} · ${br(x.data)} · ${x.inspetor}`)));
+  }
+
+  function baixarCSV() {
+    const ls = filtradas();
+    const cab = ["Frota", "Inspeção", "Data", "Inspetor", "Sistema", "Componente", "Prioridade", "Situação", "Código", "Descrição da peça",
+      "Quantidade", "Unidade", "Observação da peça", "OS do Protheus", "Irregularidade"];
+    const corpo = ls.map((x) => [x.frota, x.numero || "", br(x.data), x.inspetor, x.sistema || "", x.componente || "",
+      R.prioridadeValida(x.prioridade) ? "P" + x.prioridade : "", R.rotuloSituacao(x.situacao), x.codigo || "", x.descricao || "",
+      R.textoQuantidade(x.quantidade), x.unidade || "", x.observacao || "", x.os_protheus || "", x.irregularidade || ""]);
+    const texto = "﻿" + [cab, ...corpo].map((l) => l.map(celulaCSV).join(";")).join("\r\n");
+    baixarBlob(new Blob([texto], { type: "text/csv;charset=utf-8" }), `pecas-das-inspecoes-${isoDia(new Date())}.csv`);
+  }
+
+  await carregar();
+}
+
+/** A caixa do acompanhamento de uma irregularidade: o que foi registrado (as fotos, as peças), o tratamento do PCM, a
+ *  conversa e o histórico. O PCM edita o tratamento e confere antes de gravar que ninguém mexeu nele enquanto a caixa
+ *  estava aberta (o `tratada_em` de quando abriu; se mexeu, abre de novo com o que está no banco). O inspetor vê o
+ *  tratamento e escreve na conversa. */
+export async function acompanhar(irrId, { aoSalvar = () => {}, ir = null } = {}) {
+  const rec = await B.recursos().catch(() => ({ versao: 0 }));
+  let r, hist, fotos, conversa, pecas;
   try {
-    const [ls, h] = await Promise.all([
+    const [ls, h, cs, ps] = await Promise.all([
       nuvem.rest(`irregularidades_pcm?id=eq.${enc(irrId)}&select=*`),
-      nuvem.rest(`irregularidade_historico?irregularidade_id=eq.${enc(irrId)}&select=*&order=em.desc&limit=300`),
+      B.historico(irrId),
+      rec.comentarios ? B.comentarios({ irregularidade_id: irrId }) : [],
+      rec.pecas ? nuvem.rest(`irregularidade_pecas?irregularidade_id=eq.${enc(irrId)}&select=*&order=criada_em.asc,id.asc`) : [],
     ]);
     r = (ls || [])[0];
     hist = h || [];
-    // as fotos ficam no registro (item_id) desde o sql/10; as de antes, na irregularidade
-    fotos = r ? (await nuvem.rest(`inspecao_fotos?select=*&order=criada_em.asc&or=(irregularidade_id.eq.${enc(irrId)}` +
-      (r.item_id ? `,item_id.eq.${enc(r.item_id)}` : "") + ")")) || [] : [];
-  } catch (e) { erro(B.mensagem(e)); return; }
+    conversa = (cs || []).slice();
+    pecas = ps || [];
+    // as fotos ficam no registro (item_id) desde o sql/10; as de antes, na irregularidade. A retirada pela edição não
+    // aparece (ela está guardada, na ficha)
+    fotos = r ? ((await nuvem.rest(`inspecao_fotos?select=*&order=criada_em.asc&or=(irregularidade_id.eq.${enc(irrId)}` +
+      (r.item_id ? `,item_id.eq.${enc(r.item_id)}` : "") + ")")) || []).filter((f) => !f.removida_em) : [];
+  } catch (e) { erro(B.mensagem(e.original || e)); return; }
   if (!r) { erro("Irregularidade não encontrada."); return; }
-  if (r.inspecao_situacao !== "concluida") { erro("O tratamento começa depois que a inspeção é concluída."); return; }
+  if (r.inspecao_situacao !== "concluida") { erro("O acompanhamento começa depois que a inspeção é concluída."); return; }
   const pcm = pessoas.papel() === "pcm";
+  const eu = pessoas.nome();
+  const podeComplementar = !!rec.revisao && (pcm || r.registrada_por === eu);
+  let conversou = false;
 
-  const fSit = el("select", { disabled: !pcm }, R.SITUACOES.map(([v, t]) => el("option", { value: v, selected: v === r.situacao }, t)));
-  const texto = (v, max, props = {}) => el("input", { type: "text", value: v || "", maxLength: max, disabled: !pcm, ...props });
-  const fAnalise = el("textarea", { rows: 4, maxLength: R.LIMITES.analise, value: r.analise || "", disabled: !pcm,
-    placeholder: "O que o PCM viu e decidiu (opcional)" });
+  // ── o tratamento: o PCM edita; o inspetor vê ──
+  const fSit = el("select", {}, R.SITUACOES.map(([v, t]) => el("option", { value: v, selected: v === r.situacao }, t)));
+  const texto = (v, max, props = {}) => el("input", { type: "text", value: v || "", maxLength: max, ...props });
+  const fAnalise = el("textarea", { rows: 4, maxLength: R.LIMITES.analise, value: r.analise || "", placeholder: "O que o PCM viu e decidiu (opcional)" });
   const fEnc = texto(r.encaminhamento, R.LIMITES.encaminhamento, { placeholder: "Ex.: oficina interna, fornecedor, preventiva" });
   const nomes = pessoas.todos().map((x) => x.nome).filter(Boolean).sort((a, b) => a.localeCompare(b));
   const fResp = texto(r.responsavel, R.LIMITES.responsavel, { list: "insp-resp-nomes", placeholder: "Quem cuida (opcional)" });
   const fForn = texto(r.fornecedor, R.LIMITES.fornecedor, { placeholder: "Se for com fornecedor (opcional)" });
   const fOS = texto(r.os_protheus, R.LIMITES.os_protheus, { placeholder: "Número da OS no Protheus (opcional)", inputMode: "numeric", autocomplete: "off" });
-  const fParada = el("input", { type: "checkbox", checked: !!r.proxima_parada, disabled: !pcm });
+  const fParada = el("input", { type: "checkbox", checked: !!r.proxima_parada });
+  const tratamento = pcm
+    ? el("section", { class: "insp-acomp-sec" }, el("h3", { class: "insp-h3" }, "Tratamento do PCM"),
+      el("div", { class: "insp-form-linha" },
+        el("label", { class: "campo" }, el("span", {}, "Situação"), fSit),
+        el("label", { class: "campo" }, el("span", {}, "Responsável"), fResp, el("datalist", { id: "insp-resp-nomes" }, nomes.map((n) => el("option", { value: n }))))),
+      el("label", { class: "campo" }, el("span", {}, "Análise"), fAnalise),
+      el("div", { class: "insp-form-linha" },
+        el("label", { class: "campo" }, el("span", {}, "Encaminhamento"), fEnc),
+        el("label", { class: "campo" }, el("span", {}, "Fornecedor"), fForn)),
+      el("div", { class: "insp-form-linha" },
+        el("label", { class: "campo" }, el("span", {}, "OS do Protheus"), fOS,
+          el("small", {}, "Só o número da OS que já existe no Protheus. O Gestão MKT não cria OS.")),
+        el("label", { class: "insp-check insp-check-grande" }, fParada, "Fazer na próxima parada da frota")))
+    : el("section", { class: "insp-acomp-sec" }, el("h3", { class: "insp-h3" }, "Tratamento do PCM"),
+      el("dl", { class: "insp-trat-ver" },
+        el("dt", {}, "Situação"), el("dd", {}, chip(R.rotuloSituacao(r.situacao), corSituacao(r.situacao))),
+        ...[["Responsável", r.responsavel], ["Análise", r.analise], ["Encaminhamento", r.encaminhamento], ["Fornecedor", r.fornecedor],
+          ["OS do Protheus", r.os_protheus], ["Próxima parada", r.proxima_parada ? "Sim, fazer na próxima parada da frota" : ""]]
+          .filter(([, v]) => v).flatMap(([rot, v]) => [el("dt", {}, rot), el("dd", {}, v)])),
+      ...(r.situacao === "aguardando_analise" && !r.analise ? [el("p", { class: "insp-nota" }, "O PCM ainda não analisou esta irregularidade.")] : []));
 
+  // ── a conversa (sql/12): o inspetor e o PCM, cada um em nome próprio; só acrescenta ──
+  const conv = el("div", { class: "insp-conversa", "aria-live": "polite" });
+  const fMsg = el("textarea", { rows: 2, maxLength: R.LIMITES.comentario, "aria-label": "Mensagem",
+    placeholder: pcm ? "Pergunte ao inspetor ou deixe um recado" : "Responda ao PCM ou pergunte" });
+  const fPede = el("input", { type: "checkbox" });
+  let idMsg = R.novoId(), falhou = false;
+  fMsg.addEventListener("input", () => { if (falhou) { idMsg = R.novoId(); falhou = false; } });
+  const bEnviar = el("button", { type: "button", onclick: () => enviar() }, icone("enviar", 16), "Enviar");
+  const pintarConversa = () => {
+    const aberta = R.perguntaAberta(conversa);
+    limpar(conv).append(...(conversa.length
+      ? [el("ol", { class: "insp-msgs" }, conversa.map((c) => el("li", { class: "insp-msg" + (c.autor === eu ? " minha" : "") + (c === aberta ? " aberta" : "") },
+        el("div", { class: "insp-msg-cab" }, el("b", {}, c.autor), papelDe(c.papel), el("span", { class: "insp-fraco" }, quando(c.em)),
+          c.pede_resposta ? chip(c === aberta ? "espera resposta" : "pediu resposta", c === aberta ? "hoje" : "") : null),
+        el("p", { class: "insp-texto" }, c.texto))))]
+      : [el("p", { class: "insp-nota" }, "Ninguém escreveu ainda.")]));
+  };
+  async function enviar() {
+    const t = fMsg.value.trim();
+    if (!t) { fMsg.focus(); erro("Escreva a mensagem."); return; }
+    bEnviar.disabled = true;
+    try {
+      const c = await B.comentar({ inspecao_id: r.inspecao_id, irregularidade_id: r.id, texto: t, pede_resposta: fPede.checked, id: idMsg });
+      if (!conversa.some((x) => x.id === c.id)) conversa.push(c);
+      idMsg = R.novoId();
+      falhou = false;
+      fMsg.value = "";
+      fPede.checked = false;
+      conversou = true;
+      pintarConversa();
+    } catch (e) {
+      falhou = true;
+      erro(e.message);
+    } finally { bEnviar.disabled = false; }
+  }
+  pintarConversa();
+  const conversa_ = rec.comentarios ? el("section", { class: "insp-acomp-sec" }, el("h3", { class: "insp-h3" }, "Conversa"), conv,
+    el("div", { class: "insp-msg-nova" },
+      el("label", { class: "campo" }, el("span", {}, "Escrever"), fMsg),
+      el("div", { class: "insp-msg-pe" },
+        el("label", { class: "insp-check" }, fPede, pcm ? "Pedir resposta do inspetor" : "Pedir resposta do PCM"),
+        bEnviar))) : null;
+
+  // ── o histórico: o tratamento (do PCM) e o registro (do inspetor, pela edição), com o papel de quem mudou ──
   const linhaHist = (h) => {
-    const nome = R.CAMPOS_TRATAMENTO[h.campo] || h.campo;
+    const nome = R.CAMPOS_HISTORICO[h.campo] || h.campo;
     const curto = (t) => { const s = String(t || "").replace(/\s+/g, " ").trim(); return s.length > 120 ? s.slice(0, 117) + "…" : s || "vazio"; };
     const val = (t) => (h.campo === "situacao" ? R.rotuloSituacao(t) : curto(t));
-    const quem = el("span", { class: "insp-fraco" }, `${quando(h.em)} · ${h.autor}`);
+    const cls = "insp-hist-l " + (R.ehDoTratamento(h.campo) ? "insp-hist-trat" : "insp-hist-reg");
+    const quem = [el("span", { class: "insp-fraco" }, `${quando(h.em)} · ${h.autor}`), papelDe(h.papel),
+      h.revisao ? el("span", { class: "insp-fraco" }, ` (edição ${h.revisao})`) : null];
     // a entrada na fila (a conclusão da inspeção) não tem "de": só a situação em que entrou
-    if (h.campo === "entrada") return el("li", {}, quem, " ", el("b", {}, nome), ` (${R.rotuloSituacao(h.para)})`);
-    return el("li", {}, quem, " ", el("b", {}, nome), `: ${val(h.de)} → ${val(h.para)}`);
+    if (h.campo === "entrada") return el("li", { class: cls }, ...quem.filter(Boolean), " ", el("b", {}, nome), ` (${R.rotuloSituacao(h.para)})`);
+    if (h.campo === "peca" || h.campo === "foto") {
+      const o = !h.de ? `${h.campo === "peca" ? "entrou" : "incluída"}: ${curto(h.para)}` : !h.para ? `saiu: ${curto(h.de)}` : `${curto(h.de)} → ${curto(h.para)}`;
+      return el("li", { class: cls }, ...quem.filter(Boolean), " ", el("b", {}, nome), ` ${o}`);
+    }
+    return el("li", { class: cls }, ...quem.filter(Boolean), " ", el("b", {}, nome), `: ${val(h.de)} → ${val(h.para)}`);
   };
 
   const corpo = el("div", { class: "insp-tratar" },
@@ -168,29 +376,29 @@ export async function tratar(irrId, { aoSalvar = () => {}, ir = null } = {}) {
         (r.programacao_id ? ` · programação ${r.programacao_mes || ""}` : "")),
       el("p", { class: "insp-texto" }, r.descricao || "Sem descrição."),
       r.observacao ? el("p", { class: "insp-texto insp-fraco" }, `Observação técnica: ${r.observacao}`) : null,
-      fotos.length ? el("div", { class: "insp-miniaturas" }, fotos.map((f, i) => {
+      fotos.length ? el("div", { class: "insp-miniaturas insp-miniaturas-ficha" }, fotos.map((f, i) => {
         const img = el("img", { alt: `Foto ${i + 1}`, loading: "lazy", decoding: "async" });
         B.urlDaFoto(f).then((u) => { if (u) img.src = u; });
-        return el("span", { class: "insp-mini" }, img);
+        return el("button", { type: "button", class: "insp-mini" + (f.destaque ? " destaque" : ""), "aria-label": `Abrir a foto ${i + 1}`,
+          onclick: () => verFotos(fotos, i, { legenda: () => `${r.grupo ? r.grupo + " › " : ""}${r.componente}` }) }, img);
       })) : null,
-      ir ? el("button", { type: "button", class: "insp-link", onclick: () => { fecharCaixa(); ir("i=" + r.inspecao_id); } },
-        "Abrir a inspeção inteira ›") : null),
-    el("div", { class: "insp-form-linha" },
-      el("label", { class: "campo" }, el("span", {}, "Situação"), fSit),
-      el("label", { class: "campo" }, el("span", {}, "Responsável"), fResp, el("datalist", { id: "insp-resp-nomes" }, nomes.map((n) => el("option", { value: n }))))),
-    el("label", { class: "campo" }, el("span", {}, "Análise"), fAnalise),
-    el("div", { class: "insp-form-linha" },
-      el("label", { class: "campo" }, el("span", {}, "Encaminhamento"), fEnc),
-      el("label", { class: "campo" }, el("span", {}, "Fornecedor"), fForn)),
-    el("div", { class: "insp-form-linha" },
-      el("label", { class: "campo" }, el("span", {}, "OS do Protheus"), fOS,
-        el("small", {}, "Só o número da OS que já existe no Protheus. O Gestão MKT não cria OS.")),
-      el("label", { class: "insp-check insp-check-grande" }, fParada, "Fazer na próxima parada da frota")),
+      pecas.length || r.precisa_peca ? el("div", { class: "insp-ficha-pecas" },
+        el("div", { class: "insp-ficha-pecas-tit" }, icone("peca", 15),
+          pecas.length ? `Necessita de peça · ${plural(pecas.length, "peça", "peças")}` : "Necessita de peça (ainda a definir)"),
+        pecas.length ? el("ul", {}, pecas.map((pc) => el("li", {}, R.textoPeca(pc),
+          pc.observacao ? el("span", { class: "insp-fraco" }, ` — ${pc.observacao}`) : null))) : null) : null,
+      el("div", { class: "insp-tratar-links" },
+        ir ? el("button", { type: "button", class: "insp-link", onclick: () => { fecharCaixa(); ir("i=" + r.inspecao_id); } },
+          "Abrir a inspeção inteira ›") : null,
+        podeComplementar && ir ? el("button", { type: "button", class: "insp-link", onclick: () => { fecharCaixa(); ir("e=" + r.inspecao_id); } },
+          "Complementar a inspeção ›") : null)),
+    tratamento,
+    conversa_,
     el("details", { class: "insp-hist", open: hist.length > 0 && hist.length <= 6 },
-      el("summary", {}, `Histórico do tratamento (${hist.length})`),
-      hist.length ? el("ul", {}, hist.map(linhaHist)) : el("p", { class: "insp-nota" }, "Ninguém mexeu no tratamento ainda.")));
+      el("summary", {}, `Histórico (${hist.length})`),
+      hist.length ? el("ul", {}, hist.map(linhaHist)) : el("p", { class: "insp-nota" }, "Ninguém mexeu ainda.")));
 
-  const res = await caixa({ titulo: `Tratamento · Frota ${r.frota}`, largura: "780px", corpo,
+  const res = await caixa({ titulo: `${pcm ? "Tratamento" : "Acompanhamento"} · Frota ${r.frota}`, largura: "800px", corpo,
     acoes: pcm ? [{ rotulo: "Cancelar", valor: false }, { rotulo: "Salvar", classe: "primario", acao: salvar }] : [{ rotulo: "Fechar", valor: false }] });
 
   async function salvar() {
@@ -211,9 +419,12 @@ export async function tratar(irrId, { aoSalvar = () => {}, ir = null } = {}) {
   else if (res === "conflito") {
     erro("Outra pessoa mexeu nesta irregularidade enquanto a caixa estava aberta. Abri de novo com o que está no banco: confira e salve outra vez.");
     aoSalvar();
-    tratar(irrId, { aoSalvar, ir });
-  }
+    acompanhar(irrId, { aoSalvar, ir });
+  } else if (conversou) aoSalvar();
 }
+
+/** O nome de antes (a ficha e os testes chamam assim). */
+export const tratar = acompanhar;
 
 // ── os Indicadores ─────────────────────────────────────────────────────────
 

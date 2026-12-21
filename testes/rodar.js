@@ -2560,7 +2560,7 @@ titulo("Inspeções (15/12/2026; livre desde 16/12/2026): as regras do site, as 
     ["Aguardando análise", "Em tratativa", "Aguardando material", "Aguardando fornecedor", "Aguardando programação", "Concluída", "Em observação"]);
   igual("a forma da inspeção, para mostrar (a de antes do sql/10 era a do checklist)",
     [R.rotuloModo({ modo: "livre" }), R.rotuloModo({ modo: "checklist" }), R.rotuloModo({}), R.rotuloModo({ origem: "importada", modo: "livre" })],
-    ["Livre", "Checklist de referência", "Checklist de referência", "Relatório antigo"]);
+    ["Livre", "Checklist de referência", "Checklist de referência", "Feita fora do sistema"]);
 
   // as regras do banco e as do site dizem a mesma coisa: os limites do sql/09 são os da tela
   const sql09 = await readFile(resolve(RAIZ, "sql/09_inspecoes.sql"), "utf8");
@@ -2632,6 +2632,226 @@ titulo("Inspeções (15/12/2026; livre desde 16/12/2026): as regras do site, as 
   await lc.soltar();
 }
 
+titulo("Inspeções, quarta etapa (16/12/2026; sql/12): a livre só com irregularidades, a peça, a revisão e a conversa");
+{
+  const R = await import("../js/inspecoes/regras.js");
+  const sql12 = await readFile(resolve(RAIZ, "sql/12_inspecao_pecas_e_revisao.sql"), "utf8");
+
+  // a livre registra só o que está errado: sem nenhum registro, conclui (a tela confirma); o checklist ainda pede um
+  const livreVazia = { modo: "livre", itens: [], irregularidades: [], fotos: [] };
+  igual("a livre sem nenhuma irregularidade conclui (a frota está em ordem) e a tela pede a confirmação; a do checklist, não",
+    [R.faltasParaConcluir(livreVazia), R.semIrregularidade(livreVazia),
+      R.faltasParaConcluir({ ...livreVazia, modo: "checklist" }).map((f) => f.tipo), R.semIrregularidade({ ...livreVazia, modo: "checklist" })],
+    [[], true, ["sem_registro"], false]);
+  const reg = (id, grupo, componente, resultado = "irregular") => ({ id, componente_id: null, grupo, componente, resultado, justificativa: "",
+    observacao: "", ordem_grupo: 0, ordem: 0, obrigatorio: false, criado_em: "2026-12-16T10:00:00Z" });
+  const irr = (id, item_id, descricao, prioridade, extra = {}) => ({ id, item_id, origem: "adicional", componente_id: null, grupo: "", componente: "",
+    descricao, observacao: "", prioridade, precisa_peca: false, criada_em: "2026-12-16T10:00:00Z", ...extra });
+  const comUma = { modo: "livre", itens: [reg("l1", "Freios", "Pastilha")], irregularidades: [irr("r1", "l1", "Pastilha no fim", 2)], fotos: [] };
+  igual("com uma irregularidade, não há o que confirmar", [R.faltasParaConcluir(comUma), R.semIrregularidade(comUma)], [[], false]);
+  ok("o banco conclui a livre sem registro e continua pedindo um na do checklist (sql/12)",
+    /new\.modo = 'checklist' and v_reg \+ v_soltas = 0/.test(sql12) && sql12.includes("a inspeção ainda não tem nenhum registro"));
+
+  // a peça: o código pode ficar para depois; sem código, a descrição diz o que é
+  igual("a quantidade: número maior que zero (aceita a vírgula), até 3 casas",
+    [R.quantidadeValida("1,5"), R.quantidadeValida(2), R.quantidadeValida("0"), R.quantidadeValida("-1"), R.quantidadeValida("abc"), R.quantidadeValida(""),
+      R.quantidadeValida("0,3333"), R.quantidadeValida(100000)],
+    [1.5, 2, null, null, null, null, 0.333, null]);
+  igual("a peça em texto curto, como o banco escreve no histórico (insp_texto_peca)",
+    [R.textoPeca({ codigo: "PST-001", descricao: "Jogo de pastilhas", quantidade: 2, unidade: "jg" }),
+      R.textoPeca({ codigo: "", descricao: "Retentor do pinhão", quantidade: 1.5, unidade: "" }), R.textoQuantidade(10), R.textoQuantidade("0,25")],
+    ["2 jg · PST-001 · Jogo de pastilhas", "1,5 un · sem código · Retentor do pinhão", "10", "0,25"]);
+  ok("o texto da peça é o mesmo no banco (os separadores, \"sem código\" e a vírgula)",
+    sql12.includes("concat_ws(' · '") && sql12.includes("'sem código'") && sql12.includes("'.', ','"));
+  igual("o que falta na peça: o código ou a descrição, e a quantidade",
+    [R.faltaNaPeca({ codigo: "", descricao: " ", quantidade: 1 }), R.faltaNaPeca({ codigo: "X", quantidade: 0 }), R.faltaNaPeca({ descricao: "Lente", quantidade: "1" })],
+    [["o código ou a descrição"], ["a quantidade"], []]);
+  const pecas = [{ id: "p1", irregularidade_id: "r1", codigo: "", descricao: "Pastilha", quantidade: 1, criada_em: "2" },
+    { id: "p2", irregularidade_id: "r1", codigo: "D-9", descricao: "", quantidade: 2, criada_em: "1" },
+    { id: "p3", irregularidade_id: "r9", codigo: "OUTRA", descricao: "", quantidade: 1, criada_em: "1" }];
+  const irrs = [irr("r1", "l1", "a", 1), irr("r2", "l2", "b", 2, { precisa_peca: true }), irr("r3", "l3", "c", 3)];
+  igual("as peças de uma irregularidade (na ordem em que entraram), quem precisa de peça e a conta à parte (a peça de outra inspeção não entra)",
+    [R.pecasDa("r1", pecas).map((p) => p.id), irrs.map((r) => R.precisaPeca(r, pecas)), R.contarPecas({ irregularidades: irrs, pecas })],
+    [["p2", "p1"], [true, true, false], { pecas: 2, pecasSemCodigo: 1, irregularidadesComPeca: 2 }]);
+  const comPeca = { ...comUma, pecas: [{ id: "p1", irregularidade_id: "r1", codigo: "", descricao: "", quantidade: 1 }] };
+  igual("a peça sem código nem descrição impede concluir (ela ficaria só no aparelho), com a frase",
+    [R.faltasParaConcluir(comPeca).map((f) => [f.tipo, f.chave, f.curto]), R.fraseDasFaltas(R.faltasParaConcluir(comPeca))],
+    [[["peca_incompleta", "i:l1", "falta o código ou a descrição da peça"]],
+      "Ainda não dá para concluir: 1 peça sem o código ou a descrição (ou sem a quantidade)."]);
+  const limPeca = (col) => Number((sql12.match(new RegExp(`\\b${col}\\s+text not null default '[^']*' check \\(length\\((?:btrim\\()?${col}\\)?\\) (?:<=|between 1 and) (\\d+)`)) || [])[1]);
+  igual("os limites da peça e da revisão são os do banco (sql/12)",
+    [limPeca("codigo"), limPeca("descricao"), limPeca("unidade"), limPeca("observacao"), Number((sql12.match(/motivo\s+text not null default '' check \(length\(motivo\) <= (\d+)\)/) || [])[1]),
+      Number((sql12.match(/texto\s+text not null check \(length\(btrim\(texto\)\) between 1 and (\d+)\)/) || [])[1])],
+    [R.LIMITES.peca_codigo, R.LIMITES.peca_descricao, R.LIMITES.peca_unidade, R.LIMITES.peca_observacao, R.LIMITES.motivo_revisao, R.LIMITES.comentario]);
+
+  // a revisão: só o que mudou, no formato da função do banco
+  const base = {
+    revisao: 0, obs_gerais: "Pátio 2",
+    itens: [reg("l1", "Freios", "Pastilha"), reg("l2", "Motor", "Correia"), { ...reg("c1", "Cabine", "Banco", "ok"), componente_id: "k1" }],
+    irregularidades: [irr("r1", "l1", "Pastilha no fim", 2, { grupo: "Freios", componente: "Pastilha" }), irr("r2", "l2", "Correia trincada", 3, { grupo: "Motor", componente: "Correia" }),
+      irr("r3", null, "Lona rasgada", 3, { grupo: "Carroceria", componente: "Lona" })],
+    pecas: [{ id: "p1", irregularidade_id: "r1", codigo: "", descricao: "Jogo de pastilhas", quantidade: 1, unidade: "jg", observacao: "" },
+      { id: "p2", irregularidade_id: "r2", codigo: "COR-1", descricao: "", quantidade: 1, unidade: "un", observacao: "" }],
+    fotos: [{ id: "f1", item_id: "l1", destaque: false, removida_em: null }, { id: "f2", item_id: "l2", destaque: false, removida_em: null }],
+  };
+  const doc = JSON.parse(JSON.stringify(base));
+  doc.irregularidades[0].descricao = "Pastilha no fim, disco riscado";
+  doc.irregularidades[0].prioridade = 1;
+  doc.irregularidades[0].precisa_peca = true;
+  doc.itens[1].componente = "Correia do alternador";
+  doc.irregularidades[2].componente = "Lona lateral";
+  doc.pecas[0].codigo = "PST-001";
+  doc.pecas[0].quantidade = 2;
+  doc.pecas = doc.pecas.filter((p) => p.id !== "p2");
+  doc.pecas.push({ id: "p3", irregularidade_id: "r2", codigo: "", descricao: "Correia nova", quantidade: "1,0", unidade: " ", observacao: " " });
+  doc.itens.push(reg("l9", "Diferencial", "Retentor"));
+  doc.irregularidades.push(irr("r9", "l9", "Vazamento", 3));
+  doc.fotos.push({ id: "f9", item_id: "l9", largura: 900, altura: 1200, bytes: 120000, destaque: true, removida_em: null });
+  doc.fotos.push({ id: "f8", item_id: "l9", largura: 900, altura: 1200, bytes: 1, destaque: false, removida_em: "agora" });
+  doc.fotos[0].removida_em = "2026-12-16T12:00:00Z";
+  doc.fotos[1].destaque = true;
+  doc.obs_gerais = "Pátio 2 ";
+  const m = R.mudancasDaRevisao(base, doc);
+  igual("as mudanças da revisão: o registro novo e o nome mudado; a irregularidade nova e a parte do inspetor; as peças (a nova inteira, a mudada só no que mudou, a retirada); " +
+    "as fotos (a nova, a retirada, o destaque; a que entrou e saiu na mesma revisão não vai); o espaço sobrando nas observações não é mudança",
+    m, {
+      registros: [{ id: "l2", componente: "Correia do alternador" }, { id: "l9", novo: true, sistema: "Diferencial", componente: "Retentor" }],
+      irregularidades: [{ id: "r1", descricao: "Pastilha no fim, disco riscado", prioridade: 1, precisa_peca: true }, { id: "r3", componente: "Lona lateral" },
+        { id: "r9", novo: true, item_id: "l9", descricao: "Vazamento", observacao: "", prioridade: 3, precisa_peca: false }],
+      pecas: [{ id: "p1", irregularidade_id: "r1", codigo: "PST-001", quantidade: 2 },
+        { id: "p3", irregularidade_id: "r2", codigo: "", descricao: "Correia nova", quantidade: 1, unidade: "un", observacao: "" }],
+      pecas_removidas: ["p2"],
+      fotos_novas: [{ id: "f9", item_id: "l9", largura: 900, altura: 1200, bytes: 120000, destaque: true }],
+      fotos: [{ id: "f1", removida: true }, { id: "f2", destaque: true }],
+    });
+  igual("vazia, sem nada mudado; e a frase curta do que muda",
+    [R.revisaoVazia(R.mudancasDaRevisao(base, JSON.parse(JSON.stringify(base)))), R.revisaoVazia(m), R.fraseDaRevisao(m)],
+    [true, false, "1 irregularidade nova, 3 correções, 3 mudanças de peça, 1 foto nova, 1 foto retirada, 1 foto mudada"]);
+  const refeito = R.aplicarMudancas(base, m);
+  igual("aplicar as mudanças sobre a inspeção de antes dá o que a pessoa editou (o que a revisão muda)",
+    R.mudancasDaRevisao(refeito, doc).registros.concat(R.mudancasDaRevisao(refeito, doc).irregularidades, R.mudancasDaRevisao(refeito, doc).pecas,
+      R.mudancasDaRevisao(refeito, doc).fotos), []);
+  const keys = ["registros", "irregularidades", "pecas", "pecas_removidas", "fotos_novas", "fotos"];
+  ok("e as chaves da revisão são as que a função do banco lê", keys.every((k) => sql12.includes(`v_mud->'${k}'`)) && sql12.includes("v_mud ? 'obs_gerais'"));
+
+  // duas pessoas editando: a outra salvou antes
+  const atual = JSON.parse(JSON.stringify(base));
+  atual.revisao = 1;
+  atual.irregularidades[1].descricao = "Correia trincada (vista pelo PCM)";   // outro campo, outra irregularidade: sem conflito
+  const semConflito = R.conflitosDaRevisao(m, base, atual);
+  const { base: b2, doc: d2 } = R.rebaseRevisao(m, atual);
+  igual("a outra revisão mudou outra coisa: nada em conflito, e a edição refeita em cima dela guarda as duas",
+    [semConflito, b2.revisao, d2.irregularidades.find((r) => r.id === "r2").descricao, d2.irregularidades.find((r) => r.id === "r1").descricao,
+      R.mudancasDaRevisao(b2, d2).irregularidades.map((r) => r.id)],
+    [[], 1, "Correia trincada (vista pelo PCM)", "Pastilha no fim, disco riscado", ["r1", "r3", "r9"]]);
+  atual.irregularidades[0].descricao = "Pastilha gasta (do PCM)";
+  atual.pecas = atual.pecas.filter((p) => p.id !== "p1");
+  igual("a outra mudou a mesma descrição e retirou a peça que esta corrige: os dois voltam para a pessoa decidir",
+    R.conflitosDaRevisao(m, base, atual).map((c) => [c.campo, c.era, c.agora, c.minha]),
+    [["Descrição", "Pastilha no fim", "Pastilha gasta (do PCM)", "Pastilha no fim, disco riscado"],
+      ["Peça", "1 jg · sem código · Jogo de pastilhas", "retirada por outra pessoa", "2 jg · PST-001 · Jogo de pastilhas"]]);
+  const mesmoValor = JSON.parse(JSON.stringify(base));
+  mesmoValor.irregularidades[0].prioridade = 1;
+  igual("as duas puseram o mesmo valor: não é conflito", R.conflitosDaRevisao({ irregularidades: [{ id: "r1", prioridade: 1 }] }, base, mesmoValor), []);
+
+  // o que impede salvar a revisão: as regras do banco
+  const ruim = JSON.parse(JSON.stringify(doc));
+  ruim.irregularidades.find((r) => r.id === "r9").descricao = " ";
+  ruim.irregularidades.find((r) => r.id === "r9").prioridade = null;
+  ruim.pecas.push({ id: "p7", irregularidade_id: "r1", codigo: "", descricao: "", quantidade: 1 });
+  igual("salvar a revisão pede a descrição e a prioridade da irregularidade e o código ou a descrição da peça",
+    R.faltasNaRevisao(ruim).map((f) => f.texto),
+    ["Freios · Pastilha: falta o código ou a descrição da peça", "Diferencial · Retentor: falta a descrição e a prioridade da irregularidade"]);
+
+  // a revisão em texto (o que o banco guardou em inspecao_revisoes.mudancas)
+  igual("cada mudança guardada, em uma linha",
+    R.linhasDaRevisao({ mudancas: [
+      { tipo: "irregularidade", acao: "alterou", campo: "descricao", de: "Pastilha no fim", para: "Pastilha no fim, disco riscado", rotulo: "Freios › Pastilha" },
+      { tipo: "registro", acao: "incluiu", rotulo: "Diferencial › Retentor" },
+      { tipo: "irregularidade", acao: "incluiu", rotulo: "Diferencial › Retentor", para: "Vazamento" },
+      { tipo: "peca", acao: "alterou", de: "1 jg · sem código · Jogo", para: "2 jg · PST-001 · Jogo" },
+      { tipo: "peca", acao: "removeu", de: "1 un · COR-1" },
+      { tipo: "foto", acao: "retirou", rotulo: "Freios › Pastilha" },
+      { tipo: "foto", acao: "alterou", campo: "destaque", de: "não", para: "sim", rotulo: "Freios › Pastilha" },
+      { tipo: "peca", acao: "incluiu", para: "2 un · DSC-1 · Disco", rotulo: "Freios › Pastilha" },
+      { tipo: "inspecao", acao: "alterou", campo: "obs_gerais", de: "", para: "Revisada" }] }),
+    ["Corrigiu a descrição de Freios › Pastilha: Pastilha no fim → Pastilha no fim, disco riscado", "Registro novo: Diferencial › Retentor",
+      "Irregularidade nova em Diferencial › Retentor: Vazamento", "Peça corrigida: 1 jg · sem código · Jogo → 2 jg · PST-001 · Jogo",
+      "Peça retirada: 1 un · COR-1", "Foto retirada do relatório (guardada): Freios › Pastilha", "Foto posta em destaque: Freios › Pastilha",
+      "Peça nova em Freios › Pastilha: 2 un · DSC-1 · Disco", "Corrigiu as observações gerais: (vazio) → Revisada"]);
+  const acoesSQL = [...new Set([...sql12.matchAll(/'acao', (?:case when v_bool then 'retirou' else 'devolveu' end|'([a-z]+)')/g)].map((x) => x[1] || "retirou|devolveu"))];
+  igual("as ações que o banco grava na revisão são as que a tela lê", acoesSQL.sort(), ["alterou", "incluiu", "removeu", "retirou|devolveu"]);
+
+  // o histórico: cada campo que o banco grava tem nome na tela; o tratamento e o registro separados
+  const camposSQL = [...new Set([...(sql12.match(/create or replace function public\.insp_historico\(\)[\s\S]*?end \$\$;/) || [""])[0].matchAll(/\('([a-z_]+)', /g)].map((x) => x[1]))];
+  const camposRPC = ["entrada", "peca", "foto"].filter((c) => sql12.includes(`'${c}'`));
+  const semNome = [...camposSQL, ...camposRPC].filter((c) => !R.CAMPOS_HISTORICO[c]);
+  ok("cada campo do histórico (o tratamento, a revisão, a peça e a foto) tem nome na tela", camposSQL.length >= 13 && camposRPC.length === 3 && !semNome.length, semNome.join(", "));
+  igual("do tratamento (o PCM) ou do registro (o inspetor, pela revisão); o papel em palavras",
+    [R.ehDoTratamento("situacao"), R.ehDoTratamento("os_protheus"), R.ehDoTratamento("descricao"), R.ehDoTratamento("peca"), R.rotuloPapel("pcm"), R.rotuloPapel("inspetor"), R.rotuloPapel("x")],
+    [true, true, false, false, "PCM", "Inspetor", ""]);
+
+  // a conversa: a pergunta espera até outra pessoa responder (a regra da vista irregularidades_pcm)
+  const conv = (autor, em, pede = false) => ({ autor, em, pede_resposta: pede });
+  igual("a pergunta em aberto: a do PCM espera o inspetor; o próprio PCM escrever de novo não responde; a resposta fecha; a pergunta nova abre de novo",
+    [R.perguntaAberta([conv("Mateus", "1", true)])?.autor, R.perguntaAberta([conv("Mateus", "1", true), conv("Mateus", "2")])?.autor,
+      R.perguntaAberta([conv("Mateus", "1", true), conv("Igor", "2")]), R.perguntaAberta([conv("Mateus", "1", true), conv("Igor", "2"), conv("Igor", "3", true)])?.autor,
+      R.perguntaAberta([])],
+    ["Mateus", "Mateus", null, "Igor", null]);
+  ok("a vista do banco usa a mesma regra (o pedido sem resposta de outra pessoa depois dele)",
+    /d\.em > c\.em and d\.autor <> c\.autor/.test(sql12));
+
+  // o rascunho com peça, no aparelho
+  await entrarComo("Mateus");
+  const B = await import("../js/inspecoes/banco.js");
+  const rz = await B.Rascunho.nova({ frota: "T-606", data: "2026-12-16" });
+  igual("a livre nova, sem nada registrado: conclui depois da confirmação", [rz.faltas(), rz.semIrregularidade()], [[], true]);
+  const k = rz.novoRegistro({ sistema: "Freios", componente: "Pastilha", resultado: "irregular" });
+  rz.mudarRegistro(k, { descricao: "Pastilha no fim", prioridade: 2 });
+  const pid = rz.novaPeca(k, { descricao: "Jogo de pastilhas", quantidade: "2", unidade: "jg" });
+  const vazia = rz.novaPeca(k);
+  igual("a peça entra na irregularidade do registro e marca que precisa de peça; a sem código nem descrição espera no aparelho (e impede concluir)",
+    [rz.pecasDoRegistro(k).map((p) => R.textoPeca(p)), rz.doc.irregularidades[0].precisa_peca, rz.incompletos(), rz.faltas().map((f) => f.tipo), rz.semIrregularidade()],
+    [["2 jg · sem código · Jogo de pastilhas", "1 un · sem código"], true, 1, ["peca_incompleta"], false]);
+  rz.mudarPeca(vazia, { codigo: " PST-9 " });
+  let qtd = "";
+  try { rz.mudarPeca(pid, { quantidade: "0" }); } catch (e) { qtd = e.message; }
+  igual("completa, conclui; a quantidade zero é recusada aqui", [rz.faltas(), qtd, rz.pecasDoRegistro(k)[1].codigo], [[], "A quantidade tem de ser um número maior que zero.", "PST-9"]);
+  let confirmar = false;
+  try { rz.mudarRegistro(k, { precisaPeca: false }); } catch (e) { confirmar = e.precisaConfirmar; }
+  rz.mudarRegistro(k, { precisaPeca: false }, { confirmar: true });
+  igual("dizer que não precisa de peça, com peça registrada, pede confirmação; confirmado, as peças saem",
+    [confirmar, rz.pecasDoRegistro(k).length, rz.doc.irregularidades[0].precisa_peca], [true, 0, false]);
+  rz.novaPeca(k, { codigo: "X-1" });
+  rz.apagarRegistro(k);
+  igual("apagar o registro leva a irregularidade e as peças dela", [rz.doc.irregularidades.length, rz.doc.pecas.length], [0, 0]);
+  await rz.soltar();
+
+  // a revisão, no aparelho (sem banco: a edição e as mudanças)
+  const rv = new B.Revisao({ id: R.novoId(), inspecao_id: "i1", numero: "INS-2026-0099", frota: "T-606", dono: "x", quem: "Mateus",
+    base: JSON.parse(JSON.stringify(base)), doc: JSON.parse(JSON.stringify(base)), motivo: "", pendente: false, erro: "" });
+  rv.mudarRegistro("i:l1", { descricao: "Pastilha no fim, disco riscado", prioridade: 1 });
+  const kn = rv.novoRegistro({ sistema: "Diferencial", componente: "Retentor", descricao: "Vazamento", prioridade: 3 });
+  rv.novaPeca(kn, { codigo: "RET-77", descricao: "Retentor do pinhão" });
+  let nomeCk = "", tirarVelho = "";
+  try { rv.mudarRegistro("c:k1", { sistema: "Outro" }); } catch (e) { nomeCk = e.message; }
+  try { rv.apagarRegistroNovo("i:l1"); } catch (e) { tirarVelho = e.message; }
+  rv.retirarFoto("f1");
+  rv.destacarFoto("f2");
+  const mv = rv.mudancas();
+  igual("a revisão no aparelho: corrige, acrescenta o registro novo (irregularidade) com a peça, retira e destaca foto; o checklist não muda de nome; o registro de antes não sai",
+    [mv.irregularidades.map((r) => r.id === "r1" ? [r.descricao, r.prioridade] : [r.novo, r.descricao, r.prioridade, r.precisa_peca]),
+      mv.registros.map((r) => [r.novo, r.sistema, r.componente]), mv.pecas.map((p) => p.codigo), mv.fotos, nomeCk, tirarVelho, rv.ehNovo(kn), rv.ehNovo("i:l1")],
+    [[["Pastilha no fim, disco riscado", 1], [true, "Vazamento", 3, true]], [[true, "Diferencial", "Retentor"]], ["RET-77"],
+      [{ id: "f1", removida: true }, { id: "f2", destaque: true }], "O registro do checklist não muda de nome.",
+      "O registro da inspeção concluída não sai: corrija o que ele diz.", true, false]);
+  rv.apagarRegistroNovo(kn);
+  rv.retirarFoto("f1", false);
+  igual("o registro que entrou nesta revisão sai com a peça; a foto devolvida deixa de ser mudança",
+    [rv.mudancas().registros, rv.mudancas().pecas, rv.mudancas().fotos], [[], [], [{ id: "f2", destaque: true }]]);
+  await rv.descartar();
+}
+
 titulo("Inspeções × Preventivas (16/12/2026): a programação mensal das inspeções (js/inspecoes/programacao.js)");
 {
   const P = await import("../js/inspecoes/programacao.js");
@@ -2675,6 +2895,10 @@ titulo("Inspeções × Preventivas (16/12/2026): a programação mensal das insp
   ok("o banco guarda na conclusão a mesma data prevista que a tela mostra (o dia da parada; sem ele, o prazo)",
     /coalesce\(nullif\(v_dia, ''\), nullif\(v_prazo, ''\), v_vence\)/.test(sql10));
   igual("o dia da conclusão no horário de Mossoró (UTC−3), como o banco", [P.diaLocal("2026-12-16T02:00:00Z"), P.diaLocal("")], ["2026-12-15", ""]);
+  const fora = P.situacaoDe(plano[0], { id: "x", situacao: "concluida", origem: "importada", data: "2026-12-04", concluida_em: "2026-12-16T15:00:00Z" }, "2026-12-16");
+  const daqui = P.situacaoDe(plano[0], { id: "y", situacao: "concluida", origem: "site", data: "2026-12-04", concluida_em: "2026-12-16T15:00:00Z" }, "2026-12-16");
+  igual("a feita fora do sistema (sql/11) foi feita no dia dela, não no dia em que foi lançada; a feita aqui, no dia da conclusão",
+    [fora.situacao, fora.efetiva, daqui.efetiva], ["Concluída", "2026-12-04", "2026-12-16"]);
   igual("com uma concluída e um rascunho na mesma programação, vale a concluída; a descartada solta a programação",
     [P.inspecoesPorProgramacao([{ id: "a", programacao_id: "P1", situacao: "rascunho" }, { id: "b", programacao_id: "P1", situacao: "concluida" },
       { id: "c", programacao_id: "P2", situacao: "descartada" }])].map((m) => [m.get("P1").id, m.has("P2")])[0], ["b", false]);
@@ -2809,6 +3033,14 @@ titulo("Inspeções: o Relatório Técnico em PDF (js/inspecoes/relatorio.js), s
     [vn([]), vn([{ versao: 1, situacao: "gerando", gerado_em: "2026-12-17T09:30:00Z" }]),
       vn([{ versao: 1, situacao: "pronto", gerado_em: "2026-12-17T09:30:00Z" }]), vn([{ versao: 1, situacao: "pronto", gerado_em: "2026-12-17T10:30:00Z" }])],
     [[false, 0, null], [false, 0, 1], [true, 1, 1], [false, 0, 1]]);
+  const prontaV1 = [{ versao: 1, situacao: "pronto", gerado_em: "2026-12-17T10:30:00Z" }];
+  const comRev = (em) => M.versaoNovaCabe({ relatorios: prontaV1, irregularidades: [], revisoes: [{ numero: 1, em }] });
+  igual("e quando a inspeção foi editada depois dela (sql/12): a revisão antes da versão pronta não conta",
+    [comRev("2026-12-17T11:00:00Z"), comRev("2026-12-17T10:00:00Z")].map((x) => [x.cabe, x.mudaram, x.revisoes]), [[true, 0, 1], [false, 0, 0]]);
+  igual("a revisada depois do relatório (a lista das concluídas pede a versão nova a quem pode)",
+    [M.revisadaDepois({ revisao_em: "2026-12-17T11:00:00Z", relatorio_em: "2026-12-17T10:30:00Z" }),
+      M.revisadaDepois({ revisao_em: "2026-12-17T10:00:00Z", relatorio_em: "2026-12-17T10:30:00Z" }), M.revisadaDepois({ revisao_em: null, relatorio_em: "x" })],
+    [true, false, false]);
   igual("o texto do PDF fica na fonte dele (Latin-1): aspas e travessões trocados, o resto sai",
     M.pdfTxt("“Olá” – teste… • ok ✓"), "\"Olá\" - teste... · ok ");
 

@@ -155,7 +155,7 @@ export function criarPostgrest({ sock, usuario = "postgres", banco = "postgres" 
       if (caminho.startsWith("rpc/")) {
         const f = caminho.slice(4);
         const args = Object.entries(corpo || {});
-        const chamada = `${id(f)}(${args.map(([k, v]) => `${id(k)} => ${lit(typeof v === "object" ? JSON.stringify(v) : v)}`).join(", ")})`;
+        const chamada = `${id(f)}(${args.map(([k, v]) => `${id(k)} => ${lit(v !== null && typeof v === "object" ? JSON.stringify(v) : v)}`).join(", ")})`;
         // função que devolve conjunto: json_agg das linhas; escalar: to_json
         const tipo = await direto(`select (select proretset::text from pg_proc where proname = ${lit(f)} limit 1)`).catch(() => "");
         if (!tipo) return { status: 404, corpo: { code: "PGRST202", message: `Could not find the function public.${f}`, details: null, hint: null } };
@@ -253,12 +253,16 @@ export function criarPostgrest({ sock, usuario = "postgres", banco = "postgres" 
     }
   }
 
-  /** Começo limpo: as inspeções de antes saem, o checklist de partida volta (o 09 semeia quando não há modelo) e a
-   *  equipe do teste entra em `pessoas`. */
+  /** Começo limpo: as inspeções de antes (e as apagadas) saem, o checklist de partida volta (o 09 semeia quando não
+   *  há modelo) e a equipe do teste entra em `pessoas`. `sql09` é o 09 com o 10 e o 11 atrás. */
   async function zerar(equipe, sql09) {
     const pessoas = equipe.map((p) => `(${lit(p.email)}, ${lit(p.nome)}, ${lit(p.papel)}, ${p.os_makro ? "true" : "false"}, ${p.os_makro_atualiza ? "true" : "false"}, ${p.inspecoes_admin ? "true" : "false"})`).join(", ");
     const { err } = await rodar([
-      "truncate public.irregularidade_historico, public.inspecao_relatorios, public.inspecao_fotos, public.inspecao_irregularidades, public.inspecao_itens, public.inspecoes, public.checklist_componentes, public.checklist_grupos, public.checklist_modelos;",
+      // as do 11 (os arquivos de fora e as apagadas) só se o banco já tem: a lista sai do que existe
+      "do $z$ declare t text; l text := ''; begin foreach t in array array['irregularidade_historico', 'inspecao_relatorios', " +
+        "'inspecao_fotos', 'inspecao_irregularidades', 'inspecao_itens', 'irregularidade_comentarios', 'irregularidade_pecas', 'inspecao_revisoes', 'inspecao_anexos', 'inspecoes_apagadas', 'inspecoes', " +
+        "'checklist_componentes', 'checklist_grupos', 'checklist_modelos'] loop if to_regclass('public.' || t) is not null then " +
+        "l := l || case when l = '' then '' else ', ' end || 'public.' || t; end if; end loop; execute 'truncate ' || l; end $z$;",
       "delete from storage.objects where bucket_id = 'inspecoes';",
       "delete from public.pessoas;",
       `insert into public.pessoas (email, nome, papel, os_makro, os_makro_atualiza, inspecoes_admin) values ${pessoas};`,

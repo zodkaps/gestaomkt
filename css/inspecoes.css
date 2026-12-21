@@ -177,20 +177,56 @@ button.insp-perigo-texto { color: var(--vencida); }
 .insp-p2.on { background: var(--p2-fundo); border-color: var(--p2); box-shadow: inset 0 0 0 1px var(--p2); }
 .insp-p3.on { background: var(--p3-fundo); border-color: var(--p3); box-shadow: inset 0 0 0 1px var(--p3); }
 
-/* as fotos */
+/* as fotos (16/12/2026: maiores, o inspetor via pouco nas de 84 px) */
 .insp-fotos { margin-top: 4px; }
-.insp-miniaturas { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
+.insp-miniaturas { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; margin: 6px 0; }
 .insp-miniaturas:empty { display: none; }
-.insp-mini { width: 84px; height: 84px; padding: 0; border-radius: 8px; overflow: hidden; background: var(--papel3);
-  border: 1px solid var(--linha); position: relative; display: inline-flex; }
+.insp-mini { width: 100%; height: auto; aspect-ratio: 1; padding: 0; border-radius: 8px; overflow: hidden; background: var(--papel3);
+  border: 1px solid var(--linha); position: relative; display: inline-flex; min-height: 0; }
 .insp-mini img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .insp-mini.so-aqui::after { content: ""; position: absolute; right: 5px; top: 5px; width: 10px; height: 10px; border-radius: 50%;
   background: var(--hoje); box-shadow: 0 0 0 2px var(--papel); }
+/* a de destaque (vai na largura toda do relatório): a borda da marca e a estrela */
+.insp-mini.destaque { border-color: var(--marca); box-shadow: inset 0 0 0 2px var(--marca); }
+.insp-mini-marca { position: absolute; left: 5px; top: 5px; display: inline-flex; padding: 3px; border-radius: 50%;
+  background: var(--papel); color: var(--marca); box-shadow: 0 0 0 1px var(--linha); }
+.insp-mini-marca svg { fill: currentColor; }
 .insp-fotos-botoes { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .insp-fotos-estado { font-size: 12.5px; }
 .insp-foto-bt { min-height: 44px; font-weight: 650; }
 .insp-arquivo { display: none; }
 .insp-foto-grande { display: block; max-width: 100%; max-height: 70vh; max-height: 70dvh; margin: 0 auto; border-radius: 6px; }
+/* a foto aberta: tocar amplia no tamanho de verdade (a janela por cima rola por dentro para ver o detalhe) */
+button.insp-foto-quadro { display: block; width: 100%; padding: 0; border: 0; background: transparent; cursor: zoom-in;
+  min-height: 0; border-radius: 6px; }
+button.insp-foto-quadro:focus-visible { outline: 2px solid var(--marca); outline-offset: 2px; }
+button.insp-foto-quadro.ampliada { cursor: zoom-out; overflow: auto; max-height: 70vh; max-height: 70dvh; touch-action: pan-x pan-y pinch-zoom; }
+button.insp-foto-quadro.ampliada .insp-foto-grande { max-width: none; max-height: none; width: auto; }
+
+/* as peças da irregularidade (16/12/2026): cada uma num quadro, os campos pela largura dele */
+.insp-pecas { margin-top: 2px; container-type: inline-size; }
+.insp-pecas-lista { display: flex; flex-direction: column; gap: 8px; }
+.insp-pecas-lista:empty { display: none; }
+fieldset.insp-peca { margin: 0; padding: 8px 10px 6px; border: 1px solid var(--linha); border-radius: 8px; background: var(--papel2);
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 0 10px; align-items: end; min-width: 0; }
+fieldset.insp-peca legend { padding: 0 4px; font-size: 12px; font-weight: 650; color: var(--fraco); }
+fieldset.insp-peca .campo { margin-bottom: 6px; min-width: 0; }
+fieldset.insp-peca .insp-peca-cod { grid-column: 1; }
+fieldset.insp-peca .insp-peca-desc { grid-column: 2; }
+fieldset.insp-peca .insp-peca-qtd, fieldset.insp-peca .insp-peca-un { grid-column: auto; }
+fieldset.insp-peca .insp-peca-obs { grid-column: 1 / -1; }
+fieldset.insp-peca select { min-height: var(--insp-toque); font-size: 15px; }
+button.insp-peca-tirar { grid-column: 1 / -1; justify-self: end; min-height: 40px; }
+.insp-peca-falta { grid-column: 1 / -1; color: var(--vencida); font-size: 12.5px; line-height: 1.4; }
+.insp-peca-falta:empty { display: none; }
+.insp-peca input[aria-invalid="true"] { border-color: var(--vencida); }
+@container (min-width: 620px) {
+  fieldset.insp-peca { grid-template-columns: 150px minmax(0, 1fr) 110px 90px; }
+  fieldset.insp-peca .insp-peca-cod { grid-column: 1; }
+  fieldset.insp-peca .insp-peca-desc { grid-column: 2; }
+  fieldset.insp-peca .insp-peca-obs { grid-column: 1 / 4; }
+  button.insp-peca-tirar { grid-column: 4; justify-self: stretch; margin-bottom: 6px; }
+}
 
 /* o vazio, as considerações finais e a barra de baixo (presa: o Novo registro sempre à mão) */
 .insp-vazio-reg p { margin: 0 0 8px; }
