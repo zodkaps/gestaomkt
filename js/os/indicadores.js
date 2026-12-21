@@ -675,6 +675,50 @@ export function programacaoDoPeriodo(lista, { de, ate, fechAte = ate, ic = null 
   return { prog: prog.sort(ordem), sem: sem.sort(ordem) };
 }
 
+/**
+ * O que falta programar (21/12/2026, a etapa 4 da auditoria, aprovada pelo Mateus): das OS em aberto no export de
+ * `base`, as que ainda pedem uma decisão de programação no Protheus. Só as liberadas (sit "A"): a não liberada ainda não
+ * se programa, e vem à parte (`naoLiberadas`, as que cairiam num dos grupos). A que já terminou (o fim real lançado,
+ * `terminouEm`) fica fora: o serviço foi feito, falta só encerrar. Os grupos não se cruzam, nesta ordem:
+ *   semData — nenhuma data que programa (`datasProgramadas`: nem a P. In. Man. nem previsão na STL, fora a do dia da
+ *             abertura);
+ *   passou  — a última data programada é de antes do dia do export, e a OS não terminou: é para reprogramar;
+ *   semExec — com a data do dia do export em diante e ninguém na STL (grupo "S"): não conta como programada.
+ * A regra de quando a data programa é a de sempre (`datasProgramadas`): antes de 23/11/2026, a do dia da abertura conta.
+ */
+export function aProgramar(lista, base) {
+  const r = { semData: [], passou: [], semExec: [], naoLiberadas: [] };
+  for (const o of lista) {
+    if (o.sit !== "A" && o.sit !== "P") continue;
+    if (terminouEm(o)) continue;
+    const ds = datasProgramadas(o), ultima = ds.reduce((m, d) => (d > m ? d : m), "");
+    const g = !ds.length ? "semData" : ultima < base ? "passou" : o.grupo === "S" ? "semExec" : "";
+    if (!g) continue;
+    (o.sit === "A" ? r[g] : r.naoLiberadas).push(o);
+  }
+  return r;
+}
+
+/**
+ * A carga de uma lista de OS por executante (21/12/2026, a etapa 4 da auditoria: a próxima semana por executante, para
+ * decidir no Protheus). Cada OS conta para cada pessoa da equipe na STL (`pessoas`); sem ninguém da equipe, para o grupo
+ * dela (`rotGrupo(o)`: a terceirizada ou a sem executante) — a mesma regra do "Por executante" e da folha da semana.
+ * As horas são as previstas (PLAN) da pessoa na OS, inteiras (a STL não as divide por dia); no grupo, as previstas da OS.
+ * [{ chave, os, horas, frotas }], na ordem em que apareceram.
+ */
+export function cargaPorExecutante(lista, rotGrupo) {
+  const m = new Map();
+  for (const o of lista) {
+    const quem = o.pessoas && o.pessoas.length ? o.pessoas.map((q) => [q.nome, q.hp || 0]) : [[rotGrupo(o), o.hPrev || 0]];
+    for (const [c, h] of quem) {
+      if (!m.has(c)) m.set(c, { chave: c, os: 0, horas: 0, frotas: new Set() });
+      const l = m.get(c);
+      l.os++; l.horas += h; l.frotas.add(o.frota);
+    }
+  }
+  return [...m.values()].map((l) => ({ chave: l.chave, os: l.os, horas: Math.round(l.horas * 10) / 10, frotas: l.frotas.size }));
+}
+
 // ── o plano guardado na publicação (19/11/2026, pedido do Mateus) ──
 // Os Indicadores somam a aderência de várias semanas, e cada uma pedia baixar a cópia inteira do painel (~600 KB).
 // Na publicação, a linha da versão no índice (meta.importacoes) leva, curto, o plano que ela pode ser chamada a dar:

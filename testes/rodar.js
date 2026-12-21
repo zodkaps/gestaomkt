@@ -2496,6 +2496,38 @@ titulo("os/indicadores.js — as semanas congeladas (02/12/2026)");
   const x49 = IND.progFin(sem49, { de: "2026-11-30", ate: "2026-12-06", ic });
   igual("e são as mesmas da conta da Programação: as programadas, as sem executante e as que já tinham terminado antes, de fora",
     [r49.prog.length, r49.sem.length, x49.n, x49.semExec, x49.antes], [4, 1, 4, 1, 1]);
+
+  // (21/12/2026, a etapa 4 da auditoria) o que falta programar, no export de 21/12: só as liberadas em aberto, sem o fim
+  // real; os grupos não se cruzam (sem data, a data passou, com data e sem executante); as não liberadas à parte
+  const ap = (k, o) => ({ k, frota: "F-TESTE", os: k, abertura: "2026-12-10", sit: "A", progEm: "", prevs: [], grupo: "I", ...o });
+  const lAP = [
+    ap("semNada", {}),                                                        // sem data nenhuma
+    ap("soAbertura", { progEm: "2026-12-10", prevs: ["2026-12-10"] }),          // só a data do dia da abertura: não programa
+    ap("semDataSemExec", { grupo: "S" }),                                     // sem data e sem ninguém: conta como sem data
+    ap("passouSTJ", { progEm: "2026-12-15" }),                                // a P. In. Man. passou
+    ap("passouSTL", { prevs: ["2026-12-12", "2026-12-18"], grupo: "S" }),      // as duas previsões passaram (e sem executante)
+    ap("reprogSTL", { progEm: "2026-12-15", prevs: ["2026-12-23"] }),          // a STJ passou, mas a STL a pôs para 23/12: programada
+    ap("noDia", { progEm: "2026-12-21" }),                                    // a data é o dia do export: ainda não passou
+    ap("futSemExec", { progEm: "2026-12-28", grupo: "S" }),                    // com data, sem executante
+    ap("feita", { progEm: "2026-12-15", fimReal: "2026-12-16" }),              // feita, falta encerrar: fora
+    ap("encerrada", { sit: "F", fim: "2026-12-16" }),                         // encerrada: fora
+    ap("naoLib", { sit: "P" }),                                               // não liberada sem data: à parte
+    ap("naoLibProg", { sit: "P", progEm: "2026-12-28" }),                      // não liberada programada: nada
+    ap("antiga", { abertura: "2026-11-02", progEm: "2026-11-02" }),            // antes de 23/11 a data da abertura programa: passou
+  ];
+  const rAP = IND.aProgramar(lAP, "2026-12-21"), ks = (l) => l.map((o) => o.k);
+  igual("a programar: sem data (a da abertura não conta, sem executante junto), a data passou (STJ, STL e a antiga), com data e sem executante; a não liberada à parte",
+    [ks(rAP.semData), ks(rAP.passou), ks(rAP.semExec), ks(rAP.naoLiberadas)],
+    [["semNada", "soAbertura", "semDataSemExec"], ["passouSTJ", "passouSTL", "antiga"], ["futSemExec"], ["naoLib"]]);
+  igual("a carga por executante: cada OS para cada pessoa da equipe (as horas dela na OS); sem ninguém, o grupo (as horas da OS); as frotas sem repetir",
+    IND.cargaPorExecutante([
+      { frota: "F-1", pessoas: [{ nome: "Ana", hp: 4 }, { nome: "Bia", hp: 2.5 }], hPrev: 6.5 },
+      { frota: "F-1", pessoas: [{ nome: "Ana", hp: 1.25 }], hPrev: 1.25 },
+      { frota: "F-2", pessoas: [{ nome: "Ana", hp: 0 }], hPrev: 0 },
+      { frota: "F-3", pessoas: [], grupo: "T", hPrev: 8 },
+      { frota: "F-4", pessoas: [], grupo: "S", hPrev: 0 }], (o) => ({ T: "Terceirizada", S: "Sem executante" })[o.grupo]),
+    [{ chave: "Ana", os: 3, horas: 5.3, frotas: 2 }, { chave: "Bia", os: 1, horas: 2.5, frotas: 1 },
+      { chave: "Terceirizada", os: 1, horas: 8, frotas: 1 }, { chave: "Sem executante", os: 1, horas: 0, frotas: 1 }]);
 }
 
 titulo("Inspeções (15/12/2026; livre desde 16/12/2026): as regras do site, as mesmas do banco (sql/09 e sql/10)");

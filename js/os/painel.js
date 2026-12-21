@@ -1268,7 +1268,8 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
       // ou por um pedaço da barra) aparece só enquanto está escolhido
       const botao = (x) => el('button', { type: 'button', 'aria-pressed': String(x === g), title: x.dica || null, on: { click: () => { est.g = x.k; est.lim = 100; desenhar(); } } },
         x.cor ? el('i', { class: 'ponto', style: 'background:' + x.cor }) : null, x.rot, el('span', { class: 'n', text: nf.format(semSit.filter(x.casa).length) }));
-      const vis = grupos.filter((x) => !x.sub || x === g), blocos = [...new Set(vis.map((x) => x.bloco || ''))];
+      // (21/12/2026) o detalhe com nome de família (`sub: 'aprog'`) traz os irmãos junto quando um deles está escolhido
+      const vis = grupos.filter((x) => !x.sub || x === g || (typeof x.sub === 'string' && x.sub === g.sub)), blocos = [...new Set(vis.map((x) => x.bloco || ''))];
       segG = blocos.length > 1
         ? el('div', { class: 'segm-blocos' }, ...blocos.map((b) => el('div', { class: 'segm-bloco' }, b ? el('span', { class: 'segm-rot', text: b }) : null,
           el('div', { class: 'segm', role: 'group', 'aria-label': b || 'Quais OS' }, ...vis.filter((x) => (x.bloco || '') === b).map(botao)))))
@@ -2095,23 +2096,51 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     for (const o of proxProg) { const l = diasProx.find((y) => y.chave === diaDe(o)); if (l) l.n++; }
     for (const o of proxSem) { const l = diasProx.find((y) => y.chave === diaDe(o)); if (l) l.sem++; }
     const temProx = proxProg.length + proxSem.length > 0, gProx = el('div', { class: 'graf rolar-x' });
+    // (21/12/2026, a etapa 4 da auditoria, aprovada pelo Mateus) a próxima semana por dia (o gráfico) ou por executante (a
+    // tabela: as OS e as horas previstas de cada um, IND.cargaPorExecutante), para decidir no Protheus quem está cheio e quem
+    // tem folga. No relatório vai sempre o gráfico (a tabela não vira imagem): `abrirTudo` só vale enquanto as abas se
+    // desenham para a captura — o desenho que devolve a tela, no fim, já volta à escolha da pessoa
+    const porProx = abrirTudo ? 'dia' : pg.prox === 'exec' ? 'exec' : 'dia', tProx = el('div', { class: 'bt-rolagem' });
+    const segProx = el('div', { class: 'seg', role: 'group', 'aria-label': 'Ver a próxima semana' }, ...[['dia', 'Por dia'], ['exec', 'Por executante']].map(([kk, rot]) =>
+      el('button', { type: 'button', 'aria-pressed': String(porProx === kk), text: rot, on: { click: () => { pg.prox = kk; desenhar(); } } })));
     const proxima = el('article', { class: 'cartao c12', id: 'pg-prox', 'data-imagem': true },
       el('div', { class: 'cab' }, el('div', {}, el('h2', { text: 'Programado para a próxima semana' }),
         el('p', { class: 'nota', text: `${dm(proxSeg)} a ${dm(proxDom)} · data programada na STJ ou previsão na STL, das OS em aberto` })),
-        el('div', { class: 'acoes' }, ...(temProx ? [botaoProgSemana('prox')] : []))),
+        el('div', { class: 'acoes' }, ...(temProx ? [botaoProgSemana('prox'), el('div', { class: 'ctl' }, segProx)] : []))),
       temProx ? el('p', { class: 'pg-prox-tit' }, el('b', { text: plural(proxProg.length, 'OS programada', 'OS programadas') }),
         ` em ${plural(new Set(proxProg.map((o) => o.frota)).size, 'frota', 'frotas')}` +
         (proxSem.length ? ` · ${plural(proxSem.length, 'com data e sem ninguém na STL', 'com data e sem ninguém na STL')}` : '') + ' ',
         el('button', { type: 'button', class: 'concil-ver', text: 'Ver quais', on: { click: () => irLista('proxima') } }))
         : el('p', { class: 'nota', text: 'Nada programado no Protheus para a próxima semana ainda: nenhuma OS em aberto com a data programada (P. In. Man.) ou uma previsão na STL nesses dias.' }),
-      temProx ? el('div', { class: 'legenda' }, itemLeg('Programadas (com executante)', COR.prog), itemLeg('Com data, sem ninguém na STL', COR.alerta)) : null,
-      temProx ? gProx : null);
+      temProx && porProx === 'dia' ? el('div', { class: 'legenda' }, itemLeg('Programadas (com executante)', COR.prog), itemLeg('Com data, sem ninguém na STL', COR.alerta)) : null,
+      temProx ? (porProx === 'dia' ? gProx : tProx) : null,
+      temProx && porProx === 'exec' ? el('p', { class: 'nota pg-prox-nota', text: 'Cada OS conta para cada pessoa da equipe na STL; sem ninguém da equipe, para a terceirizada ou para a sem executante. ' +
+        'As horas são as previstas da pessoa na OS, inteiras: a STL não as divide por dia.' }) : null);
+    // (21/12/2026, a etapa 4 da auditoria, aprovada pelo Mateus) o que falta programar no Protheus, no export de agora (não
+    // depende do período): das liberadas em aberto, as sem data programada, as com data e sem executante e as com a data
+    // passada sem terminar (IND.aProgramar). As não liberadas ficam fora, contadas numa nota: só se programa o que está liberado
+    const AP = IND.aProgramar(todas, D.base);
+    const apK = { semData: new Set(AP.semData.map((o) => o.k)), semExec: new Set(AP.semExec.map((o) => o.k)), passou: new Set(AP.passou.map((o) => o.k)) };
+    const aProg = el('article', { class: 'cartao c12', id: 'pg-aprog', 'data-imagem': true },
+      el('div', { class: 'cab' }, el('div', {}, el('h2', { text: 'A programar' }),
+        el('p', { class: 'nota', text: `Das OS liberadas em aberto no export de ${dm(D.base)}, as que ainda pedem programação no Protheus` })), el('div', { class: 'acoes' })),
+      el('div', { class: 'kpis kpis3' },
+        kpiCom('Sem data programada', nf.format(AP.semData.length), 'nem P. In. Man. nem previsão na STL', COR.ctx, { fazer: () => irLista('apSemData') }),
+        kpiCom('Com data, sem executante', nf.format(AP.semExec.length), `data de ${dm(D.base)} em diante e ninguém na STL`, COR.alerta, { fazer: () => irLista('apSemExec') }),
+        kpiCom('A data passou', nf.format(AP.passou.length), `a última data programada é de antes de ${dm(D.base)} e a OS não terminou`, COR.nprog, { fazer: () => irLista('apPassou') })),
+      AP.naoLiberadas.length ? el('p', { class: 'nota pg-ap-nl', text: `Fora da conta: ${plural(AP.naoLiberadas.length, 'OS não liberada', 'OS não liberadas')} nessas condições — só se programa o que está liberado.` }) : null,
+      el('details', { class: 'regra-mais pg-regras' }, el('summary', { text: 'Como é contado' }), el('ul', { class: 'pg-limite' },
+        el('li', { text: 'Só as liberadas em aberto e sem o fim real da manutenção lançado (a que já terminou só falta encerrar). Valem os filtros da barra, menos o período e a situação: a conta é a do export.' }),
+        el('li', { text: 'Sem data programada: nem a P. In. Man. nem uma previsão da mão de obra na STL — a data no dia da abertura não conta, como na Programação (antes de 23/11/2026, conta).' }),
+        el('li', { text: `Com data, sem executante: a data programada é de ${dm(D.base)} em diante e não há ninguém na STL (nem da equipe, nem terceiro) — não conta como programada.` }),
+        el('li', { text: `A data passou: todas as datas programadas são de antes de ${dm(D.base)} e a OS não terminou — é para reprogramar.` }),
+        el('li', { text: 'Os três não se cruzam: a OS sem data conta só como sem data, e a com a data passada só como data passada, com ou sem executante.' }))));
     // (21/12/2026, a etapa 3 da auditoria, aprovada pelo Mateus) primeiro os 4 números, o gráfico semana a semana e o por
     // executante (que saiu do "Mais análises"); depois a próxima semana e as reprogramações. De 19/11/2026 até aqui, o
     // gráfico e a próxima semana vinham no alto e os números depois
-    raiz.replaceChildren(el('div', { class: 'grade' }, cartaoAderencia(ad, sel, x, irLista), topo, seq, quem, proxima, reprog, recolhido('pg-lista', { abrir: 'Ver a lista das OS', fechar: 'Esconder a lista' }, lista),
+    raiz.replaceChildren(el('div', { class: 'grade' }, cartaoAderencia(ad, sel, x, irLista), topo, seq, quem, proxima, aProg, reprog, recolhido('pg-lista', { abrir: 'Ver a lista das OS', fechar: 'Esconder a lista' }, lista),
       maisAnalises('programacao', carteiraPer, seqFin, det)));
-    if (temProx) colunasPar(gProx, { linhas: diasProx, titulo: 'Programado para a próxima semana', H: 220, passoMin: 54, passoMax: 120, bwMax: 26,
+    if (temProx && porProx === 'dia') colunasPar(gProx, { linhas: diasProx, titulo: 'Programado para a próxima semana', H: 220, passoMin: 54, passoMax: 120, bwMax: 26,
       esq: [{ k: 'n', cor: COR.prog, nome: 'Programadas' }], dir: [{ k: 'sem', cor: COR.alerta, nome: 'Com data, sem executante', tinta: '#ffffff' }],
       rotulo: (l) => [l.curto, dm(l.chave)], quem: ['dia', 'dias'],
       dica: (l) => [['Programadas', nf.format(l.n), COR.prog], ['Com data, sem executante', nf.format(l.sem), COR.alerta]] });
@@ -2140,8 +2169,15 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
         { k: 'fin', rot: 'Todas as encerradas no período' }],
       vazioTxt: 'Nada programado para este período com estes filtros.',
       aoClicar: (l) => aplicar(() => (por === 'frota' ? so('frota', l.chave) : so('exec', grupoDe[l.chave] || l.chave))) });
+    // a próxima semana por executante (a troca do cartão): o clique filtra o executante, como no "Por executante"
+    if (temProx && porProx === 'exec') tabelaNums(tProx, { id: 'prox-exec', linhas: IND.cargaPorExecutante([...proxProg, ...proxSem], (o) => GRUPO[o.grupo]),
+      nome: { rot: 'Executante', ver: (l) => [l.chave, l.chave === GRUPO.S ? 'com data e ninguém na STL' : l.chave === GRUPO.T ? 'ninguém da equipe na STL' : ''] },
+      partes: [{ k: 'os' }], totalRot: 'OS na semana', padrao: { k: '_tot', dir: 'desc' },
+      cols: [{ k: 'horas', rot: 'Horas previstas', fmt: (v) => (v ? nh.format(v) + ' h' : '—') }, { k: 'frotas', rot: 'Frotas' }],
+      vazioTxt: 'Nada programado para a próxima semana com estes filtros.',
+      aoClicar: (l) => aplicar(() => so('exec', grupoDe[l.chave] || l.chave)) });
     // a lista das OS do período: as programadas, as abertas e as encerradas nele, com os botões desta lista
-    const BL_PROG = 'Programadas para o período', BL_PER = 'Novas e encerradas no período', BL_RP = 'Reprogramações';
+    const BL_PROG = 'Programadas para o período', BL_PER = 'Novas e encerradas no período', BL_RP = 'Reprogramações', BL_AP = 'A programar';
     const K = (l) => new Set(adOk ? l.flat() : []), BL_PLANO = 'Plano de segunda';
     const kPlano = K([ad && ad.C ? [ad.C.listas.cumpridas, ad.C.listas.depois, ad.C.listas.naoFeitas, ad.C.listas.pendentes] : []]);
     const kCump = K([adOk ? ad.C.listas.cumpridas : []]), kNao = K([adOk ? [ad.C.listas.depois, ad.C.listas.naoFeitas, ad.C.listas.pendentes] : []]);
@@ -2153,7 +2189,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
       { k: 'incluidas', rot: 'Incluídas na semana', cor: 'var(--nova)', casa: (o) => kInc.has(o.k), bloco: BL_PLANO, dica: 'Programadas para a semana depois da cópia de segunda: fora da conta da aderência' },
       { k: 'semExecSeg', rot: 'Sem executante na segunda', cor: COR.alerta, casa: (o) => kSemSeg.has(o.k), bloco: BL_PLANO, sub: true,
         dica: 'Na cópia de segunda, com a data na semana e ninguém na STL: ficaram fora do plano' }] : [];
-    carteira(lista, null, todas.filter((o) => naProg(o) || semExecP(o) || finP(o) || novaP(o) || kPlano.has(o.k) || kInc.has(o.k) || kSemSeg.has(o.k) || naProx(o) || rpK.has(o.k)), { chave: 'prog', titulo: 'As OS · ' + sel.rot,
+    carteira(lista, null, todas.filter((o) => naProg(o) || semExecP(o) || finP(o) || novaP(o) || kPlano.has(o.k) || kInc.has(o.k) || kSemSeg.has(o.k) || naProx(o) || rpK.has(o.k) || apK.semData.has(o.k) || apK.semExec.has(o.k) || apK.passou.has(o.k)), { chave: 'prog', titulo: 'As OS · ' + sel.rot,
       periodo: { de: sel.de, ate: sel.ate },
       nota: 'A situação de hoje no Protheus · os botões escolhem o grupo', grupos: [
         ...gruposPlano,
@@ -2178,7 +2214,11 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
         ...(HIST_RP ? [
           { k: 'antecip', rot: 'Antecipadas', cor: COR.prog, casa: (o) => rp.antecipada.has(o.k), bloco: BL_RP, sub: true, cols: ['reprog'], dica: 'A data programada veio para antes' },
           { k: 'tiradas', rot: 'Tiradas da programação', cor: COR.ctx, casa: (o) => rp.tirada.has(o.k), bloco: BL_RP, sub: true, cols: ['reprog'], dica: 'Tinham data programada e ficaram sem' },
-          { k: 'ganharam', rot: 'Ganharam data', cor: 'var(--nova)', casa: (o) => rp.programada.has(o.k), bloco: BL_RP, sub: true, dica: 'Estavam sem data programada e passaram a ter' }] : [])] });
+          { k: 'ganharam', rot: 'Ganharam data', cor: 'var(--nova)', casa: (o) => rp.programada.has(o.k), bloco: BL_RP, sub: true, dica: 'Estavam sem data programada e passaram a ter' }] : []),
+        // (21/12/2026, a etapa 4) o que falta programar: os três aparecem juntos quando um número do cartão abre um deles
+        { k: 'apSemData', rot: 'Sem data programada', cor: COR.ctx, casa: (o) => apK.semData.has(o.k), bloco: BL_AP, sub: 'aprog', dica: 'Liberadas em aberto sem P. In. Man. nem previsão na STL' },
+        { k: 'apSemExec', rot: 'Com data, sem executante', cor: COR.alerta, casa: (o) => apK.semExec.has(o.k), bloco: BL_AP, sub: 'aprog', dica: 'Liberadas em aberto com a data programada de agora em diante e ninguém na STL' },
+        { k: 'apPassou', rot: 'A data passou', cor: COR.nprog, casa: (o) => apK.passou.has(o.k), bloco: BL_AP, sub: 'aprog', dica: 'Liberadas em aberto com todas as datas programadas antes do export e sem terminar: para reprogramar' }] });
     // veio de um número: a lista vem para a vista
     if (V.rolar === 'pg-lista') { V.rolar = ''; requestAnimationFrame(() => lista.scrollIntoView({ block: 'start', behavior: 'smooth' })); }
   }
@@ -3830,7 +3870,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
   const REL = [
     ['geral', 'Visão geral', ['#c-resumo', '#c-evolucao', '#c-fluxo', '#c-idade']],
     ['avanco', 'Avanço do backlog', ['#av-topo', '#av-progressao', '#av-conferencia', '#av-es', '#av-historico']],
-    ['programacao', 'Programação', ['#pg-topo', '#pg-seq', '#pg-prox']],
+    ['programacao', 'Programação', ['#pg-topo', '#pg-seq', '#pg-prox', '#pg-aprog']],
     ['indicadores', 'Indicadores', ['#c-ind-kpis', '#c-ind-comp', '#c-ind-taxa', '#c-ader']],
     ['preventivas', 'OS preventivas (fora da carteira)', ['#prev-topo']]];
   const REL_CEL = [['geral', 'Visão geral', ['#c-resumo', '#c-evolucao']], ['programacao', 'Programação', ['#pg-topo']], ['avanco', 'Avanço do backlog', ['#av-topo']]];

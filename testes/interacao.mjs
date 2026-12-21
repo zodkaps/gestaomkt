@@ -2973,10 +2973,24 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   // (21/12/2026, a etapa 3) a Programação abre com os 4 números, o gráfico semana a semana e o por executante (fora do
   // "Mais análises"); a próxima semana vem logo depois
   await mt.waitForSelector("#pg-seq", { timeout: 15000 });
-  const ordemPg = await mt.$$eval("#programacao .grade > .cartao", (l) => l.map((x) => x.id).filter(Boolean).slice(0, 4));
+  const ordemPg = await mt.$$eval("#programacao .grade > .cartao", (l) => l.map((x) => x.id).filter(Boolean).slice(0, 6));
   const execNoMais = !!(await mt.$('#programacao .mais-analises[data-mais="programacao"] #pg-exec'));
-  ok("a Programação abre com os 4 números, o gráfico semana a semana, o por executante e a próxima semana — sem o cartão do plano de segunda",
-    ordemPg.join("|") === "pg-topo|pg-seq|pg-exec|pg-prox" && !execNoMais && !(await mt.$("#pg-ader")), ordemPg.join("|"));
+  ok("a Programação abre com os 4 números, o gráfico semana a semana, o por executante, a próxima semana, o A programar e as reprogramações — sem o cartão do plano de segunda",
+    ordemPg.join("|") === "pg-topo|pg-seq|pg-exec|pg-prox|pg-aprog|pg-reprog" && !execNoMais && !(await mt.$("#pg-ader")), ordemPg.join("|"));
+  // (21/12/2026, a etapa 4 da auditoria) o que falta programar, no export de 05/11: a 100001 (a última data, a previsão da
+  // STL de 04/11, já passou e ela não terminou); a 100002 é não liberada: fica fora, contada na nota
+  const kAp = await mt.$$eval("#pg-aprog .kpi", (v) => v.map((k) => k.querySelector(".rot").textContent.trim() + "=" + k.querySelector(".val").textContent));
+  const notaAp = ((await mt.textContent("#pg-aprog .pg-ap-nl").catch(() => "")) || "").replace(/\s+/g, " ");
+  ok("A programar: nenhuma sem data, nenhuma com data e sem executante, 1 com a data passada (a 100001); a não liberada fora, na nota",
+    kAp.join("|") === "Sem data programada=0|Com data, sem executante=0|A data passou=1" && /^Fora da conta: 1 OS não liberada nessas condições/.test(notaAp),
+    kAp.join(" | ") + " · " + notaAp);
+  await mt.click('#pg-aprog .kpi:has(.rot:text-is("A data passou"))');
+  await mt.waitForTimeout(500);
+  const apLista = await mt.$$eval("#pg-lista tbody tr", (v) => v.map((tr) => (tr.querySelector('td[data-k="os"]') || {}).textContent || ""));
+  const apBotoes = await mt.$$eval('#pg-lista .segm[aria-label="A programar"] button', (v) => v.map((x) => x.textContent.replace(/\s+/g, " ").trim()));
+  ok("o número abre a lista com os três grupos do A programar juntos, e a 100001 no da data passada", apLista.length === 1 && /100001/.test(apLista[0]) &&
+    apBotoes.join("|") === "Sem data programada0|Com data, sem executante0|A data passou1", JSON.stringify(apLista) + " · " + apBotoes.join(" | "));
+  ok("e a próxima semana sem nada programado não tem a troca Por dia · Por executante", !(await mt.$('#pg-prox .seg[aria-label="Ver a próxima semana"]')));
   const prox = (await mt.textContent("#pg-prox")).replace(/\s+/g, " ");
   ok("a próxima semana, com as datas dela: nos dados de teste, nada programado", /Programado para a próxima semana/.test(prox) &&
     /Nada programado no Protheus para a próxima semana/.test(prox), prox.slice(0, 200));
@@ -3873,6 +3887,70 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   ok("a mesma atualização de novo: nada a publicar (o histórico não muda à toa)", /Nada a publicar/.test(deNovoRp) &&
     /Reprogramações desde 10\/11\/2026: nenhuma OS em aberto mudou a data programada\.$/.test((await rp.textContent("#os-importar .imp-reprog")).trim()), deNovoRp.slice(-300));
   await rp.context().close();
+}
+
+// ── a próxima semana por executante (21/12/2026, a etapa 4 da auditoria) ─────
+// A versão no ar (a de 10/11) ganha, só no teste, a previsão de um segundo executante (inventado) na 100001 para a terça
+// da próxima semana de verdade (a de depois de hoje). Por dia, o gráfico; por executante, a tabela: a OS conta para cada
+// pessoa, com as horas previstas dela na OS. E o A programar dessa versão: nada (a não liberada, na nota).
+{
+  const px = await (await nav.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+  vigiarCSP(px);
+  px.on("pageerror", e => console.log("  [erro na página (próxima semana)]", e.message));
+  await px.goto(site.endereco, { waitUntil: "networkidle" });
+  await entrarComo(px, "Mateus");
+  await px.evaluate(() => { location.hash = "#/os?aba=programacao"; });
+  await px.waitForSelector("#pg-prox", { timeout: 30000 });
+  const pubProx = await px.evaluate(async () => {
+    const I = await import("/js/os/importar.js"), P = await import("/js/os/publicar.js");
+    const atual = await I.baixarJSON(P.ATUAL);
+    const D = JSON.parse(JSON.stringify(atual.D));
+    const i = D.os.findIndex((a) => a[0] === "100001");
+    const h = new Date(), hoje = Date.UTC(h.getFullYear(), h.getMonth(), h.getDate()), base = Date.parse(D.base + "T00:00:00Z"), ref = Math.max(hoje, base);
+    const terca = new Date(ref - ((new Date(ref).getUTCDay() + 6) % 7) * 864e5 + 8 * 864e5).toISOString().slice(0, 10);
+    D.exec["Beltrano de Teste"] = [[i, 0, 3.5, terca, ""]];
+    const agora = new Date();
+    const p = { versao: atual.versao, D, meta: { ...atual.meta, versao_id: P.idDaVersao(atual.meta.base, agora), publicado_em: agora.toISOString(), publicado_por: "Teste",
+      anterior: { id: atual.meta.versao_id, base: atual.meta.base }, sha_dados: await P.shaDosDados(D) } };
+    p.meta.importacoes = [...(atual.meta.importacoes || []), { ...I.linhaDaImportacao(p), ...P.linhaDaVersao(p) }];
+    const r = await P.publicar({ io: I.ioDoBucket, pacote: p, quem: "Teste", versaoAberta: await I.ioDoBucket.versaoNoAr() });
+    return { id: r.id, i, terca, base: D.base };
+  });
+  await px.reload({ waitUntil: "networkidle" });
+  await px.waitForSelector("#pg-prox .seg", { timeout: 30000 });
+  const proxDia = (await px.textContent("#pg-prox")).replace(/\s+/g, " ");
+  const segProx = await px.$$eval('#pg-prox .seg[aria-label="Ver a próxima semana"] button', (v) => v.map((b) => b.textContent + (b.getAttribute("aria-pressed") === "true" ? "*" : "")));
+  ok("a próxima semana com a 100001: por dia (o gráfico, de começo), com a troca e o Imprimir a semana",
+    /1 OS programada em 1 frota/.test(proxDia) && segProx.join("|") === "Por dia*|Por executante" && !!(await px.$("#pg-prox .graf svg")) && await px.isVisible("#pg-prox .imp-prog"),
+    JSON.stringify(pubProx) + " · " + segProx.join("|") + " · " + proxDia.slice(0, 160));
+  await px.click('#pg-prox .seg button:has-text("Por executante")');
+  await px.waitForSelector("#pg-prox .bt-lin", { timeout: 5000 });
+  const linhasProx = await px.$$eval("#pg-prox .bt-lin", (v) => v.map((l) => [l.querySelector(".bt-nome b").textContent, ...[...l.querySelectorAll(".bt-n")].map((n) => n.textContent)]));
+  const cabProx = await px.$$eval("#pg-prox .bt-cab button", (v) => v.map((b) => b.textContent));
+  ok("por executante: a OS conta para cada pessoa da STL, com as horas previstas dela; sem o gráfico, com a nota de como é contado",
+    JSON.stringify(linhasProx) === JSON.stringify([["Beltrano de Teste", "1", "3,5 h", "1"], ["Fulano de Teste", "1", "2 h", "1"]]) &&
+    cabProx.join("|") === "Executante|OS na semana|Horas previstas|Frotas" && !(await px.$("#pg-prox .graf svg")) &&
+    /As horas são as previstas da pessoa na OS, inteiras/.test(await px.textContent("#pg-prox .pg-prox-nota")),
+    JSON.stringify(linhasProx) + " · " + cabProx.join("|"));
+  ok("e o Enviar do cartão continua (os números da tabela)", await px.isVisible("#pg-prox .env:not([hidden]) .baixar"));
+  const kApProx = await px.$$eval("#pg-aprog .kpi .val", (v) => v.map((x) => x.textContent));
+  const notaApProx = ((await px.textContent("#pg-aprog .pg-ap-nl").catch(() => "")) || "").replace(/\s+/g, " ");
+  ok("e o A programar dessa versão: a 100001 está programada (nada a programar); a 100002, não liberada com a data passada, fica na nota",
+    kApProx.join("|") === "0|0|0" && /^Fora da conta: 1 OS não liberada/.test(notaApProx), kApProx.join("|") + " · " + notaApProx);
+  // o relatório leva o gráfico por dia (a tabela não vira imagem) e, depois dele, a tela volta à escolha da pessoa
+  await px.click("#os-relatorio");
+  await px.waitForSelector("#detalhe .rel-info", { timeout: 5000 });
+  const [dRelP] = await Promise.all([px.waitForEvent("download", { timeout: 60000 }), px.click('#detalhe button:has-text("Baixar o PDF")')]);
+  const bRelP = await readFile(await dRelP.path());
+  await px.keyboard.press("Escape");
+  await px.waitForTimeout(300);
+  const segDepois = await px.$$eval('#pg-prox .seg[aria-label="Ver a próxima semana"] button', (v) => v.map((b) => b.textContent + (b.getAttribute("aria-pressed") === "true" ? "*" : "")));
+  ok("com o Por executante escolhido, o relatório sai e a tela continua por executante", bRelP.subarray(0, 5).toString() === "%PDF-" &&
+    segDepois.join("|") === "Por dia|Por executante*" && !!(await px.$("#pg-prox .bt-lin")), segDepois.join("|"));
+  await px.click('#pg-prox .seg button:has-text("Por dia")');
+  await px.waitForSelector("#pg-prox .graf svg", { timeout: 5000 });
+  ok("e volta para o gráfico por dia", !(await px.$("#pg-prox .bt-lin")));
+  await px.context().close();
 }
 
 // ── o site publicado com a página aberta (12/11/2026) ───────────────────────

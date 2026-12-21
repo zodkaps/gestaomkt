@@ -459,8 +459,23 @@ Mudou arquivo em `js/`? Acrescentar em `sw.js` (lista e versão) — o
 - **A Programação começa pelos números** (21/12/2026, a etapa 3, aprovada pelo
   Mateus; desfaz a ordem de 19/11/2026): `#pg-topo` (os 4 números, com a barra
   e as notas), `#pg-seq` (o gráfico semana a semana), `#pg-exec` (o *Por
-  executante*, fora do "Mais análises"), `#pg-prox`, as reprogramações e a lista
-  (o plano de segunda, desligado, continua antes de tudo). O `REL` segue a ordem.
+  executante*, fora do "Mais análises"), `#pg-prox`, `#pg-aprog` (etapa 4), as
+  reprogramações e a lista (o plano de segunda, desligado, continua antes de
+  tudo). O `REL` segue a ordem.
+- **O A programar e a próxima semana por executante** (21/12/2026, a etapa 4,
+  aprovada pelo Mateus; a programação continua no Protheus — o site só mostra o
+  que falta decidir). `#pg-aprog`: das liberadas em aberto no export (sem o fim
+  real lançado), as sem data programada, as com data do export em diante e sem
+  executante e as com a última data programada antes do export
+  (`IND.aProgramar`, com teste; os três não se cruzam). Não depende do período;
+  as não liberadas ficam fora, contadas na nota (só se programa o que está
+  liberado). Os números abrem a lista com os grupos `sub: 'aprog'` — o detalhe
+  com nome de família traz os irmãos junto quando um está escolhido. No
+  `#pg-prox`, a troca *Por dia · Por executante* (`pg.prox`): a tabela é a
+  `IND.cargaPorExecutante` (cada OS para cada pessoa da STL, como a folha e o
+  *Por executante*; as horas previstas da pessoa na OS, inteiras). O relatório
+  captura sempre o gráfico por dia (`abrirTudo`, só durante a captura). Nada de
+  programar, mudar data ou escrever no Protheus pelo site.
 - **O Enviar só quando há o que mandar** (21/12/2026, a etapa 3;
   `prepararImagem` e `oQueMandar` em `painel.js`): gráfico (`.graf svg`), número
   (`.kpi`) ou números guardados (`data-dados`); sem nada, o botão fica escondido

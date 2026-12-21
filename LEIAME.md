@@ -92,9 +92,10 @@ as inspeções de frota (suspensas: ficam como estão).
    existiam (o de "aguardando liberação" virou *não liberadas*); e o Enviar só
    quando o cartão tem o que mandar (no painel de OS, abaixo: *Leitura
    rápida*).
-4. **A programação da manutenção:** uma lista "a programar" (liberadas sem data
-   ou sem executante) e a carga da próxima semana por executante, para decidir
-   no Protheus.
+4. **A programação da manutenção** — feita (21/12/2026): o cartão *A
+   programar* na Programação (as liberadas sem data, com data e sem executante,
+   ou com a data passada) e a próxima semana por executante, para decidir no
+   Protheus (no painel de OS, abaixo: *A programar*).
 5. **As movimentações:** entender primeiro por que o uso caiu.
 
 ---
@@ -1405,6 +1406,32 @@ e preventivas, e **só ele ter acesso**.
     imagem do celular), o "%" da programação ainda é *já encerradas ÷
     programadas*, e não a régua das abas (*executadas ÷ programadas*). Só a
     palavra mudou ("já fechadas" → "já encerradas"); a conta é a de antes.
+- **A programar** (21/12/2026, a etapa 4 da auditoria, aprovada pelo Mateus).
+  A programação continua sendo feita no Protheus; a Programação do painel passa
+  a mostrar o que ainda falta decidir lá. Nenhuma regra ou número que já
+  existia mudou:
+  - **O cartão *A programar*** (depois da próxima semana): das OS liberadas em
+    aberto no export, três números — *Sem data programada* (nem P. In. Man. nem
+    previsão na STL; a data no dia da abertura não conta, como na Programação),
+    *Com data, sem executante* (a data do export em diante e ninguém na STL —
+    não conta como programada) e *A data passou* (a última data programada é de
+    antes do export e a OS não terminou: é para reprogramar). Os três não se
+    cruzam. A que já tem o fim real lançado fica fora (falta só encerrar). As
+    não liberadas ficam fora da conta e aparecem só numa nota (só se programa o
+    que está liberado; escolha do Mateus). A conta é a do export, não do
+    período: muda só com a atualização do Protheus. Cada número abre a lista
+    das OS, com os três grupos lado a lado e a caixinha das tratativas.
+  - **A próxima semana por executante:** o cartão *Programado para a próxima
+    semana* ganhou a troca *Por dia · Por executante*. Por executante é uma
+    tabela: as OS da semana de cada pessoa, as horas previstas dela nessas OS e
+    as frotas. A OS com duas pessoas conta para as duas (como na folha *Imprimir
+    a semana*); sem ninguém da equipe, para a terceirizada ou para a sem
+    executante. As horas são as da STL inteiras: a STL não as divide por dia.
+    O clique numa pessoa filtra o painel por ela. O PDF dos gestores leva o
+    gráfico por dia (a tabela não vira imagem) e, depois dele, o *A programar*.
+  - Não entrou (de propósito): programar ou mudar data pelo site, arrastar
+    OS, gravar no Protheus, a programação antiga da oficina de volta, a
+    "próxima semana" na barra de período e gráfico novo.
 
 **As telas da oficina saíram do menu, mas nada foi apagado.** Painel, Hoje,
 Programação, Semana, Resultados e Frota continuam no código, e os lançamentos
