@@ -11,7 +11,7 @@ import * as M from "../modelo.js";
 import * as pessoas from "../pessoas.js";
 import { el, caixa, campo, confirmar, erro, avisar } from "../ui.js";
 import { concluir, reprogramar, devolverParaCarteira, justificar, anotarOS } from "./comum.js";
-import { concluirMov, aprovar, devolver, prometerData, cancelarMov, editarMov, tituloMov } from "./movimentacoes.js";
+import { concluirMov, aprovar, devolver, prometerData, cancelarMov, editarMov, tituloMov, mandarPedido } from "./movimentacoes.js";
 import { informarDisponibilidade, marcarParada, darPorFeita, passarParaOMesSeguinte,
   cancelarPrev, andamento, reabrirPrev, editarPreventiva, registrarEntregaPrev, fecharOSPrev } from "./preventivas.js";
 
@@ -131,6 +131,10 @@ export async function menuMovimentacao(m, ctx) {
   if (aberta && pode("movimentar")) {
     op.push({ chave: "concluir", rotulo: "Concluir", explica: "a frota retornou ou o serviço foi concluído" });
   }
+  // (22/12/2026) para mandar de novo ou cobrar: a mensagem do pedido, a mesma de quando foi registrado
+  if (aberta) {
+    op.push({ chave: "mandar", rotulo: "Mandar no grupo", explica: "a mensagem do pedido, pronta para o grupo da operação" });
+  }
   if (!m.cancelada && pode("movimentar")) {
     op.push({ chave: "editar", rotulo: "Editar", explica: "o que fazer, onde, prioridade, prazo e detalhes" });
   }
@@ -158,6 +162,7 @@ export async function menuMovimentacao(m, ctx) {
 
   const r = await escolher(`${m.frota || "Movimentação"} · ${tituloMov(m)}`, op);
   if (r === "concluir") return concluirMov(m);
+  if (r === "mandar") return mandarPedido(m);    // ainda no toque da opção: o compartilhar precisa dele
   if (r === "editar") return editarMov(m);
   if (r === "prazo") return prometerData(m);
   if (r === "justificar") return justificar(m, "movimentacao");

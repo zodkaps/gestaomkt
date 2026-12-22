@@ -36,6 +36,16 @@ reescrever módulo inteiro sem motivo, não mexer em regra de negócio sem a
 validação do Mateus, não rodar migração sozinho, não publicar nem fazer commit
 na `main` sem ele dizer — trabalhar por etapas, documentando e conferindo.
 
+**O Mandar no grupo** (22/12/2026, a etapa 5 da auditoria, escolha do Mateus):
+as movimentações pararam porque o pedido era escrito duas vezes (no WhatsApp e no
+site). Agora o PCM registra no site e a mensagem do grupo sai pronta: a caixa
+depois de registrar, e o botão na ficha e no ⋯ das em aberto. O texto é o
+`M.textoPedidoMov` (`js/modelo.js`, com teste): só o que foi preenchido, nada
+inventado; mensagem nova de movimentação usa ele. O compartilhar (celular e
+tablet) e o copiar (computador) são o `mandarNoGrupo` (`js/tela/contexto.js`),
+chamado direto do toque, antes de qualquer espera — o navegador recusa depois.
+Nada é gravado: a operação conclui no site e o PCM aprova, como antes.
+
 ## Regras que valem sempre
 
 - **Não inventar dado.** OS, frota, executante, prioridade, data de conclusão:

@@ -20,6 +20,7 @@ import { el, limpar, semPular, br, brCurto, chip, caixa, campo, selecao, comSuge
 import { frotas, justificar, camposJustificativa, botaoMais } from "./comum.js";
 import { busca as semAcento } from "../texto.js";
 import { calendarioMes, navMes, agenda, cartaoTrilho, itemAgenda, anel, trocaVista, nomeMesISO, diaPorExtenso } from "./calendario.js";
+import { mandarNoGrupo, compartilhaTexto } from "./contexto.js";
 
 const QUEM = ["Operação", "Makro Engenharia", "Terceiro", "Manutenção"];
 const ORDEM = ["Atrasada", "Vence hoje", "Aguardando aprovação", "Em aberto", "Sem prazo",
@@ -239,23 +240,58 @@ async function preencher(f, titulo, rotuloOk) {
   }
 }
 
+// ── o Mandar no grupo ───────────────────────────────────────────────────────
+// (22/12/2026, a etapa 5 da auditoria, escolha do Mateus) O pedido ia para a
+// operação pelo WhatsApp e era escrito de novo aqui: trabalho dobrado, e o site
+// parou de receber os pedidos em novembro. Agora se escreve uma vez, aqui, e a
+// mensagem do grupo sai pronta (M.textoPedidoMov): depois de registrar, e na
+// ficha e no ⋯ das em aberto, para mandar de novo ou cobrar. O fluxo não muda:
+// a operação conclui no site e o PCM aprova.
+
+/** A mensagem do pedido desta movimentação: ela, ou a sequência inteira dela. */
+export const textoDoPedido = m => M.textoPedidoMov(M.etapasDe(m, ev.lista("movimentacao")));
+/** O Mandar no grupo da ficha e do ⋯ — chamado direto do toque. */
+export const mandarPedido = m => mandarNoGrupo(textoDoPedido(m));
+
+/** Depois de registrar, a mensagem pronta numa caixa. Um toque à parte: o
+ *  navegador só compartilha (e copia) logo depois do toque da pessoa, e o do
+ *  Registrar já passou quando o pedido termina de gravar. */
+async function oferecerMandar(alvo) {
+  const m = alvo && ev.porId(alvo, "movimentacao");
+  const texto = m ? textoDoPedido(m) : "";
+  if (!texto) return;
+  await caixa({ titulo: "Mandar no grupo", largura: "480px",
+    corpo: el("div", { class: "mandar-grupo" },
+      el("p", { class: "mandar-txt" }, "A mensagem do pedido, para o grupo da operação:"),
+      el("div", { class: "msg-grupo" }, texto),
+      el("p", { class: "mandar-txt" }, compartilhaTexto()
+        ? "Abre o compartilhar do aparelho: escolha o WhatsApp e o grupo."
+        : "Copia a mensagem: é só colar no grupo do WhatsApp.")),
+    acoes: [{ rotulo: "Agora não", valor: false },
+      { rotulo: "Mandar no grupo", classe: "primario", acao: () => mandarNoGrupo(texto) }] });
+}
+
 export async function novaMovimentacao(ctx, sugestao = {}) {
   const f = formularioMov(null, sugestao);
   const v = await preencher(f, "Nova solicitação de movimentação", "Registrar");
   if (!v) return null;
   const etapas = f.etapas();
+  let alvo;
   try {
     if (etapas.length > 1) {
       const evs = ev.pedirSequencia(f.comuns(), etapas.map(({ prazo, ...e }) => ({ ...e, prometida_para: prazo })));
       await ev.aplicar(evs);
       avisar(`${v.frota}: sequência de ${evs.length} etapas registrada.`);
-      return evs[0].alvo;
+      alvo = evs[0].alvo;
+    } else {
+      const { prazo, ...campos } = v;
+      const [criado] = await ev.aplicar(ev.pedirMovimentacao({ ...campos, prometida_para: prazo }));
+      avisar(`${v.frota}: solicitação registrada.`);
+      alvo = criado.alvo;
     }
-    const { prazo, ...campos } = v;
-    const [criado] = await ev.aplicar(ev.pedirMovimentacao({ ...campos, prometida_para: prazo }));
-    avisar(`${v.frota}: solicitação registrada.`);
-    return criado.alvo;
   } catch (e) { erro(e.message); return null; }
+  await oferecerMandar(alvo);
+  return alvo;
 }
 
 /** Mais uma etapa depois da última da sequência desta movimentação. */
@@ -274,8 +310,9 @@ export async function proximaEtapaMov(m) {
   try {
     await ev.aplicar(r);
     avisar(`${m.frota}: próxima etapa adicionada.`);
-    return true;
   } catch (e) { erro(e.message); return false; }
+  await oferecerMandar(r[r.length - 1].alvo);       // a etapa nova; a mensagem leva a sequência
+  return true;
 }
 
 /** Mudar a solicitação depois de criada. Só vai para o registro o que mudou;
@@ -474,6 +511,9 @@ export async function abrirFichaMov(id, ctx) {
   const acoes = [];
   if (M.movimentacaoAberta(m) && pessoas.pode("movimentar")) {
     acoes.push({ rotulo: "Concluir", classe: "primario", acao: async () => { await concluirMov(m); } });
+  }
+  if (M.movimentacaoAberta(m)) {
+    acoes.push({ rotulo: "Mandar no grupo", acao: () => mandarPedido(m) });
   }
   if (!m.cancelada && pessoas.pode("movimentar")) {
     acoes.push({ rotulo: "Editar", acao: async () => { await editarMov(m); } });

@@ -38,7 +38,9 @@ parte (sem ler conteúdo do Protheus, nomes ou CPF).
 as tratativas são a parte mais usada (centenas de pedidos desde 26/11, quase
 todos feitos); as preventivas são usadas todo dia. As movimentações quase
 pararam no último mês, as justificativas de atraso da Avaliação estão paradas
-desde 13/11, e as telas da oficina e o Importar não têm lançamento à mão desde
+desde 13/11 (corrigido na etapa 5: nas movimentações, pararam porque não houve
+mais atraso a justificar — as 38 concluídas com atraso estão todas
+justificadas), e as telas da oficina e o Importar não têm lançamento à mão desde
 meados de outubro (o que aparece lá é a cópia automática das preventivas). As
 inspeções de frota tiveram poucas concluídas, nenhuma ligada à programação do
 mês.
@@ -96,7 +98,19 @@ as inspeções de frota (suspensas: ficam como estão).
    programar* na Programação (as liberadas sem data, com data e sem executante,
    ou com a data passada) e a próxima semana por executante, para decidir no
    Protheus (no painel de OS, abaixo: *A programar*).
-5. **As movimentações:** entender primeiro por que o uso caiu.
+5. **As movimentações** — (22/12/2026) entender primeiro por que o uso caiu.
+   Duas consultas só de leitura no banco (contagens por semana e por papel, e a
+   situação de hoje refeita com as regras do site, conferidas antes num Postgres
+   local contra o código): **o que caiu foram os pedidos**. Todos os 45 pedidos
+   feitos no site foram do PCM; a operação nunca pediu. O PCM parou de registrar
+   na semana de 02/11 (nas sete semanas seguintes, quatro pedidos), e a operação
+   concluía o que chegava. Nada está em aberto, atrasado ou esperando aprovação;
+   as 38 concluídas com atraso estão justificadas; nenhuma foi devolvida. O porquê,
+   pelo Mateus: **trabalho dobrado** — o pedido já ia para a operação pelo
+   WhatsApp, e registrar no site era escrever de novo. A escolha dele: o PCM
+   volta a registrar, como era, e o site faz a mensagem do grupo — o **Mandar no
+   grupo** (na tela Movimentação, abaixo). O fluxo não mudou: a operação conclui
+   no site e o PCM aprova; nada mudou no banco, na justificativa ou na Avaliação.
 
 ---
 
@@ -1963,6 +1977,30 @@ fórmulas (ver *Os números são os da planilha*, abaixo). Antes delas vem o
   o filtro e a busca — vira uma imagem PNG de fundo claro, para cobrar no
   grupo. No celular abre o compartilhar (WhatsApp direto); no computador, baixa
   o arquivo.
+- **Mandar no grupo** (22/12/2026, a etapa 5 da auditoria): o pedido se escreve
+  uma vez, no site, e a mensagem do grupo sai pronta. Registrou (o *+ Nova*, o
+  *Pedir movimentação* do Buscar frota, o *+ Movimentação* do Para você, a *+
+  Próxima etapa*), abre a caixa com a mensagem e o botão **Mandar no grupo**: no
+  celular e no tablet ele abre o compartilhar do aparelho (o WhatsApp e o
+  grupo); no computador, copia, para colar no grupo. É um toque à parte porque o
+  navegador só compartilha e copia logo depois do toque da pessoa. O mesmo botão
+  está na ficha e no ⋯ das em aberto, para mandar de novo ou cobrar. A mensagem
+  leva só o que foi preenchido — a frota, o que fazer · onde, o prazo com o dia
+  da semana, a prioridade, o responsável (quando não é a operação) e os
+  detalhes —, e a sequência vai numa mensagem só, as etapas numeradas (a feita
+  diz quando). Exemplo, com dados inventados:
+
+  ```
+  Movimentação · F-000
+  Levar · Fornecedor X
+  Prazo: quarta, 23/12
+  Prioridade: Alta
+  Detalhes: levar com a nota
+  ```
+
+  O texto sai de `M.textoPedidoMov` (`js/modelo.js`, com teste no
+  `testes/rodar.js`); o compartilhar e o copiar, de `mandarNoGrupo`
+  (`js/tela/contexto.js`). Nada é gravado: o fluxo continua o de antes.
 - **Imprimir — a folha da frota.** O desenho é o da folha que o PCM já usava
   (a da F-617): a frota grande no alto, a linha de resumo (quantas pendências,
   a semana, quando foi impressa), um filete vermelho, e as atividades

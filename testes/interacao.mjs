@@ -46,6 +46,13 @@ const irAba = async (pg, id) => {
   if (VISAO_DE[id] || nav === "carteira") { await pg.waitForTimeout(150); await pg.click(`.visoes button[data-visao="${VISAO_DE[id] ? id : "carteira"}"]`); }
 };
 vigiarCSP(p);
+// (22/12/2026, a etapa 5) registrar uma movimentação abre o Mandar no grupo: o teste que só quer seguir fecha no "Agora não"
+const MANDAR = '.caixa[aria-label="Mandar no grupo"]';
+const semMandar = async pg => {
+  await pg.waitForSelector(MANDAR, { timeout: 5000 });
+  await pg.click(`${MANDAR} footer button:has-text("Agora não")`);
+  await pg.waitForSelector(MANDAR, { state: "detached", timeout: 5000 });
+};
 
 await p.goto(COM_OFICINA, { waitUntil: "networkidle" });
 await p.waitForTimeout(400);
@@ -543,6 +550,27 @@ ok("um clique aprova: Concluída com atraso, concluída pelo Pedro, aprovada pel
   ok("criada com o que fazer, onde e prioridade",
     criada.acao === "Coletar" && criada.destino === "Cardan Service" && criada.prioridade === "Alta",
     JSON.stringify(criada));
+
+  // (22/12/2026, a etapa 5) registrou: a mensagem do pedido pronta para o grupo — no computador, o botão copia
+  await p.waitForSelector(`${MANDAR} .msg-grupo`, { timeout: 5000 });
+  const caixaMsg = await p.evaluate(([f, sel]) => {
+    const m = mkt.ev.lista("movimentacao").find(x => x.frota === f);
+    return { tela: document.querySelector(sel + " .msg-grupo").textContent, esperado: mkt.M.textoPedidoMov([m]),
+      nota: document.querySelector(sel).textContent };
+  }, [FR, MANDAR]);
+  ok("registrou: abre o Mandar no grupo, com a mensagem do pedido (a frota, o que fazer · onde, a prioridade)",
+    caixaMsg.tela === caixaMsg.esperado && caixaMsg.tela.startsWith(`Movimentação · ${FR}\nColetar · Cardan Service`) &&
+    caixaMsg.tela.includes("\nPrioridade: Alta"), JSON.stringify(caixaMsg));
+  ok("no computador, a caixa diz que copia", /Copia a mensagem/.test(caixaMsg.nota), caixaMsg.nota);
+  await p.evaluate(() => { window.__copiado = null;
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async t => { window.__copiado = t; } } }); });
+  await p.click(`${MANDAR} footer button:has-text("Mandar no grupo")`);
+  await p.waitForFunction(() => window.__copiado !== null, null, { timeout: 5000 });
+  const copiou = await p.evaluate(sel => ({ txt: window.__copiado, aberta: !!document.querySelector(sel),
+    aviso: [...document.querySelectorAll("#avisos .aviso")].map(a => a.textContent).join(" | ") }), MANDAR);
+  ok("o Mandar no grupo copia a mensagem, avisa e fecha", copiou.txt === caixaMsg.esperado &&
+    /Mensagem copiada: cole no grupo/.test(copiou.aviso) && !copiou.aberta, JSON.stringify(copiou));
+
   await p.waitForTimeout(500);
   const linhaSol = p.locator(`.so-tabela tr.lin:has-text("${FR}")`);
   ok("a linha mostra o título e a prioridade",
@@ -561,6 +589,44 @@ ok("um clique aprova: Concluída com atraso, concluída pelo Pedro, aprovada pel
   ok("editar pelo ⋯ muda a solicitação na lista",
     (await p.locator(`.so-tabela tr.lin:has-text("${FR}")`).textContent()).includes("Coletar · Borracharia"));
 
+  // o ⋯ e a ficha da que está em aberto: mandar de novo, para cobrar — já com o que foi editado
+  await p.locator(`.so-tabela tr.lin:has-text("${FR}") .mais`).click();
+  await p.waitForSelector(".caixa .menu-acoes", { timeout: 5000 });
+  const opMais = await p.evaluate(() => [...document.querySelectorAll(".caixa .opcao-acao b")].map(b => b.textContent));
+  await p.evaluate(() => { window.__copiado = null; });
+  await p.click('.caixa .opcao-acao:has-text("Mandar no grupo")');
+  await p.waitForFunction(() => window.__copiado !== null, null, { timeout: 5000 });
+  const peloMais = await p.evaluate(() => window.__copiado);
+  ok("o ⋯ da em aberto tem o Mandar no grupo (depois do Concluir), com a mensagem já editada",
+    opMais.slice(0, 2).join() === "Concluir,Mandar no grupo" && peloMais.startsWith(`Movimentação · ${FR}\nColetar · Borracharia`),
+    JSON.stringify({ opMais, peloMais }));
+  await p.waitForTimeout(300);
+  await p.locator(`.so-tabela tr.lin:has-text("${FR}") td`).first().click();
+  await p.waitForSelector(`.caixa[aria-label^="${FR} ·"] footer`, { timeout: 5000 });
+  const rodape = await p.evaluate(f => [...document.querySelectorAll(`.caixa[aria-label^="${f} ·"] footer button`)].map(b => b.textContent), FR);
+  await p.evaluate(() => { window.__copiado = null; });
+  await p.click(`.caixa[aria-label^="${FR} ·"] footer button:has-text("Mandar no grupo")`);
+  await p.waitForFunction(() => window.__copiado !== null, null, { timeout: 5000 });
+  const pelaFicha = await p.evaluate(f => ({ txt: window.__copiado, aberta: !!document.querySelector(`.caixa[aria-label^="${f} ·"]`) }), FR);
+  ok("e a ficha também, ao lado do Concluir; mandou, a ficha fecha",
+    rodape.slice(0, 2).join() === "Concluir,Mandar no grupo" && pelaFicha.txt === peloMais && !pelaFicha.aberta,
+    JSON.stringify({ rodape, pelaFicha }));
+  await p.waitForTimeout(300);
+  // a + Próxima etapa da ficha também é um pedido novo: a caixa abre, com a sequência inteira
+  await p.locator(`.so-tabela tr.lin:has-text("${FR}") td`).first().click();
+  await p.click(`.caixa[aria-label^="${FR} ·"] footer button:has-text("+ Próxima etapa")`);
+  await p.waitForSelector(`.caixa[aria-label="Próxima etapa · ${FR}"] .form-mov`, { timeout: 5000 });
+  await p.fill(`.caixa[aria-label="Próxima etapa · ${FR}"] input[placeholder^="ex.: Coletar"]`, "Levar");
+  await p.fill(`.caixa[aria-label="Próxima etapa · ${FR}"] input[placeholder^="ex.: Cardan"]`, "Box");
+  await p.click(`.caixa[aria-label="Próxima etapa · ${FR}"] footer button:has-text("Adicionar")`);
+  await p.waitForSelector(`${MANDAR} .msg-grupo`, { timeout: 5000 });
+  const msgProx = await p.textContent(`${MANDAR} .msg-grupo`);
+  ok("a + Próxima etapa abre o Mandar no grupo, com as duas etapas numa mensagem",
+    msgProx.startsWith(`Movimentação · ${FR} · 2 etapas\n1. Coletar · Borracharia`) && msgProx.includes("\n2. Levar · Box"), msgProx);
+  await semMandar(p);
+  await p.waitForSelector(`.caixa[aria-label^="${FR} ·"]`, { state: "detached", timeout: 5000 });
+  await p.waitForTimeout(300);
+
   const [baixado] = await Promise.all([
     p.waitForEvent("download", { timeout: 10000 }),
     p.click('.cabec button:has-text("Baixar imagem")'),
@@ -569,6 +635,46 @@ ok("um clique aprova: Concluída com atraso, concluída pelo Pedro, aprovada pel
   ok("a lista vira uma imagem PNG para o grupo",
     baixado.suggestedFilename().endsWith(".png") && bytes.length > 5000 &&
     bytes.subarray(1, 4).toString() === "PNG", `${baixado.suggestedFilename()} · ${bytes.length} bytes`);
+}
+
+// ── o Mandar no grupo no celular (22/12/2026, a etapa 5): o compartilhar do aparelho ──
+// O compartilhar de verdade não existe no Chromium de teste: o do teste guarda o que recebeu. Celular do Playwright não
+// é aparelho de verdade — aqui se prova que o site chama o compartilhar com a mensagem, não o WhatsApp.
+{
+  const FC = "F-CEL-" + Date.now().toString(36);
+  const cm = await (await nav.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage();
+  cm.on("pageerror", e => console.log("  [erro na página]", e.message));
+  vigiarCSP(cm);
+  await cm.addInitScript(() => {
+    window.__compartilhado = null;
+    Object.defineProperty(navigator, "share", { configurable: true, value: async d => { window.__compartilhado = d; } });
+    Object.defineProperty(navigator, "canShare", { configurable: true, value: () => true });
+  });
+  await cm.goto(site.endereco, { waitUntil: "networkidle" });
+  await entrarComo(cm, "Mateus");
+  await cm.waitForTimeout(600);
+  await cm.evaluate(() => { location.hash = "#/movimentacoes?vista=lista"; });
+  await cm.waitForTimeout(900);
+  await cm.click('.cabec button:has-text("+ Nova")');
+  await cm.waitForSelector(".caixa .form-mov", { timeout: 5000 });
+  await cm.fill('.caixa .form-mov input[placeholder="ex.: F-745"]', FC);
+  await cm.fill('.caixa .form-mov input[placeholder^="ex.: Coletar"]', "Buscar");
+  await cm.fill('.caixa .form-mov input[placeholder^="ex.: Cardan"]', "Fornecedor X");
+  await cm.click('.caixa footer button:has-text("Registrar")');
+  await cm.waitForSelector(`${MANDAR} .msg-grupo`, { timeout: 5000 });
+  const noCel = await cm.evaluate(sel => ({ nota: document.querySelector(sel).textContent,
+    msg: document.querySelector(sel + " .msg-grupo").textContent,
+    larga: document.documentElement.scrollWidth <= innerWidth,
+    botoes: [...document.querySelectorAll(sel + " footer button")].map(b => Math.round(b.getBoundingClientRect().height)) }), MANDAR);
+  ok("no celular, a caixa diz que abre o compartilhar; cabe na tela e os botões têm o tamanho do dedo",
+    /Abre o compartilhar/.test(noCel.nota) && noCel.msg.startsWith(`Movimentação · ${FC}\nBuscar · Fornecedor X`) && noCel.larga &&
+    noCel.botoes.length === 2 && noCel.botoes.every(h => h >= 40), JSON.stringify(noCel));
+  await cm.tap(`${MANDAR} footer button:has-text("Mandar no grupo")`);
+  await cm.waitForFunction(() => window.__compartilhado !== null, null, { timeout: 5000 });
+  const foi = await cm.evaluate(sel => ({ dados: window.__compartilhado, aberta: !!document.querySelector(sel) }), MANDAR);
+  ok("e o Mandar no grupo abre o compartilhar com a mensagem (só o texto) e fecha a caixa",
+    foi.dados && foi.dados.text === noCel.msg && Object.keys(foi.dados).join() === "text" && !foi.aberta, JSON.stringify(foi));
+  await cm.context().close();
 }
 
 // ── imprimir as pendências, só do executante escolhido ─────────────────────
@@ -1511,7 +1617,8 @@ ok("um clique aprova: Concluída com atraso, concluída pelo Pedro, aprovada pel
   await p.fill('.caixa input[placeholder="ex.: F-745"]', F);
   await p.fill('.caixa input[placeholder^="ex.: Cardan"]', "Matriz");
   await p.click('.caixa footer button:has-text("Registrar")');
-  await p.waitForTimeout(900);
+  await semMandar(p);
+  await p.waitForTimeout(500);
   const criada = await p.evaluate(f => { const m = mkt.ev.lista("movimentacao").find(x => x.frota === f);
     return m && { cat: m.categoria, acao: m.acao }; }, F);
   ok("e grava a categoria junto", !!criada && criada.cat === "top" && criada.acao === "Realizar TOP", JSON.stringify(criada));
@@ -1579,6 +1686,13 @@ ok("um clique aprova: Concluída com atraso, concluída pelo Pedro, aprovada pel
   ok("o formulário com duas etapas mostra as duas, em ordem", /1\. .*Lava-jato/.test(previaSeq) && /2\. .*Levar · Cardan Service/.test(previaSeq), previaSeq);
   await p.click('.caixa footer button:has-text("Registrar")');
   await p.waitForFunction(f => mkt.ev.lista("movimentacao").filter(m => m.frota === f).length === 2, F, { timeout: 5000 });
+  await p.waitForSelector(`${MANDAR} .msg-grupo`, { timeout: 5000 });
+  const msgSeq = await p.textContent(`${MANDAR} .msg-grupo`);
+  const [diaH, diaD] = await p.evaluate(([a, b]) => [mkt.M.diaComSemana(a), mkt.M.diaComSemana(b)], [hoje, depois]);
+  ok("a sequência vai numa mensagem só: as etapas numeradas, cada uma com o seu prazo",
+    msgSeq.startsWith(`Movimentação · ${F} · 2 etapas\n1. Lavar · Lava-jato — prazo: ${diaH}\n2. Levar · Cardan Service — prazo: ${diaD}`),
+    msgSeq);
+  await semMandar(p);
   await p.waitForTimeout(500);
   const seq = await p.evaluate(f => mkt.ev.lista("movimentacao").filter(m => m.frota === f).sort((a, b) => a.etapa - b.etapa)
     .map(m => [m.etapa, m.acao || m.destino, m.prometida_para, !!m.roteiro]), F);
@@ -2294,6 +2408,7 @@ ok("um clique aprova: Concluída com atraso, concluída pelo Pedro, aprovada pel
   await av.fill('.caixa input[placeholder^="ex.: Coletar"]', "Levar");
   await av.fill('.caixa input[placeholder^="ex.: Cardan"]', "Borracharia");
   await av.click('.caixa footer button:has-text("Registrar")');
+  await semMandar(av);                       // o Mandar no grupo antes; a busca volta depois dele
   await av.waitForSelector(".caixa .buscar-frota", { timeout: 5000 });
   await av.waitForTimeout(300);
   const volta = await av.evaluate(() => ({ frota: document.querySelector('.caixa input[aria-label="Frota"]')?.value,

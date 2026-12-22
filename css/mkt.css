@@ -1068,6 +1068,10 @@ button.mini.acao-pcm, button.mini.acao-op { background: transparent; color: var(
 .previa-rot { font-size: 11.5px; color: var(--fraco); margin: 4px 0 4px; font-weight: 600; }
 .previa-mov { font-weight: 600; padding: 9px 11px; border: 1px dashed var(--linha); border-radius: 6px;
   background: var(--papel2); overflow-wrap: anywhere; }
+/* (22/12/2026) o Mandar no grupo: a mensagem do pedido como vai para o WhatsApp — as quebras de linha são as dela */
+.mandar-txt { margin: 0; color: var(--fraco); font-size: 13px; }
+.msg-grupo { white-space: pre-wrap; overflow-wrap: anywhere; margin: 8px 0; padding: 10px 12px; line-height: 1.45;
+  border: 1px solid var(--linha); border-radius: var(--raio); background: var(--papel2); }
 .grade .dois { display: inline-flex; gap: 4px; }
 button.mini.concluir { border-color: var(--linha); color: var(--texto); background: transparent; }
 button.mini.concluir:hover { border-color: var(--ok); color: var(--ok); background: transparent; }

@@ -1536,6 +1536,55 @@ titulo("eventos.js — sequência de etapas para a mesma frota");
   await entrarComo("Mateus");
 }
 
+titulo("modelo.js — a mensagem do pedido para o grupo (22/12/2026, etapa 5)");
+{
+  // dado inventado: frota, fornecedor e detalhes de mentira
+  const base = { frota: "F-000", acao: "Levar", destino: "Fornecedor X", prometida_para: "2026-12-23",
+    prioridade: "Alta", quem_prometeu: "Operação", para_que: "levar com a nota" };
+  igual("o pedido inteiro: frota, o que fazer · onde, o prazo com o dia da semana, a prioridade e os detalhes",
+    modelo.textoPedidoMov(base),
+    "Movimentação · F-000\nLevar · Fornecedor X\nPrazo: quarta, 23/12\nPrioridade: Alta\nDetalhes: levar com a nota");
+  igual("só o que foi preenchido: sem prazo, prioridade nem detalhes, nada de linha vazia",
+    modelo.textoPedidoMov({ frota: "F-000", acao: "", destino: "Box", prometida_para: "", prioridade: "", para_que: "  " }),
+    "Movimentação · F-000\nBox");
+  igual("nem null nem undefined viram texto",
+    modelo.textoPedidoMov({ frota: "F-000", acao: null, destino: "Box", prometida_para: null, prioridade: null,
+      quem_prometeu: null, para_que: undefined }),
+    "Movimentação · F-000\nBox");
+  igual("o responsável só quando não é a operação (o grupo é dela)",
+    modelo.textoPedidoMov({ ...base, quem_prometeu: "Terceiro", para_que: "" }),
+    "Movimentação · F-000\nLevar · Fornecedor X\nPrazo: quarta, 23/12\nPrioridade: Alta\nResponsável: Terceiro");
+  const seq = [
+    { ...base, acao: "Lavar", destino: "Lava-jato", prometida_para: "2026-12-22", chegou_em: "2026-12-22",
+      prioridade: "Média", roteiro: "r", etapa: 1 },
+    { ...base, prioridade: "Média", roteiro: "r", etapa: 2 },
+  ];
+  igual("a sequência numa mensagem só, numerada; a etapa feita diz quando; o que é igual vai uma vez no fim",
+    modelo.textoPedidoMov(seq),
+    "Movimentação · F-000 · 2 etapas\n1. Lavar · Lava-jato — feita em 22/12\n2. Levar · Fornecedor X — prazo: quarta, 23/12" +
+    "\nPrioridade: Média\nDetalhes: levar com a nota");
+  igual("o que muda de uma etapa para outra vai na linha dela",
+    modelo.textoPedidoMov([{ ...seq[0], chegou_em: "", para_que: "" }, { ...seq[1], prioridade: "Alta" }]),
+    "Movimentação · F-000 · 2 etapas\n1. Lavar · Lava-jato — prazo: terça, 22/12 — prioridade média" +
+    "\n2. Levar · Fornecedor X — prazo: quarta, 23/12 — prioridade alta\n   levar com a nota");
+  igual("o dia da semana: segunda, 21/12 — e o que não é data volta como veio",
+    [modelo.diaComSemana("2026-12-21"), modelo.diaComSemana(""), modelo.diaComSemana("amanhã")],
+    ["segunda, 21/12", "", "amanhã"]);
+  igual("sem movimentação, sem mensagem", [modelo.textoPedidoMov([]), modelo.textoPedidoMov(null)], ["", ""]);
+
+  // do que foi lançado de verdade (o mesmo caminho do + Nova com etapas)
+  const H = modelo.hoje(), dia = n => modelo.somaDias(H, n);
+  const evs = ev.pedirSequencia({ frota: "F-MSG1", prioridade: "Baixa", para_que: "" },
+    [{ acao: "Lavar", destino: "Lava-jato", prometida_para: dia(1) }, { acao: "Levar", destino: "Fornecedor X", prometida_para: dia(2) }]);
+  await ev.aplicar(evs);
+  const etapas = modelo.etapasDe(ev.porId(evs[1].alvo, "movimentacao"), ev.lista("movimentacao"));
+  igual("do lançamento: as etapas da sequência, em ordem, de qualquer uma delas",
+    modelo.textoPedidoMov(etapas),
+    `Movimentação · F-MSG1 · 2 etapas\n1. Lavar · Lava-jato — prazo: ${modelo.diaComSemana(dia(1))}` +
+    `\n2. Levar · Fornecedor X — prazo: ${modelo.diaComSemana(dia(2))}\nPrioridade: Baixa`);
+  ok("e a fita fecha", ev.conferir().ok);
+}
+
 titulo("modelo.js — o passo a passo da preventiva");
 {
   const H = "2026-10-23";

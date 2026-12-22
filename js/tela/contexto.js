@@ -73,19 +73,38 @@ export function abrirMenu(x, y, titulo, itens) {
   menu.querySelector("button.cm-item")?.focus({ preventScroll: true });
 }
 
-export async function copiar(texto, rotulo) {
+/** `aviso`: o texto do aviso, quando "<rotulo> copiado." não serve. */
+export async function copiar(texto, rotulo, aviso = `${rotulo} copiado.`) {
   try {
     await navigator.clipboard.writeText(texto);
-    avisar(`${rotulo} copiado.`);
+    avisar(aviso);
   } catch (e) {
     // Sem permissão de área de transferência (http, navegador antigo): o
     // jeito antigo, por uma caixa de texto escondida.
     const t = el("textarea", { style: "position:fixed;left:-999px" }, texto);
     document.body.append(t); t.select();
-    try { document.execCommand("copy"); avisar(`${rotulo} copiado.`); }
+    try { document.execCommand("copy"); avisar(aviso); }
     catch (x) { erro("Não consegui copiar."); }
     t.remove();
   }
+}
+
+/** No celular e no tablet o "Mandar no grupo" abre o compartilhar do aparelho (é lá que está o WhatsApp); no computador,
+ *  copia. A mesma divisa do Baixar imagem das movimentações, mais o tablet (a tela de toque). */
+export const compartilhaTexto = () => !!navigator.share &&
+  !!window.matchMedia && matchMedia("(max-width: 860px), (pointer: coarse)").matches;
+
+/** O "Mandar no grupo" (22/12/2026, a etapa 5 da auditoria): a mensagem vai pelo compartilhar do aparelho ou, no
+ *  computador, é copiada para colar no grupo. Chamar direto do toque da pessoa, antes de qualquer espera: o navegador
+ *  só deixa compartilhar (e copiar) logo depois do toque. Desistir do compartilhar não é erro. */
+export async function mandarNoGrupo(texto) {
+  if (!texto) return false;
+  if (compartilhaTexto() && (!navigator.canShare || navigator.canShare({ text: texto }))) {
+    try { await navigator.share({ text: texto }); return true; }
+    catch (e) { if (e && e.name === "AbortError") return false; }   // outro erro: copia
+  }
+  await copiar(texto, "Mensagem", "Mensagem copiada: cole no grupo do WhatsApp.");
+  return true;
 }
 
 // ── os menus de cada item ───────────────────────────────────────────────────
@@ -135,6 +154,7 @@ async function itensMovimentacao(m, ctx) {
       ? { rotulo: m.motivo_atraso ? "Alterar a justificativa" : "Justificar", acao: () => justificar(m, "movimentacao") } : null,
     "-",
     OFICINA && m.frota ? { rotulo: `Abrir a frota ${m.frota}`, acao: () => ctx.ir("frota", "f=" + encodeURIComponent(m.frota)) } : null,
+    aberta ? { rotulo: "Mandar no grupo", acao: () => mv.mandarPedido(m) } : null,
     { rotulo: "Copiar a solicitação", acao: () => copiar(
       [m.frota, mv.tituloMov(m), m.prometida_para ? "prazo " + m.prometida_para.split("-").reverse().slice(0, 2).join("/") : ""]
         .filter(Boolean).join(" · "), "Texto") },

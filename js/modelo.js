@@ -353,6 +353,61 @@ export function etapaAnteriorAberta(m, movs) {
   return etapasDe(m, movs).find(x => (x.etapa || 0) < (m.etapa || 0) && movimentacaoAberta(x)) || null;
 }
 
+// ── a mensagem do pedido, para o grupo ──────────────────────────────────────
+// (22/12/2026, a etapa 5 da auditoria, escolha do Mateus) O pedido ia para a
+// operação pelo WhatsApp e era escrito de novo no site: trabalho dobrado, e o
+// site parou de receber os pedidos em novembro. Agora se escreve uma vez, no
+// site, e a mensagem do grupo sai pronta (o Mandar no grupo, em
+// tela/movimentacoes.js). Leva só o que foi preenchido: nada de inventar
+// prazo, prioridade ou detalhe.
+
+const DIA_SEMANA_LONGO = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+
+/** "2026-12-23" → "quarta, 23/12". Sem data que se leia, o que veio. */
+export function diaComSemana(s) {
+  const d = data(s);
+  if (!d) return String(s || "");
+  const t = String(s);
+  return `${DIA_SEMANA_LONGO[d.getUTCDay()]}, ${t.slice(8, 10)}/${t.slice(5, 7)}`;
+}
+
+/** A mensagem do pedido para o grupo. `etapas`: a movimentação, ou as etapas
+ *  da sequência dela em ordem (etapasDe). O que é igual em todas as etapas
+ *  (prioridade, responsável, detalhes) vai uma vez no fim; o que muda vai na
+ *  linha da etapa. A etapa já feita diz quando foi feita. */
+export function textoPedidoMov(etapas) {
+  const lista = (Array.isArray(etapas) ? etapas : [etapas]).filter(Boolean);
+  if (!lista.length) return "";
+  const m = lista[0];
+  const limpo = v => String(v ?? "").trim();
+  const oQue = x => [x.acao, x.destino].map(limpo).filter(Boolean).join(" · ");
+  const prio = x => limpo(x.prioridade);
+  const resp = x => (limpo(x.quem_prometeu) === "Operação" ? "" : limpo(x.quem_prometeu));
+  const det = x => limpo(x.para_que);
+  const igual = f => lista.every(x => f(x) === f(m));
+  const cab = ["Movimentação", limpo(m.frota)].filter(Boolean).join(" · ");
+  const linhas = [];
+  if (lista.length === 1) {
+    linhas.push(cab);
+    if (oQue(m)) linhas.push(oQue(m));
+    if (data(m.prometida_para)) linhas.push(`Prazo: ${diaComSemana(m.prometida_para)}`);
+  } else {
+    linhas.push(`${cab} · ${lista.length} etapas`);
+    lista.forEach((x, i) => {
+      const quando = data(x.chegou_em) ? `feita em ${String(x.chegou_em).slice(8, 10)}/${String(x.chegou_em).slice(5, 7)}`
+        : data(x.prometida_para) ? `prazo: ${diaComSemana(x.prometida_para)}` : "";
+      const extra = [!igual(prio) && prio(x) ? `prioridade ${prio(x).toLowerCase()}` : "",
+        !igual(resp) && resp(x) ? `responsável: ${resp(x)}` : ""];
+      linhas.push(`${i + 1}. ${[oQue(x) || "—", quando, ...extra].filter(Boolean).join(" — ")}`);
+      if (!igual(det) && det(x)) linhas.push(`   ${det(x)}`);
+    });
+  }
+  if (igual(prio) && prio(m)) linhas.push(`Prioridade: ${prio(m)}`);
+  if (igual(resp) && resp(m)) linhas.push(`Responsável: ${resp(m)}`);
+  if (igual(det) && det(m)) linhas.push(`Detalhes: ${det(m)}`);
+  return linhas.join("\n");
+}
+
 // ── o porquê do atraso ──────────────────────────────────────────────────────
 // Os motivos prontos saíram do que a equipe já escrevia (21–23/10/2026):
 // "Prioridade entrou na frente", "frota foi para operação", "bate e volta no
