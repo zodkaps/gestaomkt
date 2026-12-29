@@ -199,10 +199,11 @@ nem a equipe, e no site o menu só tem a OS Makro. Regras:
   Mateus): o % de programação à vista é executadas ÷ programadas (`exec` do
   `progFin`, a conta da aderência), em toda aba. O gráfico programadas ×
   executadas (`grafExec`, o período em curso sem %) mora só na Programação desde
-  a etapa 3 (a cópia do "Mais análises" da Visão geral saiu). Desde 29/12/2026
-  (pedido do Mateus: ver a programação da semana inteira) ele leva a extra
-  programação (`finFora`, a mesma conta da nota e do "Ver quais") numa terceira
-  coluna, fora do % (`colunasPar` com `ter`). A coluna dela abre a lista no
+  a etapa 3 (a cópia do "Mais análises" da Visão geral saiu). Ele tem duas
+  colunas: a extra programação numa terceira (29/12/2026) saiu no mesmo dia, a
+  pedido do Mateus (o gráfico ficou poluído) — não pôr de volta sem pedido. A
+  extra programação semana a semana fica no *Programadas e encerradas* do "Mais
+  análises" (a parte laranja das encerradas, `finFora`), que abre a lista no
   grupo *Extra programação* daquele período (`irColuna`; o `colunasPar` passa ao
   `aoClicar` a parte clicada, o `data-k` da barra); na lista o grupo é fixo e
   traz a Categoria. As encerradas no

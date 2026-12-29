@@ -3129,27 +3129,32 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   ok("no gráfico semana a semana, as programadas fechadas depois da semana ficam em cima das executadas: na S43, a 100003 (encerrada em 03/11)",
     legSeq.includes("Encerradas depois da semana") && /Encerradas depois do período\s*1 · 100%/.test(dicaS43) && /Não executadas\s*0/.test(dicaS43),
     legSeq + " · " + dicaS43.slice(0, 260));
-  // (29/12/2026, pedido do Mateus) a extra programação na terceira coluna, fora do %: na S45, a 100003 — programada para a
-  // S43 e encerrada em 03/11, na S45 sem estar programada para ela. E ela vai junto nos dados do Enviar
+  // (29/12/2026) a terceira coluna da extra programação saiu no mesmo dia, a pedido do Mateus (o gráfico ficou poluído): o
+  // semana a semana volta às duas colunas — nem na legenda, nem na dica, nem nos dados do Enviar
   await mt.mouse.move(2, 2);
   await mt.hover('#pg-seq svg g.col:has-text("S45")');
   await mt.waitForTimeout(300);
   const dicaS45 = ((await mt.textContent("#dica")) || "").replace(/\s+/g, " ");
   const cabSeq = await mt.$eval("#pg-seq .graf", (e) => (e._dados && e._dados.cab ? e._dados.cab.join("|") : ""));
-  ok("e a extra programação vem na terceira coluna, fora do %: na S45, a 100003 (programada para a S43, encerrada em 03/11)",
-    legSeq.includes("Extra programação") && /Extra programação \(não entra no %\)\s*1/.test(dicaS45) && cabSeq.endsWith("|Extra programação") &&
-    (await mt.$$("#pg-seq svg g.col")).length > 0, legSeq + " · " + cabSeq + " · " + dicaS45.slice(0, 300));
-  // (29/12/2026, pedido do Mateus: "quero poder ver as OS que foram extra programadas") o pedaço da extra programação abre
-  // a lista delas no período da coluna; na lista, o grupo fica à vista, ao lado de Novas e Encerradas
-  await mt.click('#pg-seq svg g.col:has-text("S45") path[data-k="finFora"]');
+  ok("o gráfico semana a semana com as duas colunas de antes: a extra programação não está nele (nem na legenda, na dica ou nos dados do Enviar)",
+    !legSeq.includes("Extra programação") && !/Extra programação/.test(dicaS45) && cabSeq === "Período|Programadas|Executadas|Encerradas depois da semana" &&
+    !(await mt.$('#pg-seq svg path[data-k="finFora"]')) && (await mt.$$("#pg-seq svg g.col")).length > 0, legSeq + " · " + cabSeq + " · " + dicaS45.slice(0, 300));
+  // (29/12/2026, pedido do Mateus: "quero poder ver as OS que foram extra programadas") no "Programadas e encerradas" do
+  // "Mais análises", a parte laranja das encerradas (a extra programação) abre a lista delas no período da coluna; na
+  // lista, o grupo fica à vista, ao lado de Novas e Encerradas. Na S45, a 100003 — programada para a S43, encerrada em 03/11
+  const maisPg = '#programacao [data-mais="programacao"] > .mais-bt';
+  const abriMaisPg = (await mt.getAttribute(maisPg, "aria-expanded")) !== "true";
+  if (abriMaisPg) { await mt.click(maisPg); await mt.waitForTimeout(250); }
+  await mt.click('#pg-seq-fin svg g.col:has-text("S45") path[data-k="finFora"]');
   await mt.waitForTimeout(600);
   const extraLista = await mt.evaluate(() => { const l = document.querySelector(".os-host").shadowRoot.querySelector("#pg-lista");
     return { os: [...l.querySelectorAll("tbody tr")].map((tr) => (tr.querySelector('td[data-k="os"]') || {}).textContent || ""),
       grupo: ((l.querySelector('.segm button[aria-pressed="true"]') || {}).textContent || "").replace(/\s+/g, " ").trim(),
       bloco: [...l.querySelectorAll('.segm[aria-label="Novas e encerradas no período"] button')].map((b) => b.textContent.replace(/\s+/g, " ").trim()) }; });
-  ok("e a coluna da extra programação abre a lista delas no período (a 100003), com o grupo à vista ao lado de Novas e Encerradas",
+  ok("e no Programadas e encerradas, a parte da extra programação abre a lista delas no período (a 100003), com o grupo à vista ao lado de Novas e Encerradas",
     extraLista.os.length === 1 && /100003/.test(extraLista.os[0]) && /^Extra programação ?1$/.test(extraLista.grupo) &&
     extraLista.bloco.some((b) => /^Extra programação/.test(b)), JSON.stringify(extraLista));
+  if (abriMaisPg) { await mt.click(maisPg); await mt.waitForTimeout(250); }
   await mt.mouse.move(2, 2);
   // (02/12/2026, pedido do Mateus) imprimir a programação da semana: a caixa abre na semana da barra (a 45), com as mesmas
   // OS da conta — a 100001, pela previsão da STL. (03/12/2026) A folha é simples, para os funcionários: o que há para a

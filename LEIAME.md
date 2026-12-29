@@ -1451,7 +1451,8 @@ e preventivas, e **só ele ter acesso**.
     "próxima semana" na barra de período e gráfico novo.
 - **A categoria Programada no dia da abertura e a extra programação no
   gráfico** (29/12/2026: a categoria, escolha do Mateus; o gráfico, pedido
-  dele; a liberação, achada na conferência). Uma semana apareceu sem
+  dele e desfeito no mesmo dia, também a pedido dele; a liberação, achada na
+  conferência). Uma semana apareceu sem
   nenhuma OS programada, e as OS abertas e programadas para o próprio dia não
   entravam na programação. A hora de início nunca entrou na conta: o painel lê
   só a data (a P. In. Man. e a Data Início da STL). O que tirava essas OS era a
@@ -1469,12 +1470,15 @@ e preventivas, e **só ele ter acesso**.
     abertura: a data no próprio dia da liberação deixa de contar, como a regra
     de 02/12 manda para o dia da abertura. Só nesta regra: a carteira, a idade e o backlog
     continuam pela Dt. Original (essa decisão segue com o Mateus e a TI).
-  - **A extra programação no gráfico *Programadas × executadas*.** Uma
-    terceira coluna, à direita das executadas: as OS encerradas no período sem
-    estar programadas para ele (a mesma conta da nota *Fora da programação* e
-    do número *Extra programação*). Fica fora do %, que continua executadas ÷
-    programadas. A dica e os dados do Enviar levam o número. O *Programadas e
-    encerradas* do "Mais análises" continua como era.
+  - **A extra programação no gráfico *Programadas × executadas*: entrou e
+    saiu no mesmo dia.** Era uma terceira coluna, à direita das executadas
+    (as OS encerradas no período sem estar programadas para ele), fora do %.
+    Publicada, o Mateus achou que o gráfico ficou poluído e pediu o padrão de
+    antes: o gráfico voltou às duas colunas, com a legenda, a dica e os dados
+    do Enviar de antes. A extra programação semana a semana continua no
+    *Programadas e encerradas* do "Mais análises" (a parte laranja das
+    encerradas, como já era), na nota *Fora da programação* do alto e na
+    lista. Não pôr a coluna de volta sem pedido dele.
   - **As semanas já congeladas se refazem com a regra nova** (pedido do
     Mateus, no mesmo dia). O pacote guarda a regra com que as congeladas foram
     feitas (`D.congeladas_regra`; a de hoje é `REGRA_CONGELADAS`, em
@@ -1496,11 +1500,13 @@ e preventivas, e **só ele ter acesso**.
   - Não mudou: as reprogramações (a regra delas é à parte), a folha de
     conferência em PDF e a hora de início (continua sem ser lida).
   - **Ver as OS da extra programação** (pedido do Mateus, no mesmo dia: "quero
-    poder ver as OS que foram extra programadas"). No gráfico *Programadas ×
-    executadas*, a coluna laranja da extra programação abre a lista delas, no
-    período da coluna (com o toque em dois tempos do tablet: o primeiro mostra
-    a dica, o segundo abre); o resto da coluna continua levando ao período,
-    como antes. O mesmo no *Programadas e encerradas* do "Mais análises". Na
+    poder ver as OS que foram extra programadas"). No *Programadas e
+    encerradas* do "Mais análises", a parte laranja das encerradas (a extra
+    programação) abre a lista delas, no período da coluna (com o toque em dois
+    tempos do tablet: o primeiro mostra a dica, o segundo abre); o resto da
+    coluna continua levando ao período, como antes. (Ainda no mesmo dia, a
+    coluna do *Programadas × executadas* que fazia isso saiu, com o gráfico de
+    volta ao padrão de antes.) Na
     lista, a *Extra programação* virou botão fixo, ao lado de Novas e
     Encerradas (antes só aparecia pelo número ou pelo "Ver quais"), e traz a
     coluna Categoria junto: dá para ver de cara o que foi Emergencial. As
