@@ -43,12 +43,9 @@ export async function montar(raiz, ctx) {
     const { mes: mesPrev, prevs } = planoVigente(ev.lista("preventiva"), ref);
 
     const r = M.resultados(ats, ano, semana, ref);
+    // as 8 últimas semanas pelo calendário (M.somarSemanas: 2026 tem 53 semanas)
     const semanas = [];
-    for (let k = 7; k >= 0; k--) {
-      let s = semana - k, a = ano;
-      while (s < 1) { s += 52; a--; }
-      semanas.push({ ano: a, semana: s });
-    }
+    for (let k = 7; k >= 0; k--) semanas.push(M.somarSemanas(ano, semana, -k));
     const fs = fechamentos(semanas, { atividades: ats.filter(a => a.atividade || a.frota) });
     const anterior = fs[fs.length - 2];
     const rp = M.resumoPreventivas(prevs, ref);

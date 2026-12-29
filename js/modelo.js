@@ -86,6 +86,15 @@ export function semanaISO(s) {
 
 export function semanaAtual() { return semanaISO(hoje()); }
 
+/** A semana `n` semanas depois (ou antes, com `n` negativo) da semana ISO dada (29/12/2026): pelo calendário, não pela
+ *  conta de 52 semanas — 2026 tem 53, e a semana 53 sumia (a tela Resultados mostrava a semana 1 de 2027 no lugar
+ *  dela). Semana nova de navegação usa esta. */
+export function somarSemanas(ano, semana, n) {
+  const d = segundaISO(ano, semana);
+  d.setUTCDate(d.getUTCDate() + 7 * n);
+  return semanaISO(iso(d));
+}
+
 export function datasDaSemana(ano, semana) {
   const seg = segundaISO(ano, semana);
   return DIAS.map((_, i) => {

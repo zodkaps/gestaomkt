@@ -1475,12 +1475,61 @@ e preventivas, e **só ele ter acesso**.
     do número *Extra programação*). Fica fora do %, que continua executadas ÷
     programadas. A dica e os dados do Enviar levam o número. O *Programadas e
     encerradas* do "Mais análises" continua como era.
-  - As semanas já congeladas (antes de 29/12) ficaram com a regra de antes: a
-    nova vale para as semanas que não congelaram e para as que congelarem daqui
-    para a frente. Refazer as congeladas com as cópias guardadas é decisão do
-    Mateus.
+  - **As semanas já congeladas se refazem com a regra nova** (pedido do
+    Mateus, no mesmo dia). O pacote guarda a regra com que as congeladas foram
+    feitas (`D.congeladas_regra`; a de hoje é `REGRA_CONGELADAS`, em
+    `js/os/indicadores.js`). A primeira atualização com o Protheus depois desta
+    versão vê as congeladas com a regra de antes e as refaz com as cópias
+    guardadas — a mesma cópia de antes (a última atualização de dentro de cada
+    semana), agora lida com a regra nova; as semanas de antes de 23/11 não
+    mudam (nelas a data no dia da abertura já contava). Uma vez só: a versão nova já vai
+    com a regra de hoje. A semana cuja cópia não abriu fica como estava; se o
+    refazer falha inteiro (sem rede), tudo fica como estava, a regra de antes
+    segue no pacote e a atualização seguinte tenta de novo. O resumo da
+    atualização mostra o antes e depois: as programadas de cada semana que
+    mudou, com a regra de antes → com a de agora (as corretivas da atualização,
+    como a Programação conta sem os filtros da barra), e quantas ficaram com o
+    mesmo número. As regras do cartão da
+    Programação dizem se as congeladas já estão na regra nova. É a única vez em
+    que uma semana congelada muda: congelar continua sendo para a semana não
+    mudar com as datas que o Protheus troca depois.
   - Não mudou: as reprogramações (a regra delas é à parte), a folha de
     conferência em PDF e a hora de início (continua sem ser lida).
+  - **Ver as OS da extra programação** (pedido do Mateus, no mesmo dia: "quero
+    poder ver as OS que foram extra programadas"). No gráfico *Programadas ×
+    executadas*, a coluna laranja da extra programação abre a lista delas, no
+    período da coluna (com o toque em dois tempos do tablet: o primeiro mostra
+    a dica, o segundo abre); o resto da coluna continua levando ao período,
+    como antes. O mesmo no *Programadas e encerradas* do "Mais análises". Na
+    lista, a *Extra programação* virou botão fixo, ao lado de Novas e
+    Encerradas (antes só aparecia pelo número ou pelo "Ver quais"), e traz a
+    coluna Categoria junto: dá para ver de cara o que foi Emergencial. As
+    barras levam a parte (`data-k`) e o `colunasPar` passa ao `aoClicar` em
+    qual pedaço foi o clique.
+  - **Para conferir: as programadas só pelo dia do serviço** (um ponto de
+    atenção da Auditoria, `IND.programadaPeloServico`, com teste). Ao encerrar,
+    o Protheus põe a data do serviço na P. In. Man. (o estudo de 02/12). A
+    Emergencial aberta num dia e feita em outro ganha a data programada no dia
+    do serviço e pode contar como programada e executada sem ninguém ter
+    programado. A semana congelada só protege quando a OS foi encerrada depois
+    da última atualização de dentro da semana. O ponto conta, no período da
+    barra, as encerradas que a Programação conta como programadas, fora da
+    categoria Programada, com toda data que as põe no período igual ao dia do
+    serviço (o início real da manutenção ou o fim); a lista abre com a
+    categoria, a abertura, a data programada, o início e o fim lado a lado. A
+    programada de verdade e feita no próprio dia programado também aparece:
+    por isso **nenhum número muda** — é a lista para o Mateus conferir e decidir
+    a regra.
+
+- **A semana 53 nas telas da oficina** (29/12/2026, achado no teste do
+  navegador). 2026 tem 53 semanas ISO (a 53 vai de 28/12/2026 a 03/01/2027), e
+  a conta de "52 semanas por ano" das telas da oficina trocava a semana 53 pela
+  semana 1 de 2027: a tela Resultados mostrava a semana seguinte no lugar da
+  atual, e as setas da Programação e da Semana pulavam ou inventavam semanas na
+  virada do ano. Agora andar de semana é pelo calendário (`M.somarSemanas`, em
+  `js/modelo.js`, com teste): da segunda da semana, sete dias para cada semana.
+  Semana nova de navegação usa ela. O painel de OS não tinha o defeito (ele
+  anda por data).
 
 **As telas da oficina saíram do menu, mas nada foi apagado.** Painel, Hoje,
 Programação, Semana, Resultados e Frota continuam no código, e os lançamentos

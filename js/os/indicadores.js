@@ -572,7 +572,8 @@ export const semExecutanteDaCopia = (D, semana) => programadasDaCopia(D, semana,
 
 /** O plano de uma semana tirado de uma cópia (o pacote D de uma atualização): { base, c: [[chave, data]], s: [[chave,
  *  data]] }, pela regra do programadasDaCopia (a data no dia da abertura só antes de 23/11/2026 ou, desde 29/12/2026,
- *  na categoria Programada; a abertura é a da regra). A semana congelada antes de 29/12 ficou com a regra de antes. */
+ *  na categoria Programada; a abertura é a da regra). As congeladas com a regra de antes se refazem na próxima
+ *  atualização (REGRA_CONGELADAS). */
 export function congelarSemana(D, segunda) {
   const per = { de: segunda, ate: domingoDe(segunda) };
   const par = (l) => l.map((p) => [p.k, p.progEm]);
@@ -604,26 +605,47 @@ export async function congeladasDasCopias(copias, baixar, ate, { aoAndar = () =>
   return { congeladas, falhas };
 }
 
+/** A regra com que as semanas congeladas são feitas (29/12/2026, pedido do Mateus), guardada no pacote
+ *  (`D.congeladas_regra`). Mudou a regra de quando a data programa a OS (`programaAOS`), muda esta data: a próxima
+ *  atualização refaz as congeladas da versão no ar com as cópias guardadas (congeladasParaAVersaoNova). */
+export const REGRA_CONGELADAS = "2026-12-29";
+
 /**
  * As semanas congeladas que vão na versão nova: as da versão no ar (`antes`) e, se esta atualização (`D`) fecha a
  * semana da versão no ar — o export novo é depois do domingo dela —, essa semana, pela versão no ar, que é a última
  * atualização de dentro dela. Sem nada na versão no ar (a primeira vez, ou uma volta a uma versão de antes disto),
- * refaz com `refazer()` → congeladasDasCopias. Semana congelada não muda. Devolve { congeladas, novas, refeito }.
+ * refaz com `refazer()` → congeladasDasCopias. Semana congelada não muda — a não ser quando a regra muda (29/12/2026):
+ * congeladas com outra regra (`antes.congeladas_regra` ≠ REGRA_CONGELADAS) se refazem com as cópias, uma vez; a semana
+ * cuja cópia não abriu fica como estava, e se o refazer falha inteiro, tudo fica como estava e a regra de antes segue
+ * no pacote (a próxima atualização tenta de novo). Devolve { congeladas, novas, refeito, regra } (`refeito.regra`:
+ * foi pela troca de regra; `regra` vai para o `D.congeladas_regra`).
  */
 export async function congeladasParaAVersaoNova(antes, D, refazer = async () => null) {
-  if (!antes || !Array.isArray(antes.os)) return { congeladas: {}, novas: [], refeito: null };
+  if (!antes || !Array.isArray(antes.os)) return { congeladas: {}, novas: [], refeito: null, regra: REGRA_CONGELADAS };
   const temNoAr = antes.congeladas && typeof antes.congeladas === "object" && !Array.isArray(antes.congeladas);
+  const outraRegra = temNoAr && antes.congeladas_regra !== REGRA_CONGELADAS;
   let refeito = null;
   const cong = temNoAr ? { ...antes.congeladas } : {};
   const novas = [];
-  if (!temNoAr) {
+  if (!temNoAr || outraRegra) {
     try { refeito = await refazer(); } catch (e) { refeito = null; }
     refeito = refeito || { congeladas: {}, falhas: 0, falhou: true };
+    // na troca de regra, nenhuma cópia aberta é falha inteira: nada refeito, a regra de antes segue (a próxima tenta)
+    if (outraRegra) refeito = { ...refeito, regra: true, ...(refeito.falhas && !Object.keys(refeito.congeladas || {}).length ? { falhou: true } : {}) };
     for (const [s, w] of Object.entries(refeito.congeladas || {})) { cong[s] = w; novas.push(s); }
+    // (29/12/2026, pedido do Mateus: o antes e depois) as programadas de cada semana refeita, com a regra de antes e com a
+    // de agora: [segunda, antes (null: a semana não estava congelada), depois] — as corretivas da atualização nova, como a
+    // Programação conta sem os filtros da barra
+    if (outraRegra && !refeito.falhou) {
+      const corr = new Set(((D && D.os) || []).filter((a) => a[8] !== "P").map((a) => chaveOS(a[1], a[0])));
+      const n = (w) => (w && Array.isArray(w.c) ? w.c.filter(([k]) => corr.has(k)).length : null);
+      refeito = { ...refeito, comparar: Object.keys(refeito.congeladas || {}).sort().map((s2) => [s2, n(antes.congeladas[s2]), n(refeito.congeladas[s2])]) };
+    }
   }
   const s = antes.base ? segundaDe(antes.base) : "";
   if (s && D && D.base > domingoDe(antes.base) && !cong[s]) { cong[s] = congelarSemana(antes, s); novas.push(s); }
-  return { congeladas: emOrdem(cong), novas: [...new Set(novas)].sort(), refeito };
+  const regra = outraRegra && refeito.falhou ? antes.congeladas_regra || "" : REGRA_CONGELADAS;
+  return { congeladas: emOrdem(cong), novas: [...new Set(novas)].sort(), refeito, regra };
 }
 
 /** O índice das semanas congeladas (`D.congeladas`), para as contas: { semanas: Map(segunda → { base, prog: Map(chave →
@@ -649,6 +671,23 @@ export function noPeriodo(o, de, ate, ic = null) {
   }
   if (datasProgramadas(o).some((d) => d >= de && d <= ate && !ic.semanas.has(segundaDe(d)))) { if (contaComoProgramada(o)) prog = true; else sem = true; }
   return { prog, sem: sem && !prog };
+}
+
+/** Programada só pelo dia do serviço (29/12/2026, para conferir — nenhum número muda): a OS encerrada que a Programação
+ *  conta como programada no período (`noPeriodo`, com as semanas congeladas), fora da categoria Programada, com toda
+ *  data que a põe no período igual ao dia do serviço — o início real da manutenção (R. In. Man.) ou o fim. Ao encerrar,
+ *  o Protheus põe a data do serviço na P. In. Man. (o estudo de 02/12/2026): se ninguém tinha programado antes, a OS
+ *  conta como programada sem ter sido. A programada de verdade e feita no dia programado também cai aqui: é a lista
+ *  para o Mateus conferir e decidir a regra. */
+export function programadaPeloServico(o, de, ate, ic = null) {
+  if (o.sit !== "F" || o.classe === "P" || !noPeriodo(o, de, ate, ic).prog) return false;
+  const datas = [];
+  if (ic) for (let s = segundaDe(de); s <= ate; s = iso(t(s) + 7 * DIA)) {
+    const w = ic.semanas.get(s), d = w && w.prog.get(o.k);
+    if (d && d >= de && d <= ate) datas.push(d);
+  }
+  if (contaComoProgramada(o)) for (const d of datasProgramadas(o)) if (d >= de && d <= ate && !(ic && ic.semanas.has(segundaDe(d)))) datas.push(d);
+  return datas.length > 0 && datas.every((d) => d === o.inicioMan || d === o.fim);
 }
 
 /** A semana congelada de um período, se ele é uma semana inteira (de segunda a domingo) congelada: { base } ou null. */

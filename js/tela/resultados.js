@@ -35,12 +35,8 @@ const estado = {
   tabelaAberta: true, outrosAberto: false,
 };
 
-function semanaMenos(ano, semana, k) {
-  let s = semana - k, a = ano;
-  while (s < 1) { s += 52; a--; }
-  while (s > 52) { s -= 52; a++; }
-  return { ano: a, semana: s };
-}
+// (29/12/2026) pelo calendário (M.somarSemanas): a conta de 52 semanas por ano trocava a semana 53 de 2026 pela 1 de 2027
+const semanaMenos = (ano, semana, k) => M.somarSemanas(ano, semana, -k);
 
 export async function montar(raiz, ctx, params) {
   const agora = M.semanaAtual();

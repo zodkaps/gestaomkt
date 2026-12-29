@@ -3020,8 +3020,9 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   ok("Programadas: a lista traz quais são (a 100001 e a 100003, com executante)", listaOut.includes("100001") && listaOut.includes("100003") && !listaOut.includes("100002"), listaOut.slice(0, 160));
   const botoesPg = await mt.$$eval("#pg-lista .segm button", (v) => v.map((x) => x.firstChild && x.textContent.replace(/\d+$/, "").trim()));
   // (02/12/2026) e o bloco das reprogramações, com o pacote que traz o histórico (D.reprog)
-  ok("a lista da Programação com 7 botões em três blocos — as reprogramadas no terceiro (o detalhe só quando um número o abre)",
-    /^Programadas\|(Pendentes|Não executadas)\|Encerradas\|Sem executante\|Novas\|Encerradas\|Reprogramadas$/.test(botoesPg.join("|")), botoesPg.join(" | "));
+  // (29/12/2026, pedido do Mateus) a Extra programação à vista, no bloco das novas e encerradas
+  ok("a lista da Programação com 8 botões em três blocos — a extra programação no segundo, as reprogramadas no terceiro (o detalhe só quando um número o abre)",
+    /^Programadas\|(Pendentes|Não executadas)\|Encerradas\|Sem executante\|Novas\|Encerradas\|Extra programação\|Reprogramadas$/.test(botoesPg.join("|")), botoesPg.join(" | "));
   await mt.click('#pg-lista .segm button:has-text("Sem executante")');
   await mt.waitForTimeout(400);
   ok("e a sem executante fica no grupo dela, à parte", (await mt.innerText("#pg-lista tbody")).includes("100002"), (await mt.innerText("#pg-lista tbody")).slice(0, 120));
@@ -3138,6 +3139,17 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   ok("e a extra programação vem na terceira coluna, fora do %: na S45, a 100003 (programada para a S43, encerrada em 03/11)",
     legSeq.includes("Extra programação") && /Extra programação \(não entra no %\)\s*1/.test(dicaS45) && cabSeq.endsWith("|Extra programação") &&
     (await mt.$$("#pg-seq svg g.col")).length > 0, legSeq + " · " + cabSeq + " · " + dicaS45.slice(0, 300));
+  // (29/12/2026, pedido do Mateus: "quero poder ver as OS que foram extra programadas") o pedaço da extra programação abre
+  // a lista delas no período da coluna; na lista, o grupo fica à vista, ao lado de Novas e Encerradas
+  await mt.click('#pg-seq svg g.col:has-text("S45") path[data-k="finFora"]');
+  await mt.waitForTimeout(600);
+  const extraLista = await mt.evaluate(() => { const l = document.querySelector(".os-host").shadowRoot.querySelector("#pg-lista");
+    return { os: [...l.querySelectorAll("tbody tr")].map((tr) => (tr.querySelector('td[data-k="os"]') || {}).textContent || ""),
+      grupo: ((l.querySelector('.segm button[aria-pressed="true"]') || {}).textContent || "").replace(/\s+/g, " ").trim(),
+      bloco: [...l.querySelectorAll('.segm[aria-label="Novas e encerradas no período"] button')].map((b) => b.textContent.replace(/\s+/g, " ").trim()) }; });
+  ok("e a coluna da extra programação abre a lista delas no período (a 100003), com o grupo à vista ao lado de Novas e Encerradas",
+    extraLista.os.length === 1 && /100003/.test(extraLista.os[0]) && /^Extra programação ?1$/.test(extraLista.grupo) &&
+    extraLista.bloco.some((b) => /^Extra programação/.test(b)), JSON.stringify(extraLista));
   await mt.mouse.move(2, 2);
   // (02/12/2026, pedido do Mateus) imprimir a programação da semana: a caixa abre na semana da barra (a 45), com as mesmas
   // OS da conta — a 100001, pela previsão da STL. (03/12/2026) A folha é simples, para os funcionários: o que há para a
@@ -3542,6 +3554,9 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
     dtoDepois.enviar && /2 ?Dt\. Original mudada ?A abertura de hoje não é a primeira vista nas cópias guardadas \(desde 01\/11\/2026\)/.test(dtoDepois.ponto) &&
     /^Dt\. Original mudada ?2$/.test(dtoLista.grupo.trim()) && dtoLista.os.includes("100001") && dtoLista.os.includes("100003") && !dtoLista.os.includes("100002"),
     JSON.stringify({ enviar: dtoDepois.enviar, ponto: dtoDepois.ponto.slice(-260), ...dtoLista, os: dtoLista.os.slice(0, 200) }));
+  // (29/12/2026) o ponto para conferir a Programação: nos dados do teste toda OS é da categoria Programada — nenhuma
+  ok("e o ponto das programadas só pelo dia do serviço está lá, com o período da barra (nos dados do teste, nenhuma: são todas da categoria Programada)",
+    /0 ?Programadas só pelo dia do serviço ?Encerradas que a Programação conta como programadas no período \(Mês anterior/.test(dtoDepois.ponto), dtoDepois.ponto.slice(0, 500));
   await mt.evaluate(async () => { await mkt.nuvem.apagarArquivo("painel-os", "dias/2026-11-01.json.gz"); });
   await mt.reload({ waitUntil: "networkidle" });
   await mt.waitForSelector("#aba-carteira", { state: "attached", timeout: 30000 });
@@ -4004,6 +4019,38 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   await rp.waitForTimeout(400);
   const ganhou = await rp.$$eval("#pg-lista tbody tr", (v) => v.map((tr) => (tr.querySelector('td[data-k="os"]') || {}).textContent || ""));
   ok("e o 'Ganharam data' abre a que passou a ter data programada", ganhou.length === 1 && /100002/.test(ganhou[0]), JSON.stringify(ganhou));
+  // (29/12/2026) a troca de regra das congeladas: a versão no ar publicada de novo sem a regra delas (como as de antes de
+  // 29/12). A Programação avisa; a atualização refaz as congeladas com as cópias guardadas e diz quais; a versão nova vai
+  // com a regra — e a mesma atualização de novo, logo abaixo, não tem nada a publicar
+  await rp.evaluate(async () => {
+    const I = await import("/js/os/importar.js"), P = await import("/js/os/publicar.js");
+    const atual = await I.baixarJSON(P.ATUAL);
+    const D = { ...atual.D };
+    delete D.congeladas_regra;
+    // como a regra de antes teria deixado a semana de 02/11: sem a 100001 (só no teste, com dado inventado)
+    D.congeladas = { ...D.congeladas, "2026-11-02": { ...D.congeladas["2026-11-02"], c: [] } };
+    const agora = new Date();
+    const p = { versao: atual.versao, D, meta: { ...atual.meta, versao_id: P.idDaVersao(atual.meta.base, agora), publicado_em: agora.toISOString(), publicado_por: "Teste",
+      anterior: { id: atual.meta.versao_id, base: atual.meta.base }, sha_dados: await P.shaDosDados(D) } };
+    p.meta.importacoes = [...(atual.meta.importacoes || []), { ...I.linhaDaImportacao(p), ...P.linhaDaVersao(p) }];
+    await P.publicar({ io: I.ioDoBucket, pacote: p, quem: "Teste", versaoAberta: await I.ioDoBucket.versaoNoAr() });
+  });
+  await rp.reload({ waitUntil: "networkidle" });
+  await rp.waitForSelector("#pg-topo .pg-regras", { state: "attached", timeout: 30000 });
+  const regraAntes = (await rp.textContent("#pg-topo .pg-regras")).replace(/\s+/g, " ");
+  await rp.click("#os-atualizar");
+  await rp.fill("#imp-data", "2026-11-10");
+  await rp.setInputFiles("#imp-arq", [`${PASTA}/STJ_10nov.xlsx`, `${PASTA}/STL_10nov.xlsx`]);
+  await rp.waitForFunction(() => !document.querySelector(".os-host").shadowRoot.querySelector("#os-importar .imp-acoes .botao.prim").disabled, null, { timeout: 30000 });
+  const resRegra = ((await rp.textContent("#os-importar .imp-congela").catch(() => "")) || "").replace(/\s+/g, " ").trim();
+  ok("a versão no ar com as congeladas da regra de antes: a Programação avisa, e a atualização as refaz com as cópias guardadas e diz o antes e depois (a de 02 a 08/11: 0 → 1)",
+    /As semanas congeladas ainda estão com a regra de antes: a próxima atualização com o Protheus as refaz/.test(regraAntes) &&
+    /^Semanas congeladas refeitas com a regra de 29\/12 \(a categoria Programada e a liberação\), pelas cópias guardadas\. Programadas, antes → depois \(sem os filtros da barra\): 02\/11 a 08\/11: 0 → 1\.$/.test(resRegra),
+    resRegra + " · " + regraAntes.slice(-240));
+  await rp.click('button:has-text("Publicar no painel")');
+  await rp.waitForFunction(() => /seguem esta regra/.test((document.querySelector(".os-host").shadowRoot.querySelector("#pg-topo .pg-regras") || {}).textContent || ""), null, { timeout: 30000 });
+  ok("publicada, a versão nova vai com a regra das congeladas, e a Programação diz que elas seguem a regra nova",
+    /As semanas congeladas seguem esta regra: foram refeitas com as cópias guardadas\./.test((await rp.textContent("#pg-topo .pg-regras")).replace(/\s+/g, " ")));
   await rp.click("#os-atualizar");
   await rp.fill("#imp-data", "2026-11-10");
   await rp.setInputFiles("#imp-arq", [`${PASTA}/STJ_10nov.xlsx`, `${PASTA}/STL_10nov.xlsx`]);

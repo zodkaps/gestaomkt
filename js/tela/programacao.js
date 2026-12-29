@@ -153,10 +153,8 @@ export async function montar(raiz, ctx, params) {
   }
 
   function andar(n) {
-    let { ano, semana } = estado;
-    semana += n;
-    if (semana > 53) { semana = 1; ano++; }
-    if (semana < 1) { semana = 52; ano--; }
+    // (29/12/2026) pelo calendário (M.somarSemanas): a conta de 52 ou 53 semanas por ano pulava ou inventava a semana 53
+    const { ano, semana } = M.somarSemanas(estado.ano, estado.semana, n);
     Object.assign(estado, { ano, semana, periodo: "semana" });
     estado.situacoes.clear();
     pintar();

@@ -334,11 +334,13 @@ export function abrirImportar({ atual, metaAtual = () => null, versaoAberta = ""
     if (minha !== vezMontar) return;
     D.reprog = rp.historico;
     D.reprog_desde = rp.desde;
-    // (02/12/2026) as semanas congeladas: as da versão no ar e a que esta atualização fecha (IND.congeladasParaAVersaoNova)
+    // (02/12/2026) as semanas congeladas: as da versão no ar e a que esta atualização fecha (IND.congeladasParaAVersaoNova);
+    // (29/12/2026) com a regra delas (IND.REGRA_CONGELADAS): as da regra de antes se refazem com as cópias guardadas
     const cg = await IND.congeladasParaAVersaoNova(antes, D, () => refazerCongeladas(metaAtual(), D.base));
     status.textContent = "";
     if (minha !== vezMontar) return;
     D.congeladas = cg.congeladas;
+    D.congeladas_regra = cg.regra;
     if (antes && base < antes.base) avisos.push(`A data do export (${br(base)}) é anterior à do painel aberto (${br(antes.base)}).`);
     if (c.perdeuExecutante.length) avisos.push(`${plural(c.perdeuExecutante.length, "OS que tinha executante ficou", "OS que tinham executante ficaram")} sem ninguém (${nf.format(c.perdeuAbertas.length)} abertas) — sinal de que falta parte da STL. Confira as partes antes de gravar.`);
     // repetida entre as partes de hoje é aviso; a mesma OS na base histórica é o esperado (vale a de hoje)
@@ -399,6 +401,18 @@ export function abrirImportar({ atual, metaAtual = () => null, versaoAberta = ""
    *  congeladas com as cópias guardadas. null: nada para dizer. */
   function textoCongeladas(cg) {
     const r = cg.refeito, sem = (s) => `${br(s).slice(0, 5)} a ${br(IND.domingoDe(s)).slice(0, 5)}`;
+    // (29/12/2026) a troca de regra: as congeladas da regra de antes refeitas com as cópias guardadas
+    if (r && r.regra && r.falhou) return { cls: "imp-cuidado", txt: "Não deu para refazer as semanas congeladas com a regra de 29/12 (a categoria Programada e a liberação): elas ficam como estavam, e a próxima atualização tenta de novo." };
+    // (29/12/2026, pedido do Mateus: o antes e depois) as programadas de cada semana refeita, antes → depois
+    if (r && r.regra) {
+      const cmp = r.comparar || [], mud = cmp.filter(([, a, d]) => a !== d), iguais = cmp.length - mud.length;
+      const qtd = (v) => (v == null ? "não congelada" : nf.format(v));
+      return { cls: "nota", txt: "Semanas congeladas refeitas com a regra de 29/12 (a categoria Programada e a liberação), pelas cópias guardadas. " +
+        (mud.length ? `Programadas, antes → depois (sem os filtros da barra): ${mud.map(([s, a, d]) => `${sem(s)}: ${qtd(a)} → ${qtd(d)}`).join(" · ")}` +
+          (iguais ? ` · ${plural(iguais, "outra semana ficou", "outras semanas ficaram")} com o mesmo número.` : ".")
+          : `${plural(iguais, "semana refeita", "semanas refeitas")}, com o mesmo número de programadas.`) +
+        (r.falhas ? ` (${plural(r.falhas, "cópia não abriu", "cópias não abriram")}: essas semanas ficaram como estavam.)` : "") };
+    }
     if (r && r.falhou) return { cls: "imp-cuidado", txt: "Não deu para congelar as semanas fechadas com as cópias guardadas: elas seguem contadas com as datas de hoje, e daqui para a frente cada semana congela quando a seguinte começa." };
     if (!cg.novas.length) return null;
     if (r) return { cls: "nota", txt: `Semanas fechadas congeladas com as cópias guardadas: ${cg.novas.map(sem).join(", ")} — as programadas de cada uma ficam como estavam na última atualização dela.` +

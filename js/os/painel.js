@@ -1096,14 +1096,16 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
         const v = l[p.k] || 0;
         if (!v) return;
         const y0 = acc ? yTopo - 2 : base, y1 = Math.min(sy(acc + v), y0 - 2);
-        barra(g, x, y1, bw, y0 - y1, p.cor, j === cima);
+        // (29/12/2026) a parte (`data-k`) vai junto: o clique sabe em qual pedaço da coluna foi (aoClicar(l, k))
+        barra(g, x, y1, bw, y0 - y1, p.cor, j === cima).attr('data-k', p.k);
         const n = nf.format(v);
         if (vivas > 1 && y0 - y1 >= 16 && med.w(n) * 1.15 + 4 <= bw) txt(g, x + bw / 2, (y0 + y1) / 2, n, { anchor: 'middle', cor: p.tinta || '#ffffff', peso: 800, tam: 10.5 }).style('pointer-events', 'none');
         acc += v;
         yTopo = y1;
       });
-      txt(g, x + bw / 2, yTopo - 9, nf.format(t), { anchor: 'middle', cor: corNum, peso, tam: 11 });
+      txt(g, x + bw / 2, yTopo - 9, nf.format(t), { anchor: 'middle', cor: corNum, peso, tam: 11 }).attr('data-k', ps.length === 1 ? ps[0].k : null);
     };
+    const parteDe = (ev) => { const a = ev && ev.target && ev.target.closest ? ev.target.closest('[data-k]') : null; return a ? a.getAttribute('data-k') : ''; };
     const marc = marcado || (() => false);
     linhas.forEach((l, i) => {
       const cx = x0 + passo * i + passo / 2;
@@ -1117,7 +1119,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
       if (fraco) txt(g, cx, base + 28, corta2(fraco), { anchor: 'middle', cor: 'var(--muito-fraco)', tam: 10 });
       g.on('mousemove', (ev) => mostrarDica(ev, l.nome || forte, dica ? dica(l) : [['Abertas', nf.format(soma(l, esq)), COR.A], ['Encerradas no período', nf.format(soma(l, dir)), COR.F]]))
         .on('mouseleave', sairDoMouse);
-      if (aoClicar) clicavel(g, () => aoClicar(l));
+      if (aoClicar) clicavel(g, (ev) => aoClicar(l, parteDe(ev)));
     });
     if (it >= 0) marcarTroca(svg, x0 + passo * it, base, W);
     med.fim();
@@ -2043,7 +2045,10 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
       el('li', { text: 'Programada: a data programada (P. In. Man. ou previsão da mão de obra na STL) cai no período e há quem execute — alguém da equipe ou terceiro na STL. Sem executante, a OS não conta como programada. A OS encerrada no período sem estar programada nele é extra programação: no gráfico semana a semana, é a terceira coluna, fora do %.' }),
       el('li', { text: 'Semana fechada fica congelada (02/12/2026): as programadas são as que estavam programadas para ela na última atualização com o Protheus de dentro dela — a OS reprogramada depois continua contando na semana em que estava. O que aconteceu com elas (executada, fechada depois, ainda aberta) vem dos dados de hoje. A semana sem atualização dentro dela é contada com as datas de hoje.' }),
       el('li', { text: 'Da semana de 23/11/2026 em diante, a data no dia da abertura não conta como programação: é a que o Protheus põe sozinho quando ninguém escolhe o dia, na P. In. Man. e na previsão da STL — a OS aberta e feita sem data escolhida é extra programação. Nas semanas de antes ela conta: a programação ainda não marcava a data no calendário.' }),
-      el('li', { text: 'Desde 29/12/2026: na OS da categoria Programada, a data no dia da abertura conta — quem abre a OS como Programada para o próprio dia programou; a Emergencial aberta e feita no dia continua extra programação. E o dia da abertura, para essa regra, é o da liberação quando ela veio antes da Dt. Original: o Protheus muda a Dt. Original ao reprogramar ou encerrar a OS programada, e a feita no dia programado saía da programação. A semana congelada antes de 29/12 ficou com a regra de antes.' }),
+      el('li', { text: 'Desde 29/12/2026: na OS da categoria Programada, a data no dia da abertura conta — quem abre a OS como Programada para o próprio dia programou; a Emergencial aberta e feita no dia continua extra programação. E o dia da abertura, para essa regra, é o da liberação quando ela veio antes da Dt. Original: o Protheus muda a Dt. Original ao reprogramar ou encerrar a OS programada, e a feita no dia programado saía da programação.' +
+        // (29/12/2026) as congeladas com a regra de antes se refazem na próxima atualização (IND.REGRA_CONGELADAS)
+        (!IC ? '' : D.congeladas_regra === IND.REGRA_CONGELADAS ? ' As semanas congeladas seguem esta regra: foram refeitas com as cópias guardadas.'
+          : ' As semanas congeladas ainda estão com a regra de antes: a próxima atualização com o Protheus as refaz com as cópias guardadas.') }),
       el('li', { text: temFimReal ? 'Executada: terminou dentro do período — encerrada no Protheus com o fim nele, ou aberta com o fim real da manutenção (R. Fim Man.) lançado nele.'
         : 'Executada: por ora, só a encerrada no Protheus dentro do período. O fim real da manutenção das OS abertas (R. Fim Man.) passa a contar a partir da próxima atualização.' }),
       el('li', { text: 'A OS com a data no período que já tinha terminado antes dele (o fim foi lançado depois) fica fora da conta, à parte — como na aderência pelo plano de segunda.' }),
@@ -2069,7 +2074,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     const itemLeg = (nome, cor) => el('span', {}, el('i', { style: 'background:' + cor }), nome);
     const seq = el('article', { class: 'cartao c12', id: 'pg-seq', 'data-imagem': true },
       el('div', { class: 'cab' }, el('div', {}, el('h2', { text: 'Programadas × executadas · ' + ESC_ROT[esc] }),
-        el('p', { class: 'nota', text: 'em cima das executadas, as programadas encerradas depois do período · à direita, a extra programação: encerradas no período sem estar programadas para ele · embaixo, o % executado das programadas' + notaTroca(janela) })),
+        el('p', { class: 'nota', text: 'em cima das executadas, as programadas encerradas depois do período · à direita, a extra programação: encerradas no período sem estar programadas para ele (a coluna dela abre a lista) · embaixo, o % executado das programadas' + notaTroca(janela) })),
         el('div', { class: 'acoes' }, el('div', { class: 'ctl' }, segSerie(sel)))),
       el('div', { class: 'legenda' }, ...itensExec(esc)), gSeq);
     const seqFin = el('article', { class: 'cartao c12', id: 'pg-seq-fin', 'data-imagem': true },
@@ -2156,9 +2161,15 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
       rotulo: (l) => [l.curto, dm(l.chave)], quem: ['dia', 'dias'],
       dica: (l) => [['Programadas', nf.format(l.n), COR.prog], ['Com data, sem executante', nf.format(l.sem), COR.alerta]] });
     const rotPct = (l) => (l.de > D.base ? 'a vir' : pctDe(l.prazo, l.n));
-    grafExec(gSeq, janela, esc, { marcado: (l) => toca(l, sel), aoClicar: (l) => irPeriodo(l) });
-    grafProgFin(gSeqFin, janela, { titulo: 'Programadas e encerradas', rotulo: (l) => [l.curto, rotPct(l)], marcado: (l) => toca(l, sel), aoClicar: (l) => irPeriodo(l) });
-    if (det) grafProgFin(gDet, subs, { titulo: dp.tit, rotulo: (l) => (dp.esc === 'dia' ? [`${l.sub} ${l.curto}`, rotPct(l)] : [l.curto, rotPct(l)]), aoClicar: (l) => irPeriodo(l) });
+    // (29/12/2026, pedido do Mateus: "quero poder ver as OS que foram extra programadas") o pedaço da extra programação
+    // abre a lista delas, no período da coluna; o resto da coluna leva ao período, como antes
+    const irColuna = (l, k) => {
+      if (k === 'finFora') { (V.cart.prog || (V.cart.prog = { lim: 100 })).g = 'extra'; MAIS['pg-lista'] = true; V.rolar = 'pg-lista'; }
+      irPeriodo(l);
+    };
+    grafExec(gSeq, janela, esc, { marcado: (l) => toca(l, sel), aoClicar: irColuna });
+    grafProgFin(gSeqFin, janela, { titulo: 'Programadas e encerradas', rotulo: (l) => [l.curto, rotPct(l)], marcado: (l) => toca(l, sel), aoClicar: irColuna });
+    if (det) grafProgFin(gDet, subs, { titulo: dp.tit, rotulo: (l) => (dp.esc === 'dia' ? [`${l.sub} ${l.curto}`, rotPct(l)] : [l.curto, rotPct(l)]), aoClicar: irColuna });
     // a tabela por executante ou frota
     const m = new Map();
     const linhaDe = (c) => { if (!m.has(c)) m.set(c, { chave: c, nome: c, prazo: 0, depois: 0, execAb: 0, pend: 0, fin: 0 }); return m.get(c); };
@@ -2221,7 +2232,8 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
         { k: 'abA', rot: 'Pendentes liberadas', cor: COR.A, casa: (o) => emProg(o) && !execP(o) && o.sit === 'A', bloco: BL_PROG, sub: true },
         { k: 'abP', rot: 'Pendentes não liberadas', cor: COR.P, casa: (o) => emProg(o) && !execP(o) && o.sit === 'P', bloco: BL_PROG, sub: true },
         { k: 'antigas', rot: 'Antigas encerradas', casa: (o) => finP(o) && o.abertura < sel.de, bloco: BL_PER, sub: true },
-        { k: 'extra', rot: 'Extra programação', cor: COR.nprog, casa: (o) => finP(o) && !emProg(o), bloco: BL_PER, sub: true },
+        // (29/12/2026, pedido do Mateus) a extra programação à vista na lista, com Novas e Encerradas (era só pelo número)
+        { k: 'extra', rot: 'Extra programação', cor: COR.nprog, casa: (o) => finP(o) && !emProg(o), bloco: BL_PER, cols: ['cat'], dica: 'Encerradas no período sem estar programadas para ele' },
         ...(HIST_RP ? [
           { k: 'antecip', rot: 'Antecipadas', cor: COR.prog, casa: (o) => rp.antecipada.has(o.k), bloco: BL_RP, sub: true, cols: ['reprog'], dica: 'A data programada veio para antes' },
           { k: 'tiradas', rot: 'Tiradas da programação', cor: COR.ctx, casa: (o) => rp.tirada.has(o.k), bloco: BL_RP, sub: true, cols: ['reprog'], dica: 'Tinham data programada e ficaram sem' },
@@ -2920,6 +2932,9 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
           : 'Contadas a partir da próxima atualização com o Protheus.' },
       { k: 'semAb', rot: 'Sem data de abertura', casa: (o) => !o.abertura, txt: 'Ficam fora das contas do período (não se sabe quando entraram).' },
       { k: 'semExec', rot: 'Abertas sem executante', casa: (o) => o.sit !== 'F' && o.grupo === 'S', txt: 'Ninguém da equipe nem terceiro na STL. Com data programada, não contam como programadas.' },
+      // (29/12/2026) para conferir se a Programação conta a mais (IND.programadaPeloServico): só a lista, nenhum número muda
+      { k: 'progServ', rot: 'Programadas só pelo dia do serviço', casa: (o) => IND.programadaPeloServico(o, sel.de, sel.ate, IC), cols: ['cat', 'abertura', 'progEm', 'inicioMan', 'fim'],
+        txt: `Encerradas que a Programação conta como programadas no período (${sel.rot}), fora da categoria Programada, com a data programada no dia do serviço (o início ou o fim). Ao encerrar, o Protheus põe a data do serviço na P. In. Man.: se ninguém programou antes, a OS conta como programada sem ter sido. A programada de verdade e feita no dia também aparece aqui — confira na lista.` },
       { k: 'semAbriu', rot: 'Sem quem abriu (CPF)', casa: (o) => !o.abertaPor,
         txt: !OS_TUDO.some((o) => o.abertaPor) ? 'Nenhuma OS tem o CPF de quem abriu: a STJ desta atualização veio sem a coluna Usr Inclusao (ou com um nome que o painel não reconheceu). Exporte a STJ com essa coluna e atualize.'
           : 'A base histórica (antes de 2026) não tem essa coluna; nas OS de 2026 em diante, é o que o export não trouxe.' }];
@@ -2993,7 +3008,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     const estAud = V.cart.aud || (V.cart.aud = { lim: 100 });
     if (!estAud.g) { const p1 = doPonto.find((q) => conta[q.k]); if (p1) estAud.g = p1.k; }
     carteira(lista, null, todas.filter((o) => doPonto.some((q) => q.casa(o))), { chave: 'aud', titulo: 'As OS dos pontos de atenção', nota: 'A situação de hoje no Protheus, com os filtros da barra',
-      grupos: doPonto.map((q) => ({ k: q.k, rot: q.rot, casa: q.casa })) });
+      grupos: doPonto.map((q) => ({ k: q.k, rot: q.rot, casa: q.casa, ...(q.cols ? { cols: q.cols } : {}) })) });
     if (V.rolar === 'aud-lista') { V.rolar = ''; requestAnimationFrame(() => lista.scrollIntoView({ block: 'start', behavior: 'smooth' })); }
   }
 

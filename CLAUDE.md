@@ -8,6 +8,8 @@ Desde 21/10/2026 o site é a **Avaliação da operação** (movimentações,
 preventivas e os atrasos de entrega). As telas da oficina saíram do menu, mas
 o código e os dados ficam: `?oficina=1` no endereço as traz de volta
 (`js/foco.js`). A rotina abaixo continua valendo — a carteira está na fita.
+Nessas telas, andar de semana é pelo calendário (`M.somarSemanas`, 29/12/2026):
+2026 tem 53 semanas ISO, e a conta de 52 por ano trocava a 53 pela 1 de 2027.
 
 As **inspeções do mês** (07/12/2026, pedido do Mateus) moram no plano de
 preventivas com a marca `inspecao: true`, à parte: a aba Preventivas tem a troca
@@ -33,8 +35,11 @@ ser feita no Protheus): a seção delas, abaixo, diz o que pode e o que não pod
 A auditoria de 21/12/2026 (o uso real no banco, os problemas e o plano por
 etapas) está no LEIAME, "A auditoria de 21/12/2026". Valem também: não
 reescrever módulo inteiro sem motivo, não mexer em regra de negócio sem a
-validação do Mateus, não rodar migração sozinho, não publicar nem fazer commit
-na `main` sem ele dizer — trabalhar por etapas, documentando e conferindo.
+validação do Mateus, não rodar migração sozinho — trabalhar por etapas,
+documentando e conferindo. Commit e publicação (a `main`, o GitHub Pages) não
+pedem mais a autorização dele (29/12/2026, pedido do Mateus): com os testes
+passando, fazer o commit, publicar, conferir que a versão nova subiu e avisar.
+Gravar no banco e rodar migração continuam pedindo a confirmação dele.
 
 **O Mandar no grupo** (22/12/2026, a etapa 5 da auditoria, escolha do Mateus):
 as movimentações pararam porque o pedido era escrito duas vezes (no WhatsApp e no
@@ -132,8 +137,12 @@ nem a equipe, e no site o menu só tem a OS Makro. Regras:
   liberação quando ela veio antes da Dt. Original (`aberturaDaRegra`: o Protheus
   muda a Dt. Original ao reprogramar ou encerrar a OS programada, e a feita no
   dia programado saía da programação). Só para esta regra: a carteira continua
-  pela Dt. Original. A semana congelada antes de 29/12 ficou com a regra de
-  antes (refazê-las com as cópias é decisão do Mateus). A coluna, o filtro
+  pela Dt. Original. As semanas congeladas com a regra de antes se refazem na
+  próxima atualização (`REGRA_CONGELADAS`, abaixo; pedido do Mateus). Para
+  conferir a Emergencial que o Protheus programa ao encerrar (a data do serviço
+  na P. In. Man.), o ponto de atenção *Programadas só pelo dia do serviço* da
+  Auditoria (`programadaPeloServico`): só a lista, nenhum número muda — a regra
+  é decisão do Mateus. A coluna, o filtro
   e a ficha "Programada para" mostram a data que programa a OS
   (`dataProgramadaDe`: a da STJ ou, sem ela, a da STL, marcada "STL"; na lista
   da Programação, a do período). Conta nova de programação usa `datasProgramadas`
@@ -154,6 +163,13 @@ nem a equipe, e no site o menu só tem a OS Makro. Regras:
   atualização dentro dela não congela. As contas de programação (`progFin`,
   `doPeriodo`, as listas) passam o índice (`ic`; no painel, `IC`) — conta nova
   também. Nunca editar `D.congeladas` à mão; conta no "Nada a publicar".
+  A regra com que foram feitas vai junto (`D.congeladas_regra`, 29/12/2026):
+  diferente de `REGRA_CONGELADAS`, a atualização refaz as congeladas com as
+  cópias, uma vez (a semana cuja cópia não abriu fica; falhou inteiro, tudo fica
+  e a próxima tenta), e o resumo da atualização mostra as programadas de cada
+  semana antes → depois (`refeito.comparar`). Mudou a regra de quando a data programa a OS
+  (`programaAOS`)? Muda a data de `REGRA_CONGELADAS` junto, com a validação do
+  Mateus — é a única troca que mexe em semana congelada.
 - **Imprimir a programação da semana** (02/12/2026, pedido do Mateus; botão
   *Imprimir a semana* na Programação, `abrirProgSemana` e `gerarPDFProg` em
   `painel.js`): as OS vêm de `IND.programacaoDoPeriodo` (as mesmas da conta,
@@ -186,7 +202,10 @@ nem a equipe, e no site o menu só tem a OS Makro. Regras:
   a etapa 3 (a cópia do "Mais análises" da Visão geral saiu). Desde 29/12/2026
   (pedido do Mateus: ver a programação da semana inteira) ele leva a extra
   programação (`finFora`, a mesma conta da nota e do "Ver quais") numa terceira
-  coluna, fora do % (`colunasPar` com `ter`). As encerradas no
+  coluna, fora do % (`colunasPar` com `ter`). A coluna dela abre a lista no
+  grupo *Extra programação* daquele período (`irColuna`; o `colunasPar` passa ao
+  `aoClicar` a parte clicada, o `data-k` da barra); na lista o grupo é fixo e
+  traz a Categoria. As encerradas no
   Protheus (Término = Sim) são o detalhe — a nota, a
   Conclusão e o "Programadas e encerradas" do "Mais análises" da Programação.
   Gráfico novo de programação usa o `grafExec`. Comparação com o período
