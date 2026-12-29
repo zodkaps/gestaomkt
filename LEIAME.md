@@ -517,6 +517,9 @@ A oficina devolver a frota atrasada **não** conta: o que se avalia é a operaç
   **STL** — na lista da Programação, a do período escolhido. Antes ela mostrava
   só a da STJ, e a OS programada pela STL parecia sem data. Nos CSV, a P. In.
   Man. que não programa fica vazia (a folha de conferência em PDF não mudou).
+  Desde 29/12/2026, na OS da categoria Programada a data no dia da abertura
+  conta, e o dia da abertura da regra é o da liberação quando ela veio antes da
+  Dt. Original (adiante, *A categoria Programada no dia da abertura*).
 - **As fechadas depois da semana no gráfico** (02/12/2026, pedido do Mateus:
   ter a noção do fechamento das OS dos executantes). No *Programadas ×
   executadas* da Programação, a barra das executadas ganha em cima, em outro
@@ -1446,6 +1449,38 @@ e preventivas, e **só ele ter acesso**.
   - Não entrou (de propósito): programar ou mudar data pelo site, arrastar
     OS, gravar no Protheus, a programação antiga da oficina de volta, a
     "próxima semana" na barra de período e gráfico novo.
+- **A categoria Programada no dia da abertura e a extra programação no
+  gráfico** (29/12/2026: a categoria, escolha do Mateus; o gráfico, pedido
+  dele; a liberação, achada na conferência). Uma semana apareceu sem
+  nenhuma OS programada, e as OS abertas e programadas para o próprio dia não
+  entravam na programação. A hora de início nunca entrou na conta: o painel lê
+  só a data (a P. In. Man. e a Data Início da STL). O que tirava essas OS era a
+  regra de 02/12 (a data no dia da abertura não programa). Mudou:
+  - **Na OS da categoria Programada, a data no dia da abertura conta.** Quem
+    abre a OS como Programada para o próprio dia programou. A Emergencial
+    aberta e feita no dia continua extra programação. Depende de a Categoria OS
+    estar bem preenchida no Protheus.
+  - **O dia da abertura da regra é o da liberação, quando ela veio antes da
+    Dt. Original.** O Protheus muda a Dt. Original ao reprogramar ou encerrar a
+    OS programada (põe nela a data programada de antes): a OS feita no dia
+    programado ficava com a data programada igual à "abertura" e saía da
+    programação, como extra programação. A liberação não muda, e nenhuma OS se
+    libera antes de abrir. Nessas OS, o dia da liberação faz o papel do dia da
+    abertura: a data no próprio dia da liberação deixa de contar, como a regra
+    de 02/12 manda para o dia da abertura. Só nesta regra: a carteira, a idade e o backlog
+    continuam pela Dt. Original (essa decisão segue com o Mateus e a TI).
+  - **A extra programação no gráfico *Programadas × executadas*.** Uma
+    terceira coluna, à direita das executadas: as OS encerradas no período sem
+    estar programadas para ele (a mesma conta da nota *Fora da programação* e
+    do número *Extra programação*). Fica fora do %, que continua executadas ÷
+    programadas. A dica e os dados do Enviar levam o número. O *Programadas e
+    encerradas* do "Mais análises" continua como era.
+  - As semanas já congeladas (antes de 29/12) ficaram com a regra de antes: a
+    nova vale para as semanas que não congelaram e para as que congelarem daqui
+    para a frente. Refazer as congeladas com as cópias guardadas é decisão do
+    Mateus.
+  - Não mudou: as reprogramações (a regra delas é à parte), a folha de
+    conferência em PDF e a hora de início (continua sem ser lida).
 
 **As telas da oficina saíram do menu, mas nada foi apagado.** Painel, Hoje,
 Programação, Semana, Resultados e Frota continuam no código, e os lançamentos

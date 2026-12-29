@@ -125,11 +125,19 @@ nem a equipe, e no site o menu só tem a OS Makro. Regras:
   (`ABERTURA_NAO_PROGRAMA_DESDE`, `dataProgramaOS`): é a que o Protheus põe
   quando ninguém escolhe o dia. Antes dela, conta (a programação não marcava a
   data no calendário; o Mateus pediu para as semanas antigas ficarem como eram).
-  A OS aberta e feita sem data escolhida é extra programação. A coluna, o filtro
+  A OS aberta e feita sem data escolhida é extra programação. Desde 29/12/2026,
+  duas exceções, na `programaAOS`: na OS da categoria Programada (classe P;
+  escolha do Mateus) a data no dia da abertura conta — a Emergencial aberta e
+  feita no dia continua extra programação —, e o dia da abertura da regra é o da
+  liberação quando ela veio antes da Dt. Original (`aberturaDaRegra`: o Protheus
+  muda a Dt. Original ao reprogramar ou encerrar a OS programada, e a feita no
+  dia programado saía da programação). Só para esta regra: a carteira continua
+  pela Dt. Original. A semana congelada antes de 29/12 ficou com a regra de
+  antes (refazê-las com as cópias é decisão do Mateus). A coluna, o filtro
   e a ficha "Programada para" mostram a data que programa a OS
   (`dataProgramadaDe`: a da STJ ou, sem ela, a da STL, marcada "STL"; na lista
   da Programação, a do período). Conta nova de programação usa `datasProgramadas`
-  e `progEmReal`, nunca `o.progEm` cru. As reprogramações têm a regra delas: lá
+  e `progEmReal` (para uma data só, `programaAOS`), nunca `o.progEm` cru. As reprogramações têm a regra delas: lá
   a data no dia da abertura nunca é programação (senão toda primeira data
   escolhida viraria reprogramação).
   Executada é a que terminou dentro do período (`terminouEm`, 19/11/2026); a que
@@ -175,7 +183,10 @@ nem a equipe, e no site o menu só tem a OS Makro. Regras:
   Mateus): o % de programação à vista é executadas ÷ programadas (`exec` do
   `progFin`, a conta da aderência), em toda aba. O gráfico programadas ×
   executadas (`grafExec`, o período em curso sem %) mora só na Programação desde
-  a etapa 3 (a cópia do "Mais análises" da Visão geral saiu); as encerradas no
+  a etapa 3 (a cópia do "Mais análises" da Visão geral saiu). Desde 29/12/2026
+  (pedido do Mateus: ver a programação da semana inteira) ele leva a extra
+  programação (`finFora`, a mesma conta da nota e do "Ver quais") numa terceira
+  coluna, fora do % (`colunasPar` com `ter`). As encerradas no
   Protheus (Término = Sim) são o detalhe — a nota, a
   Conclusão e o "Programadas e encerradas" do "Mais análises" da Programação.
   Gráfico novo de programação usa o `grafExec`. Comparação com o período

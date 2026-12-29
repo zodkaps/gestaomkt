@@ -210,22 +210,35 @@ export function porBalde(todas, baldes, base, ic = null) {
  *  previsão da STL (no pacote de 24/11/2026, a maior parte das previsões das corretivas abertas). */
 export const ABERTURA_NAO_PROGRAMA_DESDE = "2026-11-23";
 
-/** A data `d` programa a OS aberta em `abertura`? Sim, se não é o dia da abertura — ou se é de antes de 23/11/2026. */
-export const dataProgramaOS = (d, abertura) => !!d && (d !== abertura || d < ABERTURA_NAO_PROGRAMA_DESDE);
+/** O dia da abertura para essa regra (29/12/2026): a Dt. Original ou, se a OS foi liberada antes dela, o dia da
+ *  liberação. O Protheus muda a Dt. Original quando a OS programada é reprogramada ou encerrada — põe nela a data
+ *  programada de antes —, e a OS feita no dia programado ficava com a data programada no "dia da abertura" e saía da
+ *  programação, virando extra programação. A liberação não muda, e nenhuma OS se libera antes de abrir: liberada antes
+ *  da Dt. Original é a Dt. Original mudada. Só para esta regra: a carteira continua pela Dt. Original (`saidaDe`). */
+export const aberturaDaRegra = (o) => (o.liberada && o.abertura && o.liberada < o.abertura ? o.liberada : o.abertura || "");
 
-/** A data programada da STJ: a P. In. Man., se ela programa a OS (`dataProgramaOS`). */
-export const progEmReal = (o) => (dataProgramaOS(o.progEm, o.abertura) ? o.progEm : "");
+/** A data `d` programa a OS aberta em `abertura` (a da regra: `aberturaDaRegra`)? Sim, se não é o dia da abertura — ou
+ *  se é de antes de 23/11/2026, ou se a OS é da categoria Programada (`classe` "P"; 29/12/2026, escolha do Mateus: quem
+ *  abre a OS como Programada para o próprio dia programou; a Emergencial aberta e feita no dia continua extra
+ *  programação). */
+export const dataProgramaOS = (d, abertura, classe = "") => !!d && (d !== abertura || d < ABERTURA_NAO_PROGRAMA_DESDE || classe === "P");
+
+/** A data `d` programa a OS `o`? A regra de cima com a abertura da regra e a categoria da OS. Conta nova usa esta. */
+export const programaAOS = (o, d) => dataProgramaOS(d, aberturaDaRegra(o), o.classe);
+
+/** A data programada da STJ: a P. In. Man., se ela programa a OS (`programaAOS`). */
+export const progEmReal = (o) => (programaAOS(o, o.progEm) ? o.progEm : "");
 
 /** As datas que programam a OS: a P. In. Man. (`progEmReal`) e as previsões (PLAN) de mão de obra da STL (`prevs`: as
- *  datas previstas de cada pessoa na OS) — as que programam (`dataProgramaOS`). */
-export const datasProgramadas = (o) => [progEmReal(o), ...(o.prevs || []).filter((d) => dataProgramaOS(d, o.abertura))].filter(Boolean);
+ *  datas previstas de cada pessoa na OS) — as que programam (`programaAOS`). */
+export const datasProgramadas = (o) => [progEmReal(o), ...(o.prevs || []).filter((d) => programaAOS(o, d))].filter(Boolean);
 
 /** A data que programa a OS, para mostrar (02/12/2026: na lista, a OS programada pela STL parecia sem data): a da STJ
  *  (`progEmReal`) ou, sem ela, a primeira previsão da STL que programa (`daSTL`). Com `de` e `ate`, a primeira delas
  *  dentro do período, se houver. { data, daSTL } */
 export function dataProgramadaDe(o, { de = "", ate = "" } = {}) {
   const stj = progEmReal(o);
-  const stl = (o.prevs || []).filter((d) => dataProgramaOS(d, o.abertura)).sort();
+  const stl = (o.prevs || []).filter((d) => programaAOS(o, d)).sort();
   if (de && ate) {
     if (stj && stj >= de && stj <= ate) return { data: stj, daSTL: false };
     const d = stl.find((x) => x >= de && x <= ate);
@@ -235,7 +248,8 @@ export function dataProgramadaDe(o, { de = "", ate = "" } = {}) {
 }
 
 /** Programada (11/11/2026, pedido do Mateus): tem a data programada (P. In. Man. ou, desde 19/11/2026, uma
- *  previsão da STL; desde 02/12/2026, no dia da abertura só antes de 23/11: `datasProgramadas`) e quem execute — alguém
+ *  previsão da STL; desde 02/12/2026, no dia da abertura só antes de 23/11 ou, desde 29/12/2026, na categoria
+ *  Programada: `datasProgramadas`) e quem execute — alguém
  *  da equipe ou terceiro na STL. A OS sem executante (grupo "S") não conta como programada em conta nenhuma: é
  *  contada à parte (`semExec`) e, se for encerrada no período, é extra programação. */
 export const contaComoProgramada = (o) => datasProgramadas(o).length > 0 && o.grupo !== "S";
@@ -526,10 +540,13 @@ function programadasDaCopia(D, { de, ate }, comExecutante) {
   }
   const lista = [];
   const na = (d) => !!d && d >= de && d <= ate;
+  const cls = D.classe || [];
   D.os.forEach((a, i) => {
     // (19/11/2026) a data que põe a OS na semana: a P. In. Man. ou uma previsão da STL (programadaEntre) — desde
-    // 02/12/2026, a do dia da abertura (a[5]) só antes de 23/11 (dataProgramaOS)
-    const naSemAbertura = (d) => na(d) && dataProgramaOS(d, a[5]);
+    // 02/12/2026, a do dia da abertura (a[5]) só antes de 23/11 (dataProgramaOS); desde 29/12/2026, a abertura da
+    // regra (a liberação a[11], se veio antes da a[5]) e a categoria Programada (D.classe[a[10]]), como no painel
+    const regra = { abertura: a[5], liberada: a[11] || "", classe: cls[a[10]] || "" };
+    const naSemAbertura = (d) => na(d) && programaAOS(regra, d);
     const prog = naSemAbertura(a[19]) ? a[19] : (prevs.get(i) || []).filter(naSemAbertura).sort()[0] || "";
     if (!prog) return;
     if ((a[9] === "S" || a[17] === "S" || comGente.has(i)) !== comExecutante) return;
@@ -554,7 +571,8 @@ export const semExecutanteDaCopia = (D, semana) => programadasDaCopia(D, semana,
 // muda mais. Sem atualização dentro da semana, ela não congela e é contada com as datas de hoje.
 
 /** O plano de uma semana tirado de uma cópia (o pacote D de uma atualização): { base, c: [[chave, data]], s: [[chave,
- *  data]] }, pela regra do programadasDaCopia (a data no dia da abertura só antes de 23/11/2026). */
+ *  data]] }, pela regra do programadasDaCopia (a data no dia da abertura só antes de 23/11/2026 ou, desde 29/12/2026,
+ *  na categoria Programada; a abertura é a da regra). A semana congelada antes de 29/12 ficou com a regra de antes. */
 export function congelarSemana(D, segunda) {
   const per = { de: segunda, ate: domingoDe(segunda) };
   const par = (l) => l.map((p) => [p.k, p.progEm]);
@@ -684,7 +702,8 @@ export function programacaoDoPeriodo(lista, { de, ate, fechAte = ate, ic = null 
  *             abertura);
  *   passou  — a última data programada é de antes do dia do export, e a OS não terminou: é para reprogramar;
  *   semExec — com a data do dia do export em diante e ninguém na STL (grupo "S"): não conta como programada.
- * A regra de quando a data programa é a de sempre (`datasProgramadas`): antes de 23/11/2026, a do dia da abertura conta.
+ * A regra de quando a data programa é a de sempre (`datasProgramadas`): antes de 23/11/2026, a do dia da abertura conta;
+ * depois, só na categoria Programada (29/12/2026).
  */
 export function aProgramar(lista, base) {
   const r = { semData: [], passou: [], semExec: [], naoLiberadas: [] };

@@ -98,7 +98,8 @@ export function noProtheus(t, o, cancelada = false) {
   if (o.sit === 'F') return { txt: 'encerrada no Protheus' + (o.fim ? ' em ' + dm(o.fim) : ''), feito: t.acao === 'finalizar' };
   if (t.acao === 'reprogramar' && t.para && (o.progEm === t.para || (o.prevs || []).includes(t.para)))
     return { txt: 'programada para ' + dm(t.para) + ' no Protheus', feito: true };
-  // (02/12/2026) a P. In. Man. no dia da abertura não é programação (da semana de 23/11 em diante: IND.progEmReal)
+  // (02/12/2026) a P. In. Man. no dia da abertura não é programação (da semana de 23/11 em diante, fora da categoria
+  // Programada: IND.progEmReal)
   // (03/12/2026) a data que programa a OS, como a coluna e a ficha (IND.dataProgramadaDe): a da STJ ou, sem ela, a
   // previsão da STL — antes a OS programada só pela STL aparecia "aberta", sem data
   const dp = dataProgramadaDe(o);

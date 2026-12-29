@@ -3128,6 +3128,16 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   ok("no gráfico semana a semana, as programadas fechadas depois da semana ficam em cima das executadas: na S43, a 100003 (encerrada em 03/11)",
     legSeq.includes("Encerradas depois da semana") && /Encerradas depois do período\s*1 · 100%/.test(dicaS43) && /Não executadas\s*0/.test(dicaS43),
     legSeq + " · " + dicaS43.slice(0, 260));
+  // (29/12/2026, pedido do Mateus) a extra programação na terceira coluna, fora do %: na S45, a 100003 — programada para a
+  // S43 e encerrada em 03/11, na S45 sem estar programada para ela. E ela vai junto nos dados do Enviar
+  await mt.mouse.move(2, 2);
+  await mt.hover('#pg-seq svg g.col:has-text("S45")');
+  await mt.waitForTimeout(300);
+  const dicaS45 = ((await mt.textContent("#dica")) || "").replace(/\s+/g, " ");
+  const cabSeq = await mt.$eval("#pg-seq .graf", (e) => (e._dados && e._dados.cab ? e._dados.cab.join("|") : ""));
+  ok("e a extra programação vem na terceira coluna, fora do %: na S45, a 100003 (programada para a S43, encerrada em 03/11)",
+    legSeq.includes("Extra programação") && /Extra programação \(não entra no %\)\s*1/.test(dicaS45) && cabSeq.endsWith("|Extra programação") &&
+    (await mt.$$("#pg-seq svg g.col")).length > 0, legSeq + " · " + cabSeq + " · " + dicaS45.slice(0, 300));
   await mt.mouse.move(2, 2);
   // (02/12/2026, pedido do Mateus) imprimir a programação da semana: a caixa abre na semana da barra (a 45), com as mesmas
   // OS da conta — a 100001, pela previsão da STL. (03/12/2026) A folha é simples, para os funcionários: o que há para a

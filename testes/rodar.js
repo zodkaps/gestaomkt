@@ -2008,6 +2008,37 @@ titulo("os/indicadores.js — entrada pela abertura, saída pelo fim, e a conta 
     [IND.dataProgramadaDe(prog3), IND.dataProgramadaDe(prog3, { de: "2026-11-30", ate: "2026-12-06" }), IND.dataProgramadaDe({ ...prog3, progEm: "2026-11-27" }),
       IND.dataProgramadaDe({ ...prog3, progEm: "2026-11-27" }, { de: "2026-11-30", ate: "2026-12-06" }), IND.dataProgramadaDe({ progEm: "2026-11-24", abertura: "2026-11-24" })],
     [{ data: "2026-11-26", daSTL: true }, { data: "2026-12-01", daSTL: true }, { data: "2026-11-27", daSTL: false }, { data: "2026-12-01", daSTL: true }, { data: "", daSTL: false }]);
+  // (29/12/2026, escolha do Mateus) a data no dia da abertura conta na OS da categoria Programada — quem abre a OS como
+  // Programada para o próprio dia programou; a Emergencial aberta e feita no dia continua extra programação
+  const noDia = { progEm: "2026-12-29", prevs: ["2026-12-29"], abertura: "2026-12-29", liberada: "2026-12-29", sit: "F", fim: "2026-12-29", grupo: "I" };
+  igual("de 29/12: no dia da abertura, a Programada conta (P. In. Man. e previsão); a Emergencial, a sem categoria e a sem executante, não",
+    [IND.datasProgramadas({ ...noDia, classe: "P" }), IND.contaComoProgramada({ ...noDia, classe: "P" }), IND.datasProgramadas({ ...noDia, classe: "N" }),
+      IND.contaComoProgramada({ ...noDia, classe: "N" }), IND.datasProgramadas({ ...noDia, classe: "S" }), IND.contaComoProgramada({ ...noDia, classe: "P", grupo: "S" }),
+      IND.dataProgramaOS("2026-12-29", "2026-12-29", "P"), IND.dataProgramaOS("2026-12-29", "2026-12-29", "N")],
+    [["2026-12-29", "2026-12-29"], true, [], false, [], false, true, false]);
+  const pDia = IND.progFin([{ ...noDia, classe: "P" }, { ...noDia, classe: "N" }], { de: "2026-12-28", ate: "2027-01-03" });
+  igual("na semana: a Programada aberta e feita no dia é programada e executada; a Emergencial, extra programação",
+    [pDia.n, pDia.exec, pDia.fin, pDia.finProg, pDia.finFora], [1, 1, 2, 1, 1]);
+  // (29/12/2026) a abertura da regra: o Protheus muda a Dt. Original quando a OS programada é reprogramada ou encerrada (põe
+  // nela a data programada de antes) — a liberação não muda, e liberada antes da Dt. Original é a Dt. Original mudada
+  const feitaNoDia = { abertura: "2026-12-23", liberada: "2026-12-15", progEm: "2026-12-23", prevs: ["2026-12-23"], sit: "F", fim: "2026-12-23", classe: "N", grupo: "I" };
+  igual("aberturaDaRegra: a liberação, se veio antes da Dt. Original; senão, a Dt. Original (sem liberação também)",
+    [IND.aberturaDaRegra(feitaNoDia), IND.aberturaDaRegra({ abertura: "2026-12-23", liberada: "2026-12-23" }), IND.aberturaDaRegra({ abertura: "2026-12-10", liberada: "2026-12-12" }),
+      IND.aberturaDaRegra({ abertura: "2026-12-10" }), IND.aberturaDaRegra({})], ["2026-12-15", "2026-12-23", "2026-12-10", "2026-12-10", ""]);
+  const pMud = IND.progFin([feitaNoDia, { ...feitaNoDia, liberada: "2026-12-23" }], { de: "2026-12-21", ate: "2026-12-27" });
+  igual("a OS programada e feita no dia, com a Dt. Original mudada ao encerrar, continua programada e executada; aberta e feita no dia, extra programação",
+    [IND.datasProgramadas(feitaNoDia), pMud.n, pMud.exec, pMud.finProg, pMud.finFora], [["2026-12-23", "2026-12-23"], 1, 1, 1, 1]);
+  // e o outro lado: nessas OS o dia da liberação faz o papel do dia da abertura — a data nele deixa de contar (fora da
+  // categoria Programada), como a regra de 02/12 manda para o dia da abertura
+  igual("com a Dt. Original mudada, a data no dia da liberação não programa (a não ser na Programada); as outras, sim",
+    [IND.datasProgramadas({ ...feitaNoDia, progEm: "2026-12-28", prevs: ["2026-12-15", "2026-12-23"] }),
+      IND.datasProgramadas({ ...feitaNoDia, classe: "P", progEm: "2026-12-28", prevs: ["2026-12-15"] })],
+    [["2026-12-28", "2026-12-23"], ["2026-12-28", "2026-12-15"]]);
+  const linhaR = (os, ab, cat, lib, sit = "A", fim = "") => [os, "010101", "F-TESTE", 0, "trocar", ab, sit, fim, "C", "N", cat, lib, "", "", "", "", "", "N", "", ab, "", "", ""];
+  const Dregra = { classe: ["P", "N"], os: [linhaR("11", "2026-12-29", 0, "2026-12-29"), linhaR("12", "2026-12-29", 1, "2026-12-29"), linhaR("13", "2026-12-30", 1, "2026-12-22", "F", "2026-12-30")],
+    exec: { Ana: [[0, 0, 4, "2026-12-29", ""], [1, 0, 4, "2026-12-29", ""], [2, 0, 4, "2026-12-30", ""]] } };
+  igual("no plano da cópia, a mesma regra: entram a Programada no dia da abertura e a com a Dt. Original mudada; a Emergencial aberta no dia, não",
+    IND.planoDaCopia(Dregra, { de: "2026-12-28", ate: "2027-01-03" }).map((p) => [p.os, p.progEm]), [["11", "2026-12-29"], ["13", "2026-12-30"]]);
   const pSTL = IND.progFin([naSTL, { ...naSTL, prevs: [], grupo: "S" }, { progEm: "2026-11-02", prevs: ["2026-11-13"], sit: "F", fim: "2026-11-13", abertura: "2026-11-02", grupo: "T" }],
     { de: "2026-11-09", ate: "2026-11-15" });
   igual("a OS que só a STL põe na semana conta como programada (e a executada nela, como executada); sem data na semana, não entra",
