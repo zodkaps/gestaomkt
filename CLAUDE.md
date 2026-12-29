@@ -476,6 +476,19 @@ Mudou arquivo em `js/`? Acrescentar em `sw.js` (lista e versão) — o
   `js/os/painel.js`), que fica fechado mas montado — o relatório captura de lá.
   O que abre pelo clique (a lista das OS, os *Detalhes da análise*) usa o mesmo
   `recolhido`; o clique num número abre a seção (`MAIS[chave] = true`).
+- **O celular é mais simples que o computador** (29/12/2026, a etapa 6, pedido
+  do Mateus: "celular tem que ser mais fácil e mais simples, já no PC podemos ter
+  todas as informações"). Até 640 px (`CEL` em `painel.js`, a mesma conta do
+  `css/os.css`): o alto mostra só de quando são os dados e os três botões com o
+  nome curto (`.bt-longo` some), e os cartões da `CEL_FECHA` ficam fechados no
+  título — um toque abre e fecha (`arrumarCelular`, `pintarCel`; o `.cel-bt`
+  cobre a linha do título). Fechado é sem altura e invisível, montado como o
+  "Mais análises" (a tabela solta no cartão some: a altura 0 não a encolhe), e o
+  `abrirTudo` da captura abre tudo. A lista das OS anda de 30 em 30 no celular
+  (`PASSO()`; no computador, 100), cada OS um cartão com o rótulo ao lado do
+  valor. No tablet e no computador, nada muda; no celular nada sai — o que fecha
+  continua a um toque. Cartão novo que é detalhe da aba: o id entra na
+  `CEL_FECHA`.
 - Cada aba responde uma pergunta e não repete a outra (13/11/2026): a
   Programação, programei/executei/pendente/% (`IND.progFin`); o Avanço, a conta
   do backlog (`IND.movimento`); a Visão geral, a carteira de agora; os

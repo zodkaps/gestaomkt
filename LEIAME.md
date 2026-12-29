@@ -80,7 +80,8 @@ a dia (desligada), as telas da oficina e o Importar (sem uso desde outubro; a
 cópia automática das preventivas continua gravando), os gráficos repetidos e
 as inspeções de frota (suspensas: ficam como estão).
 
-**O plano, uma etapa por vez, sem publicar sozinho:**
+**O plano, uma etapa por vez** (desde 29/12/2026 publicar não pede mais a
+autorização do Mateus: com os testes passando, publica, confere e avisa):
 
 1. **Confiabilidade, sem mudar regra** — feita (21/12/2026).
 2. **A Dt. Original:** contar com o dado real quantas OS têm a data mexida (só
@@ -111,6 +112,20 @@ as inspeções de frota (suspensas: ficam como estão).
    volta a registrar, como era, e o site faz a mensagem do grupo — o **Mandar no
    grupo** (na tela Movimentação, abaixo). O fluxo não mudou: a operação conclui
    no site e o PCM aprova; nada mudou no banco, na justificativa ou na Avaliação.
+6. **O painel no celular, simples** — feita (29/12/2026, pedido do Mateus:
+   "celular tem que ser mais fácil e mais simples, já no PC podemos ter todas
+   as informações"): no celular, o alto mais curto, o essencial de cada aba à
+   vista e o detalhe fechado no título (um toque abre), a lista das OS mais
+   baixa e de 30 em 30. No computador e no tablet, nada mudou; nada saiu (no
+   painel de OS, abaixo: *O painel no celular*).
+7. **O computador mais limpo** (a próxima, com o Mateus vendo antes e depois):
+   a nota que explica como ler o gráfico vai para o *Como é contado* do cartão,
+   e a nota de cima fica com o que é número; as duas notas soltas do alto da
+   Programação viram duas linhas curtas com o *Ver quais*; os textos longos da
+   Auditoria recolhidos. Tudo continua a um clique — nada sai.
+8. **O resto do celular** (depois): o *Por executante* e as tabelas de números
+   (frotas, pessoas) numa linha por nome, com o detalhe ao tocar; os atalhos da
+   Carteira (abertas, não liberadas, sem executante, idade) numa linha só.
 
 ---
 
@@ -1526,6 +1541,46 @@ e preventivas, e **só ele ter acesso**.
     programada de verdade e feita no próprio dia programado também aparece:
     por isso **nenhum número muda** — é a lista para o Mateus conferir e decidir
     a regra.
+
+- **O painel no celular** (29/12/2026, a etapa 6, pedido do Mateus: "quero
+  que ele seja diferente do PC para o celular. Celular tem que ser mais fácil e
+  mais simples, já no PC podemos ter todas as informações"). Vale até 640 px de
+  largura (o celular em pé; a conta é a mesma no `css/os.css` e no `CEL` do
+  `js/os/painel.js`). No tablet e no computador, nada mudou. Nada saiu: o que
+  fecha continua a um toque.
+  - **O alto**: só de quando são os dados (*Protheus de 29/12/2026*, com o
+    ponto verde) — a versão e o que veio continuam no computador e na
+    Auditoria — e os três botões numa linha, com o nome curto (*Relatório*,
+    *Resumo*, *Atualizar*). No celular o *Atualizar* não é o azul: ler é o
+    principal ali. Tudo da aba chega uns 100 px mais para cima.
+  - **O essencial à vista, o detalhe fechado no título.** Cada aba abre com o
+    que responde a pergunta dela; os outros cartões (a lista `CEL_FECHA`)
+    viram uma linha com o título e a seta, e um toque abre e fecha. Na Visão
+    geral, abertos o *Resumo* e a *Evolução do backlog* (fecham *Novas e
+    encerradas* e *Há quanto tempo estão abertas*); na Programação, os números
+    e o gráfico semana a semana (fecham *Por executante*, *Próxima semana*, *A
+    programar* e *Reprogramações*); na Desempenho, o *Avanço do backlog*; na
+    Frotas, o *Backlog por frota*; nos Executantes, os números do alto e o
+    *Backlog por executante*;
+    na Auditoria, os *Pontos de atenção* e a lista deles. O que já estava no
+    "Mais análises" ou no *Ver a lista das OS* fica como estava. Fechado, o
+    cartão continua montado (sem altura e invisível, como o "Mais análises"):
+    os gráficos têm a largura certa ao abrir, e o relatório e as imagens do
+    Enviar saem com tudo aberto. Abrir vale até sair do painel. Com os dados de
+    teste, as abas do celular ficaram de 30% a 80% mais curtas (a Frotas, de
+    9.800 para 1.800 px).
+  - **A lista das OS**: cada OS com o rótulo ao lado do valor (*Aberta em
+    09/09/2025 · Dias 476 d · Executante …*), em vez de três colunas com o
+    rótulo em cima — cada uma ficou um pouco mais baixa (uns 10%) —, e 30 de cada
+    vez no celular (*Mostrar mais 30*; no computador continuam 100). A
+    Carteira inteira, nos dados de teste, foi de 15.900 para 5.100 px.
+  - **Dois defeitos achados no caminho**: a barra do período passava 10 px da
+    tela no celular (o texto do período alargava a coluna; o › ficava cortado e
+    a página rolava para o lado — agora o período termina em reticências e o ›
+    aparece), e a *Evolução do backlog* abria nas semanas
+    mais antigas, e não na marcada, como os outros gráficos da linha do tempo.
+  - Testado no navegador com a tela do celular simulada (e no computador, para
+    ver que nada mudou), não num aparelho.
 
 - **A semana 53 nas telas da oficina** (29/12/2026, achado no teste do
   navegador). 2026 tem 53 semanas ISO (a 53 vai de 28/12/2026 a 03/01/2027), e

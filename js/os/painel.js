@@ -76,6 +76,51 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     }
     pintarMais();
   }
+  // ── o celular (29/12/2026, pedido do Mateus: "celular tem que ser mais fácil e mais simples; no PC, todas as
+  // informações") ──
+  // No celular (a tela até 640 px, a mesma conta do css/os.css), cada aba abre com o essencial à vista, e os cartões da
+  // CEL_FECHA ficam fechados no título — uma linha, que abre (e fecha) com um toque. Nada sai: fechado, o cartão continua
+  // montado, sem altura e invisível como o "Mais análises" (os gráficos ficam com a largura certa), e o relatório e as
+  // imagens saem com tudo aberto (abrirTudo). O que já está num "Mais análises" fica como está. No tablet e no computador,
+  // tudo aberto como antes. Abrir vale até sair do painel. Cartão novo que é detalhe da aba: o id dele entra aqui.
+  const CEL = typeof matchMedia === 'function' ? matchMedia('(max-width: 640px)') : { matches: false };
+  const CEL_FECHA = new Set(['c-fluxo', 'c-idade', 'pg-exec', 'pg-prox', 'pg-aprog', 'pg-reprog', 'c-exec-num', 'fr-idade', 'fr-numeros',
+    'c-ind-kpis', 'av-progressao', 'c-tempo', 'av-conferencia', 'aud-stj', 'aud-funil', 'aud-filiais', 'aud-dtorig', 'aud-comparar', 'aud-historico']);
+  const CEL_ABERTO = {};
+  /** Fecha (ou abre) no celular os cartões da CEL_FECHA que estão nas caixas dadas; fora do celular, desfaz. */
+  function arrumarCelular(caixas) {
+    const cel = CEL.matches && !abrirTudo;
+    for (const cx of caixas) {
+      if (!cx) continue;
+      for (const c of cx.querySelectorAll('.cartao[id]')) {
+        let bt = c.querySelector(':scope > .cel-bt');
+        if (!(cel && CEL_FECHA.has(c.id) && !c.closest('.mais-analises'))) {
+          if (bt) bt.remove();
+          c.classList.remove('cel-recolhe', 'cel-fechado');
+          continue;
+        }
+        if (!bt) {
+          bt = el('button', { type: 'button', class: 'cel-bt', on: { click: () => {
+            CEL_ABERTO[c.id] = !CEL_ABERTO[c.id];
+            pintarCel(c, bt);
+            if (CEL_ABERTO[c.id]) animarEntrada([c]);
+          } } });
+          c.prepend(bt);
+        }
+        c.classList.add('cel-recolhe');
+        pintarCel(c, bt);
+      }
+    }
+  }
+  function pintarCel(c, bt) {
+    const aberto = !!CEL_ABERTO[c.id], h2 = c.querySelector(':scope > .cab h2');
+    c.classList.toggle('cel-fechado', !aberto);
+    bt.setAttribute('aria-expanded', String(aberto));
+    bt.setAttribute('aria-label', h2 ? h2.textContent.trim() : 'Detalhe');
+  }
+  /** Quantas OS a lista mostra de cada vez: no celular, 30 (a lista é de cartões, um embaixo do outro); no computador, 100. */
+  const PASSO = () => (CEL.matches ? 30 : 100);
+
   // (13/11/2026) o mesmo recolhido serve para o que abre pelo clique: a lista das OS, os detalhes da análise
   function maisAnalises(chave, ...cartoes) { return recolhido(chave, {}, ...cartoes); }
   function recolhido(chave, { abrir = '', fechar = '' }, ...cartoes) {
@@ -342,7 +387,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
   let cacheSemSit = null;
   const semSituacao = () => cacheSemSit || (cacheSemSit = recorte({ sem: 'sit' }));
   const unicaFrota = () => (F.frota.size === 1 && !F.neg.has('frota') ? [...F.frota][0] : '');
-  const zerarPaginas = () => { for (const k of Object.keys(V.cart)) V.cart[k].lim = 100; };
+  const zerarPaginas = () => { for (const k of Object.keys(V.cart)) V.cart[k].lim = PASSO(); };
   const so = (k, ...v) => { F[k] = new Set(v); F.neg.delete(k); };
   const alterna = (k, v) => { if (F[k].has(v)) F[k].delete(v); else F[k].add(v); };
   const escolhe = (k, v) => { if (F.neg.has(k)) { F.neg.delete(k); F[k].clear(); } alterna(k, v); };   // o clique num gráfico é sempre "é"
@@ -1260,7 +1305,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
   // os botões de situação no alto da carteira mexem no mesmo filtro da barra
   const SITS = [['todas', 'Todas'], ['abrir', 'Abertas'], ['A', 'Liberadas'], ['P', 'Não liberadas'], ['F', 'Encerradas']];
   function carteira(alvo, lista, semSit, { chave, titulo, nota, semFrota = false, semSegm = false, grupos = null, periodo = null }) {
-    const est = V.cart[chave] || (V.cart[chave] = { lim: 100 });
+    const est = V.cart[chave] || (V.cart[chave] = { lim: PASSO() });
     // `grupos` (a Programação): os botões são desta lista — escolher um não mexe na Situação da barra
     let segG = null, gSel = null;
     if (grupos) {
@@ -1270,7 +1315,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
       lista = semSit.filter(g.casa);
       // (11/11/2026) os botões principais à vista, em blocos com nome; o detalhe (`sub`, aberto por um número
       // ou por um pedaço da barra) aparece só enquanto está escolhido
-      const botao = (x) => el('button', { type: 'button', 'aria-pressed': String(x === g), title: x.dica || null, on: { click: () => { est.g = x.k; est.lim = 100; desenhar(); } } },
+      const botao = (x) => el('button', { type: 'button', 'aria-pressed': String(x === g), title: x.dica || null, on: { click: () => { est.g = x.k; est.lim = PASSO(); desenhar(); } } },
         x.cor ? el('i', { class: 'ponto', style: 'background:' + x.cor }) : null, x.rot, el('span', { class: 'n', text: nf.format(semSit.filter(x.casa).length) }));
       // (21/12/2026) o detalhe com nome de família (`sub: 'aprog'`) traz os irmãos junto quando um deles está escolhido
       const vis = grupos.filter((x) => !x.sub || x === g || (typeof x.sub === 'string' && x.sub === g.sub)), blocos = [...new Set(vis.map((x) => x.bloco || ''))];
@@ -1354,7 +1399,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     const mais = lista.length - est.lim;
     pe.replaceChildren(el('span', { text: `${nf.format(Math.min(est.lim, lista.length))} de ${plural(lista.length, 'OS', 'OS')} ` }),
       ...(mais > 0 ? [el('span', { class: 'acoes' },
-        el('button', { type: 'button', class: 'botao mini', text: `Mostrar mais ${nf.format(Math.min(100, mais))}`, on: { click: () => { est.lim += 100; desenhar(); } } }),
+        el('button', { type: 'button', class: 'botao mini', text: `Mostrar mais ${nf.format(Math.min(PASSO(), mais))}`, on: { click: () => { est.lim += PASSO(); desenhar(); } } }),
         el('button', { type: 'button', class: 'botao mini', text: `Mostrar todas (${nf.format(lista.length)})`, on: { click: () => { est.lim = lista.length; desenhar(); } } }))] : []));
     baixar.addEventListener('click', () => baixarCSV(ordenadas, titulo, baixar, aviso));
     downloadsP.then((d) => { if (d) baixar.hidden = false; });
@@ -1991,7 +2036,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     const pend = progs.filter((o) => !execP(o)), nA = pend.filter((o) => o.sit === 'A').length, nP = pend.filter((o) => o.sit === 'P').length, nD = pend.length - nA - nP;
     const fech = x.prazo + x.depois;
     const conclusao = x.n ? fech / x.n : null, conclusaoA = xA.n ? (xA.prazo + xA.depois) / xA.n : null;
-    const irLista = (g) => { (V.cart.prog || (V.cart.prog = { lim: 100 })).g = g; MAIS['pg-lista'] = true; V.rolar = 'pg-lista'; desenhar(); };
+    const irLista = (g) => { (V.cart.prog || (V.cart.prog = { lim: PASSO() })).g = g; MAIS['pg-lista'] = true; V.rolar = 'pg-lista'; desenhar(); };
     const rotPend = passou ? 'Não executadas' : 'Pendentes de execução';
     // (13/11/2026) quatro números à vista: programadas, executadas, pendentes de execução e o % de execução
     // (executadas ÷ programadas — as contas de sempre, do IND.progFin)
@@ -2159,7 +2204,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     // (29/12/2026, pedido do Mateus: "quero poder ver as OS que foram extra programadas") no "Programadas e encerradas",
     // a parte laranja (a extra programação) abre a lista delas, no período da coluna; o resto da coluna leva ao período
     const irColuna = (l, k) => {
-      if (k === 'finFora') { (V.cart.prog || (V.cart.prog = { lim: 100 })).g = 'extra'; MAIS['pg-lista'] = true; V.rolar = 'pg-lista'; }
+      if (k === 'finFora') { (V.cart.prog || (V.cart.prog = { lim: PASSO() })).g = 'extra'; MAIS['pg-lista'] = true; V.rolar = 'pg-lista'; }
       irPeriodo(l);
     };
     grafExec(gSeq, janela, esc, { marcado: (l) => toca(l, sel), aoClicar: (l) => irPeriodo(l) });
@@ -2499,6 +2544,10 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
       if (dica) g.on('mousemove', (ev) => mostrarDica(ev, l.rot, dica(l))).on('mouseleave', sairDoMouse);
       if (aoClicar) clicavel(g.style('cursor', 'pointer'), () => aoClicar(l));
     });
+    // (29/12/2026) rolando (no celular): o período marcado vem para o meio; sem ele, o mais recente — como nos outros
+    // gráficos da linha do tempo (a Evolução do backlog abria nas semanas mais antigas)
+    const disp = caixa.clientWidth || 640, iMarc = marcado ? linhas.findIndex(marcado) : -1;
+    if (W > disp + 1) caixa.scrollLeft = Math.max(0, (iMarc >= 0 ? cx(iMarc) : W) - disp / 2);
     return tr;
   }
   /** A progressão da carteira (16/11/2026, como a "Gestão da Carteira de Serviço" dos controladores de PCM): em
@@ -2716,13 +2765,13 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     const mv = IND.movimento(Rp.todas, { de: sel.de, ate: sel.ate, base: D.base }), pg = contaProg(Rp.todas, sel);
     // (19/11/2026) as preventivas com a data programada no período e ninguém na STL: não contam como programadas, e o
     // "Ver quais" põe só elas na lista de baixo (o mesmo botão volta para todas)
-    const estP = V.cart.prev || (V.cart.prev = { lim: 100 });
+    const estP = V.cart.prev || (V.cart.prev = { lim: PASSO() });
     const semExecPv = (o) => IND.noPeriodo(o, sel.de, sel.ate, IC).sem;
     const soSem = estP.so === 'semExec' && pg.semExec > 0;
     const notaSemPrev = pg.semExec ? el('p', { class: 'nota pg-semexec' }, `${plural(pg.semExec, 'preventiva tem', 'preventivas têm')} a data programada no período ` +
       `e ninguém na STL (nem da equipe, nem terceiro): ${pg.semExec === 1 ? 'não conta como programada' : 'não contam como programadas'}. `,
       el('button', { type: 'button', class: 'concil-ver', text: soSem ? 'Mostrar todas na lista' : 'Ver quais',
-        on: { click: () => { estP.so = soSem ? '' : 'semExec'; estP.lim = 100; if (!soSem) V.rolar = 'prev-lista'; desenhar(); } } })) : null;
+        on: { click: () => { estP.so = soSem ? '' : 'semExec'; estP.lim = PASSO(); if (!soSem) V.rolar = 'prev-lista'; desenhar(); } } })) : null;
     const topo = el('article', { class: 'cartao c12', id: 'prev-topo', 'data-imagem': true },
       el('div', { class: 'cab' }, el('div', {}, el('h2', { text: 'OS preventivas' }),
         el('p', { class: 'nota', text: 'As OS com Plano Manut. no Protheus: fora da carteira de OS, com os números delas aqui' })), el('div', { class: 'acoes' })),
@@ -2938,7 +2987,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     if (dto.estado === 'pronto') PONTOS.push({ k: 'dtorig', rot: 'Dt. Original mudada', casa: (o) => !!IND.primeiraAbertura(dto.r, o),
       txt: `A abertura de hoje não é a primeira vista nas cópias guardadas (desde ${br(dto.r.desde)}): o Protheus a mudou. A idade e as OS novas do período usam a de hoje.` });
     const conta = Object.fromEntries(PONTOS.map((q) => [q.k, q.sem ? null : todas.filter(q.casa).length]));
-    const verPonto = (k) => { (V.cart.aud || (V.cart.aud = { lim: 100 })).g = k; V.rolar = 'aud-lista'; desenhar(); };
+    const verPonto = (k) => { (V.cart.aud || (V.cart.aud = { lim: PASSO() })).g = k; V.rolar = 'aud-lista'; desenhar(); };
     const atencao = el('article', { class: 'cartao c12', id: 'aud-atencao', 'data-imagem': true },
       cab('Pontos de atenção nos dados', 'Com os filtros da barra · clique para ver as OS'),
       el('ul', { class: 'aud-pontos' },
@@ -3000,7 +3049,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     }
     const doPonto = PONTOS.filter((q) => !q.sem);
     // (08/12/2026) a lista abre no primeiro ponto que tem OS (abria no primeiro da lista, quase sempre com 0)
-    const estAud = V.cart.aud || (V.cart.aud = { lim: 100 });
+    const estAud = V.cart.aud || (V.cart.aud = { lim: PASSO() });
     if (!estAud.g) { const p1 = doPonto.find((q) => conta[q.k]); if (p1) estAud.g = p1.k; }
     carteira(lista, null, todas.filter((o) => doPonto.some((q) => q.casa(o))), { chave: 'aud', titulo: 'As OS dos pontos de atenção', nota: 'A situação de hoje no Protheus, com os filtros da barra',
       grupos: doPonto.map((q) => ({ k: q.k, rot: q.rot, casa: q.casa, ...(q.cols ? { cols: q.cols } : {}) })) });
@@ -3279,11 +3328,11 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     // (01/12/2026) a idade da carteira por frota, como o gráfico da aba "Idade Carteira" da planilha dos colegas: as
     // frotas com mais OS de mais de 60 dias primeiro, cada barra com as faixas de idade das abertas (IND.idadePorFrota)
     const notaI = el('p', { class: 'nota' }), grafI = el('div', { class: 'graf rolar-x' });
-    const cartaoI = el('article', { class: 'cartao', 'data-imagem': true },
+    const cartaoI = el('article', { class: 'cartao', id: 'fr-idade', 'data-imagem': true },
       el('div', { class: 'cab' }, el('div', {}, el('h2', { text: 'Idade da carteira por frota' }), notaI), el('div', { class: 'acoes' })),
       el('div', { class: 'legenda' }, ...FAIXAS_IDADE.map((q) => el('span', {}, el('i', { style: 'background:' + q.cor }), q.nome)), el('span', { text: 'há quanto tempo estão abertas' })),
       grafI);
-    raiz.replaceChildren(cartao, cartaoI, el('article', { class: 'cartao' },
+    raiz.replaceChildren(cartao, cartaoI, el('article', { class: 'cartao', id: 'fr-numeros' },
       el('div', { class: 'cab' }, el('div', {}, el('h2', { text: 'Os números de cada frota' }),
         el('p', { class: 'nota', text: `Todas as frotas da lista · encerradas: ${R.p.rot.toLowerCase()}, pela data de fim — inclusive as abertas antes do período, que a STJ exportada por data de abertura não traz` })),
         el('div', { class: 'acoes' }, botaoFolha())),
@@ -5186,6 +5235,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     pintarContaTrat();
     arrumarAbas();
     DESENHO[V.aba](R);
+    arrumarCelular(vis.map((a) => $('#' + a)));
     pintarMarcadas();
     fecharMenu();
     raiz.querySelectorAll('.cartao[data-imagem]').forEach(prepararImagem);

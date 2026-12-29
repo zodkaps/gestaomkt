@@ -65,7 +65,10 @@ button, input, select { font: inherit; color: inherit; }
 /* (16/12/2026) o foco que chega pelo teclado fica abaixo da barra presa no alto (o painel mede a altura dela) */
 .pg :is(a[href], button, input, select, textarea, summary, [tabindex]) { scroll-margin-top: calc(var(--alto-barra, 0px) + 8px); }
 @media (max-width: 760px) { .barra { position: static; } }
-.barra-cartao { background: var(--papel); border: 1px solid var(--linha); border-radius: 14px; box-shadow: var(--sombra); padding: 10px 12px; display: grid; gap: 10px; }
+.barra-cartao { background: var(--papel); border: 1px solid var(--linha); border-radius: 14px; box-shadow: var(--sombra); padding: 10px 12px; display: grid; gap: 10px;
+  /* (29/12/2026) a coluna do tamanho do cartão: sem isso, o texto do período (que não quebra) alargava a coluna no celular, e
+     a barra passava 10 px da tela — o › do período cortado e a página rolando para o lado */
+  grid-template-columns: minmax(0, 1fr); }
 .f-linha, .f-mais { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; }
 .f-mais { padding-top: 10px; border-top: 1px solid var(--linha); }
 .campo { display: grid; gap: 3px; min-width: 0; flex: 1 1 9.5rem; max-width: 15rem; }
@@ -929,22 +932,22 @@ h2, h3, .aba, .kpi .val, .porta-caixa h2 { font-family: var(--fonte-marca, inher
 .cart-chip.velhas b { color: var(--alerta-t); }
 .cart-idade { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-left: 4px; }
 .cart-idade-rot { font-size: 12.5px; color: var(--fraco); }
-/* no celular, cada OS da lista vira um cartão: OS, frota e situação em cima, o serviço, e o resto em três colunas */
+/* no celular, cada OS da lista vira um cartão: OS, frota e situação em cima, o serviço, e embaixo o resto, cada coluna
+   com o rótulo ao lado do valor, uma atrás da outra (29/12/2026: eram três colunas com o rótulo em cima, e cada OS tinha
+   o dobro da altura — no celular, a lista ficava com mais de 14 mil pixels) */
 @media (max-width: 640px) {
   .tab.tab-os { max-height: none; overflow: visible; }
   table.lista-os thead { display: none; }
   table.lista-os, table.lista-os tbody { display: block; width: 100%; }
-  table.lista-os tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 10px; padding: 11px 12px; border-bottom: 1px solid var(--linha); }
-  table.lista-os td { display: block; padding: 0; border: 0; min-width: 0; white-space: normal; position: static; }
-  table.lista-os td[data-k="os"] { grid-column: 1; grid-row: 1; align-self: center; }
-  table.lista-os td[data-k="frota"] { grid-column: 2; grid-row: 1; align-self: center; }
-  table.lista-os td[data-k="sit"] { grid-column: 3; grid-row: 1; justify-self: end; }
-  table.lista-os td[data-k="servico"] { grid-column: 1 / -1; grid-row: 2; min-width: 0; }
-  /* (02/12/2026) o caminho da data (06/10 → 13/11 → 18/11) com duas colunas do cartão: numa só, o rótulo partia ao meio */
-  table.lista-os td[data-k="reprog"] { grid-column: span 2; }
+  table.lista-os tr { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 14px; padding: 10px 12px; border-bottom: 1px solid var(--linha); }
+  table.lista-os td { display: block; padding: 0; border: 0; min-width: 0; white-space: normal; position: static; order: 5; }
+  table.lista-os td[data-k="os"] { order: 1; }
+  table.lista-os td[data-k="frota"] { order: 2; }
+  table.lista-os td[data-k="sit"] { order: 3; margin-left: auto; }
+  table.lista-os td[data-k="servico"] { order: 4; flex: 1 1 100%; margin-bottom: 2px; }
   table.lista-os td:not([data-k="os"]):not([data-k="frota"]):not([data-k="sit"]):not([data-k="servico"]) { font-size: 12.5px; text-align: left; }
   table.lista-os td:not([data-k="os"]):not([data-k="frota"]):not([data-k="sit"]):not([data-k="servico"])::before {
-    content: attr(data-rot); display: block; font-size: 11.5px; font-weight: 650; color: var(--muito-fraco); }
+    content: attr(data-rot); margin-right: 5px; font-size: 12px; font-weight: 600; color: var(--muito-fraco); }
   .cart-chip { min-height: 40px; }
 }
 
@@ -1077,6 +1080,40 @@ h2, h3, .aba, .kpi .val, .porta-caixa h2 { font-family: var(--fonte-marca, inher
 @media (pointer: coarse) { .os-cab .botao { height: var(--alt-toque, 40px); } }
 .os-cab .botao.prim { box-shadow: 0 1px 2px rgba(19, 22, 78, .25), 0 4px 12px rgba(19, 22, 78, .14); }
 :host([data-tema="escuro"]) .os-cab .botao.prim { box-shadow: none; }
+
+/* ── o celular (29/12/2026, pedido do Mateus: "celular tem que ser mais fácil e mais simples; no PC, todas as
+   informações") — até 640 px, a mesma conta do CEL do js/os/painel.js. No alto, só de quando são os dados (a versão e o
+   que veio ficam no computador e na Auditoria) e os três botões numa linha, com o nome curto e o mesmo peso (atualizar
+   com o Protheus é coisa do computador: no celular ele não é o azul). Nas abas, os cartões da CEL_FECHA fechados no
+   título: o .cel-bt cobre a linha do título e abre ou fecha; fechado, o resto do cartão fica montado, sem altura e
+   invisível, como o "Mais análises" (os gráficos ficam com a largura certa). No tablet e no computador, nada disso. ── */
+@media (max-width: 640px) {
+  .os-cab { gap: 10px; }
+  .os-cab .sub-versao, .os-cab .sub-resto { display: none; }
+  .os-cab .acoes { flex-wrap: nowrap; width: 100%; }
+  .os-cab .botao { flex: 1 1 0; min-width: 0; justify-content: center; padding: 0 10px; }
+  .bt-longo { display: none; }
+  .os-cab .botao.prim { background: var(--papel); border-color: var(--borda); color: var(--texto); box-shadow: none; }
+  :host([data-tema="claro"]) .os-cab .botao.prim { background-color: var(--papel2); border-color: transparent; }
+
+  .cartao.cel-recolhe { position: relative; }
+  .cartao.cel-recolhe > .cab h2 { padding-right: 30px; }
+  .cel-bt { position: absolute; inset: 0 0 auto 0; z-index: 1; height: 42px; margin: 0; padding: 0; border: 0; border-radius: 14px 14px 0 0;
+    background: transparent; color: var(--fraco); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  /* a seta: para cima com o cartão aberto, para baixo fechado */
+  .cel-bt::after { content: ""; position: absolute; top: 20px; right: 19px; width: 7px; height: 7px; border: solid currentColor; border-width: 0 2px 2px 0;
+    transform: rotate(-135deg); }
+  .cel-bt:focus-visible { outline: 2px solid var(--marca); outline-offset: -2px; }
+  .cartao.cel-fechado { gap: 0; }
+  .cartao.cel-fechado > .cel-bt { height: 100%; border-radius: 14px; }
+  .cartao.cel-fechado > .cel-bt::after { top: 18px; transform: rotate(45deg); }
+  .cartao.cel-fechado > .cab { gap: 0; }
+  .cartao.cel-fechado > .cab h2 { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .cartao.cel-fechado > :not(.cab):not(.cel-bt), .cartao.cel-fechado > .cab > :not(:first-child), .cartao.cel-fechado > .cab > :first-child > :not(h2) {
+    height: 0; min-height: 0; margin-block: 0; padding-block: 0; border-block-width: 0; overflow: hidden; visibility: hidden; }
+  /* a tabela não encolhe com a altura 0 (a da Conferência do backlog ficava com 250 px em branco); dentro dela não há gráfico */
+  .cartao.cel-fechado > table { display: none; }
+}
 
 /* ── as abas: o traço da escolhida corre de um lado para o outro ── */
 .abas .aba { position: relative; }

@@ -3633,8 +3633,9 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
     return { larga: document.documentElement.scrollWidth <= innerWidth, cartao: getComputedStyle(tr).display, cab: getComputedStyle(s.querySelector("#c-carteira thead")).display,
       mesmaLinha: Math.abs(r("os") - r("frota")) <= 4 && Math.abs(r("os") - r("sit")) <= 8 };
   });
+  // (29/12/2026, a etapa 6) o cartão é uma linha que quebra (o rótulo ao lado do valor), não mais três colunas
   ok("no celular, cada OS da Carteira é um cartão (OS e frota na mesma linha), sem rolar para o lado",
-    noCel.larga && noCel.cartao === "grid" && noCel.cab === "none" && noCel.mesmaLinha, JSON.stringify(noCel));
+    noCel.larga && noCel.cartao === "flex" && noCel.cab === "none" && noCel.mesmaLinha, JSON.stringify(noCel));
   // (01/12/2026) o "Colunas" no celular: a lista abre colada à direita do botão, e com o botão à esquerda ela saía 170 px
   // da tela pela esquerda
   await cel.locator(".os-host >> css=#carteira summary:has-text('Colunas')").first().tap();
@@ -3643,7 +3644,55 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
     return { esq: Math.round(b.left), dir: Math.round(b.right), tela: innerWidth, aberta: l.closest("details").open }; });
   ok("no celular, a lista do Colunas abre inteira dentro da tela", colsCel.aberta && colsCel.esq >= 0 && colsCel.dir <= colsCel.tela, JSON.stringify(colsCel));
   await cel.locator(".os-host >> css=#carteira summary:has-text('Colunas')").first().tap();
+  // (29/12/2026, a etapa 6, pedido do Mateus: "celular tem que ser mais fácil e mais simples; no PC, todas as
+  // informações") no celular, o alto só com de quando são os dados e os três botões numa linha; na Programação, os
+  // números e o gráfico semanal à vista, e os cartões de detalhe fechados no título — um toque abre, outro fecha
+  const alto = await cel.evaluate(() => {
+    const s = document.querySelector(".os-host").shadowRoot, vis = (e) => !!e && getComputedStyle(e).display !== "none";
+    const bts = [...s.querySelectorAll(".os-cab .acoes .botao")].filter((b) => !b.hidden && b.getClientRects().length);
+    return { resto: vis(s.querySelector(".sub-resto")), versao: vis(s.querySelector(".sub-versao")), base: vis(s.querySelector(".sub-base")),
+      linha: new Set(bts.map((b) => Math.round(b.getBoundingClientRect().top))).size, nomes: bts.map((b) => b.innerText.trim()), n: bts.length };
+  });
+  ok("no celular, o alto do painel: só de quando são os dados, e os botões numa linha com o nome curto",
+    !alto.resto && !alto.versao && alto.base && alto.n >= 2 && alto.linha === 1 && alto.nomes.includes("Resumo") && alto.nomes.includes("Atualizar"), JSON.stringify(alto));
+  await cel.evaluate(() => { location.hash = "#/os?aba=programacao"; });
+  await cel.waitForSelector(".os-host >> css=#pg-topo", { timeout: 15000 });
+  await cel.waitForTimeout(600);
+  const cartoesCel = () => cel.evaluate(() => {
+    const s = document.querySelector(".os-host").shadowRoot, alt = (id) => { const c = s.querySelector("#" + id); return c ? Math.round(c.getBoundingClientRect().height) : -1; };
+    const fechados = [...s.querySelectorAll("#programacao .cartao.cel-fechado")].map((c) => c.id);
+    const bt = s.querySelector("#pg-exec > .cel-bt");
+    return { fechados, topo: alt("pg-topo"), seq: alt("pg-seq"), exec: alt("pg-exec"), exp: bt && bt.getAttribute("aria-expanded"), nome: bt && bt.getAttribute("aria-label"),
+      larga: document.scrollingElement.scrollWidth <= innerWidth };
+  });
+  const c0 = await cartoesCel();
+  ok("no celular, a Programação abre com os números e o gráfico à vista, e o detalhe fechado no título (uma linha que dá para tocar)",
+    ["pg-exec", "pg-prox", "pg-aprog", "pg-reprog"].every((k) => c0.fechados.includes(k)) && !c0.fechados.includes("pg-topo") && !c0.fechados.includes("pg-seq") &&
+    c0.exec >= 40 && c0.exec < 70 && c0.topo > 200 && c0.exp === "false" && /^Por executante/.test(c0.nome || "") && c0.larga, JSON.stringify(c0));
+  await cel.locator(".os-host >> css=#pg-exec > .cel-bt").tap();
+  await cel.waitForTimeout(400);
+  const c1 = await cartoesCel();
+  await cel.locator(".os-host >> css=#pg-exec > .cel-bt").tap();
+  await cel.waitForTimeout(400);
+  const c2 = await cartoesCel();
+  ok("e um toque abre o cartão inteiro; outro toque fecha de novo",
+    !c1.fechados.includes("pg-exec") && c1.exp === "true" && c1.exec > 100 && c2.fechados.includes("pg-exec") && c2.exp === "false" && c2.exec < 70,
+    JSON.stringify({ aberto: c1.exec, fechado: c2.exec }));
   await cel.context().close();
+  // no computador, nada disso: o alto e os cartões como antes
+  const pcCel = await (await nav.newContext({ viewport: { width: 1280, height: 860 } })).newPage();
+  vigiarCSP(pcCel);
+  await pcCel.goto(site.endereco, { waitUntil: "networkidle" });
+  await entrarComo(pcCel, "Mateus");
+  await pcCel.evaluate(() => { location.hash = "#/os?aba=programacao"; });
+  await pcCel.waitForSelector(".os-host >> css=#pg-topo", { timeout: 15000 });
+  await pcCel.waitForTimeout(600);
+  const noPC = await pcCel.evaluate(() => { const s = document.querySelector(".os-host").shadowRoot;
+    return { bts: s.querySelectorAll(".cel-bt").length, fechados: s.querySelectorAll(".cel-fechado").length, resto: getComputedStyle(s.querySelector(".sub-resto")).display,
+      atualizar: (s.querySelector("#os-atualizar") || {}).innerText }; });
+  ok("no computador, nenhum cartão fechado, o alto inteiro e o nome inteiro dos botões",
+    noPC.bts === 0 && noPC.fechados === 0 && noPC.resto !== "none" && /Atualizar com o Protheus/.test(noPC.atualizar || ""), JSON.stringify(noPC));
+  await pcCel.context().close();
 }
 
 // ── as tratativas de OS (26/11/2026, pedido do Mateus) ───────────────────────
