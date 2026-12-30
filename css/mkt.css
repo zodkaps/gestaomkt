@@ -40,15 +40,19 @@
   /* situação: as quatro de estado saem da paleta de status, que é fixa e
      nunca vira cor de série. As demais são tinta, porque "na carteira" e
      "programada" não são problema — são só onde a coisa está. */
-  --ok: #0ca30c;          --ok-fundo: #0f2a10;
-  --ok-tarde: #ec835a;    --ok-tarde-fundo: #30201a;
-  --vencida: #d03b3b;     --vencida-fundo: #331517;
+  /* (30/12/2026, a etapa 12) no texto, o verde, o vermelho e o azul passam de 4,5:1 em toda superfície (o vermelho
+     era #d03b3b, 2,9 no --papel3; o verde, #0ca30c, 4,2; o azul, #3987e5, 3,9), na mesma cor, mais claros; o laranja do
+     atraso, só ponto, foi um pouco para o âmbar, longe do vermelho novo. O ponto (--dot) passa de 3:1. O -cheia é o fundo
+     que leva texto branco (o verde e o vermelho mais claros com o branco não passariam) */
+  --ok: #0dad0d;          --ok-fundo: #0f2a10;     --ok-cheia: #0a860a;
+  --ok-tarde: #f08842;    --ok-tarde-fundo: #30201a;
+  --vencida: #e67070;     --vencida-fundo: #331517; --vencida-cheia: #d03b3b;
   --hoje: #fab219;        --hoje-fundo: #33280d;
-  --andando: #3987e5;     --andando-fundo: #16263a;
+  --andando: #5195e8;     --andando-fundo: #16263a;
   --programada: #c3c2b7;  --programada-fundo: #262624;
-  --carteira: #898781;    --carteira-fundo: #222220;
-  --cancelada: #898781;   --cancelada-fundo: #1f1f1d;
-  --p1: #d03b3b;          --p1-fundo: #331517;
+  --carteira: #95938d;    --carteira-fundo: #222220;
+  --cancelada: #95938d;   --cancelada-fundo: #1f1f1d;
+  --p1: var(--vencida);   --p1-fundo: var(--vencida-fundo);
 
   /* séries dos gráficos, em ordem fixa — nunca cicladas — e o cinza de
      contexto (o que não é o assunto do gráfico) */
@@ -124,9 +128,9 @@
   --marca-cheia: var(--marca);
   --marca-clara: #E9EAF3;
   /* situação (o ponto colorido; como texto, o verde, o âmbar, o vermelho e o azul passam de 4,5:1) */
-  --ok: #137333;          --ok-fundo: #e5f4ea;
-  --ok-tarde: #ec835a;    --ok-tarde-fundo: #fcece5;
-  --vencida: #D10028;     --vencida-fundo: #fdecee;
+  --ok: #137333;          --ok-fundo: #e5f4ea;     --ok-cheia: var(--ok);
+  --ok-tarde: #d45f11;    --ok-tarde-fundo: #fcece5;   /* (30/12/2026) era #ec835a: o ponto ficava em 2,3:1 */
+  --vencida: #D10028;     --vencida-fundo: #fdecee; --vencida-cheia: var(--vencida);
   --hoje: #8a5d00;        --hoje-fundo: #fcf1d9;
   --andando: #1d4ed8;     --andando-fundo: #e8effc;
   --programada: #5f6b77;  --programada-fundo: #eceff3;
@@ -658,7 +662,7 @@ html.travado { overflow: hidden; }
   padding: 9px 15px; border-radius: 6px; font-size: 13px;
   box-shadow: var(--sombra); transition: opacity .4s, transform .4s;
 }
-.aviso.ruim { background: var(--vencida); border-color: var(--vencida); color: #fff; }
+.aviso.ruim { background: var(--vencida-cheia); border-color: var(--vencida-cheia); color: #fff; }
 .aviso.saindo { opacity: 0; transform: translateY(8px); }
 
 /* ── registro ──────────────────────────────────────────────────────────── */
@@ -1905,7 +1909,7 @@ input.busca:focus { background-color: var(--papel); }
 .tr-card.alerta { background: var(--vencida-fundo); border-color: var(--linha); }
 .tr-card.alerta .tr-cab h2 { color: var(--vencida); }
 .tr-card.alerta .tr-cab h2::before { content: "!"; display: inline-grid; place-items: center; width: 22px; height: 22px;
-  border-radius: 7px; background: var(--vencida); color: #fff; font-size: 13px; font-weight: 800; margin-right: 8px; }
+  border-radius: 7px; background: var(--vencida-cheia); color: #fff; font-size: 13px; font-weight: 800; margin-right: 8px; }
 .tr-card.alerta .ag-item { border-top-color: rgba(180, 35, 24, .12); }
 .tr-card.aprovar { border-left: 3px solid var(--ev-roxo); }
 
@@ -1964,7 +1968,7 @@ input.busca:focus { background-color: var(--papel); }
 .seq-lin + .seq-lin::before { content: ""; position: absolute; left: 12px; top: -8px; height: 14px; width: 2px; background: var(--borda); }
 .seq-n { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 800;
   background: var(--papel); border: 2px solid var(--borda); color: var(--fraco); position: relative; z-index: 1; }
-.seq-lin.feita .seq-n { background: var(--ok); border-color: var(--ok); color: #fff; }
+.seq-lin.feita .seq-n { background: var(--ok-cheia); border-color: var(--ok-cheia); color: #fff; }
 .seq-lin.da-vez .seq-n { border-color: var(--marca); color: var(--marca); }
 .seq-lin.esta { cursor: default; }
 .seq-lin.esta .seq-oque { font-weight: 750; }
@@ -2058,7 +2062,7 @@ input.busca:focus { background-color: var(--papel); }
   font-size: 10.5px; font-weight: 800; background: var(--papel); border: 2px solid var(--borda); color: var(--muito-fraco); flex: none; }
 .trilha i + i { margin-left: 6px; position: relative; }
 .trilha i + i::before { content: ""; position: absolute; right: 100%; top: 50%; width: 6px; height: 2px; margin-top: -1px; background: var(--borda); }
-.trilha i.feito { background: var(--ok); border-color: var(--ok); color: #fff; }
+.trilha i.feito { background: var(--ok-cheia); border-color: var(--ok-cheia); color: #fff; }
 .trilha i.feito + i::before { background: var(--ok); }
 .trilha i.agora { border-color: var(--marca); color: var(--marca); box-shadow: 0 0 0 3px var(--marca-clara); }
 .trilha i.agora.alerta { border-color: var(--vencida); color: var(--vencida); box-shadow: 0 0 0 3px var(--vencida-fundo); }
@@ -2075,7 +2079,7 @@ input.busca:focus { background-color: var(--papel); }
 .passo-a-passo .pp-txt b { font-size: 13px; }
 .passo-a-passo .pp-txt small { font-size: 12px; color: var(--fraco); font-variant-numeric: tabular-nums; }
 .passo-a-passo .pp-quem { font-size: 10.5px; color: var(--muito-fraco); text-transform: uppercase; letter-spacing: .05em; }
-.passo-a-passo li.feito .pp-n { background: var(--ok); border-color: var(--ok); color: #fff; }
+.passo-a-passo li.feito .pp-n { background: var(--ok-cheia); border-color: var(--ok-cheia); color: #fff; }
 .passo-a-passo li.agora .pp-n { border-color: var(--marca); color: var(--marca); box-shadow: 0 0 0 3px var(--marca-clara); }
 .passo-a-passo li.agora.alerta .pp-n { border-color: var(--vencida); color: var(--vencida); box-shadow: 0 0 0 3px var(--vencida-fundo); }
 .passo-a-passo li.agora .pp-txt small { color: var(--marca); font-weight: 700; }
