@@ -257,6 +257,10 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .
   font-variant-numeric: tabular-nums;
 }
 #menu a.ativo .cont { color: var(--texto); }
+/* (30/12/2026, a etapa 9) os atalhos das abas do painel de OS, embaixo da OS Makro: sem ícone, com o texto alinhado ao
+   dela (16 de margem + 17 do ícone + 10 de vão). No celular e no menu recolhido não aparecem (o app.js nem os põe). */
+#menu a.sub { padding-left: 43px; font-size: 13px; }
+@media (max-width: 860px) { #menu a.sub { display: none; } }
 #menu .pe { border-top: 1px solid var(--linha); padding: 9px 12px; flex: 0 0 auto; }
 
 .chip-pessoa {
@@ -1802,6 +1806,7 @@ details.evento.importacao > .itens .evento:last-child { border-bottom: 0; }
   :root[data-tema="claro"] #menu .marca small { color: var(--navy-fraco); }
   :root[data-tema="claro"] #menu .grupo { color: var(--navy-fraco); }
   :root[data-tema="claro"] #menu a { color: var(--navy-txt); border-left: 0; margin: 2px 10px; border-radius: 10px; padding: 9px 12px; }
+  :root[data-tema="claro"] #menu a.sub { padding-left: 39px; }
   :root[data-tema="claro"] #menu a:hover { background: rgba(255, 255, 255, .07); color: #fff; }
   :root[data-tema="claro"] #menu a.ativo { background: var(--marca); color: #fff; }
   :root[data-tema="claro"] #menu a .cont { background: rgba(255, 255, 255, .12); color: #fff; }

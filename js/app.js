@@ -16,7 +16,16 @@ import { icone } from "./icones.js";
 // aparecem com `?oficina=1` no endereço. A carteira deixou de ser tela: na
 // planilha ela é uma situação, e aqui é um recorte da Programação.
 const TELAS = [
-  { id: "operacao", icone: "pessoa", nome: "Para você", grupo: "Operação", papeis: ["operacao"],
+  // O painel de OS do Protheus (09/11/2026): uma tela do site, no menu só de quem o banco libera (a marca
+  // os_makro em pessoas, sql/04_painel_os.sql). Quem abrir o endereço sem a marca vê o aviso da própria tela.
+  // (19/11/2026) a consulta vê só esta tela. (30/12/2026, a etapa 9) No alto do menu, com os atalhos da Carteira e da
+  // Programação (`ATALHOS_OS`), e na barra do celular — menos na da operação, que tem quatro telas do dia dela, e na da
+  // oficina (`?oficina=1`), que fica como era.
+  { id: "os", icone: "barras", nome: "OS Makro", grupo: "Ordens de serviço", papeis: ["pcm", "operacao", "consulta"], soComAcesso: true,
+    celular: papel => papel !== "operacao" && !OFICINA,
+    carregar: () => import("./tela/os.js") },
+  // (30/12/2026) na barra do celular também: com a OS Makro, a operação tinha seis telas e o Para você ia para o Mais
+  { id: "operacao", icone: "pessoa", nome: "Para você", grupo: "Operação", papeis: ["operacao"], celular: true,
     carregar: () => import("./tela/operacao.js"),
     contar: () => contagemOperacao() },
   { id: "avaliacao", icone: "medidor", nome: "Avaliação", grupo: "Operação", papeis: ["pcm", "operacao"], celular: !OFICINA,
@@ -55,11 +64,6 @@ const TELAS = [
   // PCM trata as irregularidades. No menu só de quem o banco libera (ve_inspecoes(): o PCM e o inspetor).
   { id: "inspecoes", icone: "prancheta", nome: "Inspeções", grupo: "Frota", papeis: ["pcm", "inspetor"], celular: true, soComInspecoes: true,
     carregar: () => import("./tela/inspecoes.js") },
-  // O painel de OS do Protheus (09/11/2026): uma tela do site, no menu só de quem o banco libera (a marca
-  // os_makro em pessoas, sql/04_painel_os.sql). Quem abrir o endereço sem a marca vê o aviso da própria tela.
-  // (19/11/2026) a consulta vê só esta tela
-  { id: "os", icone: "barras", nome: "OS Makro", grupo: "Protheus", papeis: ["pcm", "operacao", "consulta"], soComAcesso: true,
-    carregar: () => import("./tela/os.js") },
   { id: "historico", icone: "historico", nome: "Registro", grupo: "Gestão", papeis: ["pcm", "operacao"],
     carregar: () => import("./tela/historico.js") },
   { id: "importar", icone: "enviar", nome: "Importar", grupo: "Gestão", papeis: ["pcm"],
@@ -106,6 +110,15 @@ function contagemOperacao() {
 const ctx = {
   ir(id, params = "") { location.hash = "#/" + id + (params ? "?" + params : ""); },
   atualizar() { pintar(); },
+  /** A primeira tela de quem acabou de entrar (30/12/2026, a etapa 9): pergunta antes ao banco se a pessoa vê o painel
+   *  de OS — num aparelho novo a resposta guardada ainda não existe —, porque é nele que o PCM com a marca começa. */
+  async inicio() {
+    await conferirAcessoOs().catch(() => {});
+    location.hash = "#/" + inicial();
+  },
+  /** A tela trocou de aba sem trocar o endereço pelo navegador (o painel de OS usa o replaceState): o menu acende o
+   *  atalho da aba nova. */
+  marcarMenu() { pintarMenu(alvo().id); },
   /** Volta para `id` (e `params`): se foi de lá que a pessoa veio, é o voltar
    *  do navegador — sem empilhar um passo a mais; senão, vai para lá. */
   voltarPara(id, params = "") {
@@ -150,6 +163,7 @@ function pintarVoltar() {
 }
 
 let atual = null;
+let idAtual = null;                  // a tela de `atual` (a etapa 9: trocar de aba sem remontar)
 let pararDeOuvirNuvem = null;
 
 const disponivel = t => OFICINA || !t.oficina;
@@ -158,7 +172,17 @@ const telasDoPapel = () =>
 // As do menu: as do papel, menos a OS Makro e as Inspeções para quem o banco não liberou.
 const telasDoMenu = () => telasDoPapel().filter(t => (!t.soComAcesso || acessoOs) && (!t.soComInspecoes || acessoInsp));
 
-const inicial = () => telaInicial(pessoas.papel());
+const inicial = () => telaInicial(pessoas.papel(), acessoOs);
+
+// (30/12/2026, a etapa 9) As abas do painel de OS de todo dia, logo embaixo da OS Makro no menu do computador e do
+// tablet: a um clique de qualquer tela. O nome diz "de OS": a Programação da oficina (`?oficina=1`) é outra tela.
+const ATALHOS_OS = [{ aba: "carteira", nome: "Carteira de OS" }, { aba: "programacao", nome: "Programação de OS" }];
+/** A aba do painel de OS no endereço; as visões da Carteira (as não liberadas, as preventivas) contam como ela. */
+const abaOsDoEndereco = () => {
+  const a = new URLSearchParams((location.hash.split("?")[1]) || "").get("aba") || "";
+  return a === "pendentes" || a === "preventivas" ? "carteira" : a;
+};
+const naBarraDoCelular = t => typeof t.celular === "function" ? t.celular(pessoas.papel()) : !!t.celular;
 
 // Endereços antigos continuam chegando — favorito, link no WhatsApp. A carteira
 // virou um recorte da Programação, e os Números viraram Resultados.
@@ -223,8 +247,11 @@ function pintarMenu(id) {
   const todas = telasDoMenu();
   // Cinco lugares: com mais telas que isso, as do dia (`celular`) até quatro, e o Mais no quinto (16/12/2026: com
   // as Inspeções, a oficina tinha cinco do dia, e a barra passava da tela)
-  const naBarra = TELA_PEQUENA.matches && todas.length > 5 ? todas.filter(t => t.celular).slice(0, 4) : todas;
+  const naBarra = TELA_PEQUENA.matches && todas.length > 5 ? todas.filter(naBarraDoCelular).slice(0, 4) : todas;
   const resto = todas.filter(t => !naBarra.includes(t));
+  // no painel de OS, a aba aberta acende o atalho dela (e não a OS Makro)
+  const abaOs = id === "os" ? abaOsDoEndereco() : "";
+  const atalhoAceso = ATALHOS_OS.some(a => a.aba === abaOs);
   let grupoAtual = null;
   for (const t of naBarra) {
     if (t.grupo !== grupoAtual) {
@@ -233,9 +260,19 @@ function pintarMenu(id) {
     }
     let n = null;
     try { n = t.contar ? t.contar() : null; } catch (e) { n = null; }
-    nav.append(el("a", { href: "#/" + t.id, class: t.id === id ? "ativo" : "", title: menuRecolhido() ? t.nome : null },
+    const aceso = t.id === id && !(t.id === "os" && atalhoAceso);
+    nav.append(el("a", { href: "#/" + t.id, class: aceso ? "ativo" : "", title: menuRecolhido() ? t.nome : null,
+      "aria-current": aceso ? "page" : null },
       el("b", {}, icone(t.icone)), el("span", {}, t.nome),
       n ? el("span", { class: "cont" }, String(n)) : null));
+    // os atalhos só no menu do lado (no celular, a barra de baixo tem cinco lugares; com o menu recolhido, só os ícones)
+    if (t.id === "os" && !TELA_PEQUENA.matches && !menuRecolhido()) {
+      for (const a of ATALHOS_OS) {
+        const ativo = abaOs === a.aba;
+        nav.append(el("a", { href: `#/os?aba=${a.aba}`, class: "sub" + (ativo ? " ativo" : ""), "aria-current": ativo ? "page" : null },
+          el("span", {}, a.nome)));
+      }
+    }
   }
   if (resto.length) {
     nav.append(el("a", { href: "#", class: resto.some(t => t.id === id) ? "ativo" : "",
@@ -359,6 +396,19 @@ function pintarPessoa() {
 // chega ao fim.
 let geracaoTela = 0;
 
+/** O endereço mudou (30/12/2026, a etapa 9). Se continua na mesma tela e ela sabe mudar por dentro (`mudarEndereco`:
+ *  o painel de OS troca de aba), não remonta — os atalhos do menu levam à Carteira e à Programação sem baixar o painel
+ *  de novo. Senão, a tela inteira, como sempre. */
+function aoMudarEndereco() {
+  const { id, params, trocou } = alvo();
+  if (!trocou && !siteNovo && atual && idAtual === id && typeof atual.mudarEndereco === "function") {
+    let feito = false;
+    try { feito = atual.mudarEndereco(params) === true; } catch (e) { feito = false; }
+    if (feito) { pintarMenu(id); pintarVoltar(); return; }
+  }
+  pintar();
+}
+
 async function pintar() {
   const minha = ++geracaoTela;
   // A versão nova do site entrou com esta página aberta: a troca de tela
@@ -385,6 +435,7 @@ async function pintar() {
   const raiz = $("#tela");
   if (atual && atual.desmontar) { try { atual.desmontar(); } catch (e) { /* segue */ } }
   atual = null;
+  idAtual = null;
   limpar(raiz);
   try {
     const mod = await tela.carregar();
@@ -396,6 +447,7 @@ async function pintar() {
       return;
     }
     atual = montado;
+    idAtual = id;
   } catch (e) {
     console.error(e);
     if (minha !== geracaoTela) return;
@@ -728,7 +780,7 @@ async function comecar() {
   $("#topo").prepend(el("button", { id: "bvoltar", class: "discreto voltar", hidden: true,
     onclick: () => { if (caminho.length) history.back(); } }, "‹ Voltar"));
   window.addEventListener("hashchange", anotarCaminho);
-  window.addEventListener("hashchange", pintar);
+  window.addEventListener("hashchange", aoMudarEndereco);
   // O botão direito: as ações do item onde o mouse está, ou o básico da tela.
   import("./tela/contexto.js").then(m => m.ligar(ctx, {
     podeVoltar: () => caminho.length > 0,

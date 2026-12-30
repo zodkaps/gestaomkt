@@ -5388,5 +5388,5 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     redim = setTimeout(desenhar, 150);
   });
   desenhar();
-  return { parar: () => { fim.abort(); clearTimeout(redim); clearTimeout(espera); esconderDica(); if (sairTrat) sairTrat(); barraMarcadas.remove(); travarPagina(false); } };
+  return { irPara: (aba) => irPara(aba), parar: () => { fim.abort(); clearTimeout(redim); clearTimeout(espera); esconderDica(); if (sairTrat) sairTrat(); barraMarcadas.remove(); travarPagina(false); } };
 }

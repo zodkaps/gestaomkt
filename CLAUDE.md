@@ -10,6 +10,10 @@ o código e os dados ficam: `?oficina=1` no endereço as traz de volta
 (`js/foco.js`). A rotina abaixo continua valendo — a carteira está na fita.
 Nessas telas, andar de semana é pelo calendário (`M.somarSemanas`, 29/12/2026):
 2026 tem 53 semanas ISO, e a conta de 52 por ano trocava a 53 pela 1 de 2027.
+Desde 30/12/2026 (a etapa 9), o PCM que vê o painel começa no OS Makro, e o menu
+abre pelo grupo Ordens de serviço, com os atalhos *Carteira de OS* e
+*Programação de OS* (`ATALHOS_OS` em `js/app.js`), que trocam a aba sem remontar
+a tela (`mudarEndereco`). Tela nova que muda por dentro com o endereço faz igual.
 
 As **inspeções do mês** (07/12/2026, pedido do Mateus) moram no plano de
 preventivas com a marca `inspecao: true`, à parte: a aba Preventivas tem a troca

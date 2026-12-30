@@ -2265,14 +2265,33 @@ ok("um clique aprova: Concluída com atraso, concluída pelo Pedro, aprovada pel
   const nomesMenu = () => av.evaluate(() => [...document.querySelectorAll("#menu nav a span:not(.cont)")].map(s => s.textContent.trim()));
   const menuAv = { hash: await av.evaluate(() => location.hash), nomes: await nomesMenu() };
   const OFICINA = ["Painel", "Hoje", "Programação", "Semana", "Resultados", "Frota"];
-  ok("sem a oficina, o PCM entra na Avaliação e o menu não tem as telas da oficina",
-    menuAv.hash.startsWith("#/avaliacao") && menuAv.nomes.includes("Avaliação") && menuAv.nomes.includes("Preventivas") &&
-    menuAv.nomes.includes("Movimentação") && !menuAv.nomes.some(n => OFICINA.includes(n)), JSON.stringify(menuAv));
+  // (30/12/2026, a etapa 9) o PCM que vê o painel de OS (o Mateus) entra nele, e o menu começa pelas OS
+  ok("sem a oficina, o PCM que vê o painel de OS entra nele; o menu começa pelas OS (com a Carteira e a Programação) e não tem as telas da oficina",
+    menuAv.hash.startsWith("#/os") && menuAv.nomes.slice(0, 3).join() === "OS Makro,Carteira de OS,Programação de OS" && menuAv.nomes.includes("Avaliação") &&
+    menuAv.nomes.includes("Preventivas") && menuAv.nomes.includes("Movimentação") && !menuAv.nomes.some(n => OFICINA.includes(n)), JSON.stringify(menuAv));
   await av.evaluate(() => { location.hash = "#/programacao"; });
   await av.waitForTimeout(600);
   const naTela = await av.evaluate(() => ({ h1: (document.querySelector("#tela h1") || {}).textContent || "", hash: location.hash }));
-  ok("e o endereço antigo da Programação abre a Avaliação, e o endereço diz qual",
-    naTela.h1 === "Avaliação da operação" && naTela.hash === "#/avaliacao", JSON.stringify(naTela));
+  ok("e o endereço antigo da Programação abre a tela de começo dele (a OS Makro), e o endereço diz qual",
+    naTela.h1 === "OS Makro" && naTela.hash === "#/os", JSON.stringify(naTela));
+  // o PCM sem o painel (o Lucas) entra na Avaliação, como antes, e o endereço antigo da Programação também vai para ela
+  const lu = await (await nav.newContext({ viewport: { width: 1280, height: 860 } })).newPage();
+  vigiarCSP(lu);
+  await lu.goto(site.endereco, { waitUntil: "networkidle" });
+  await entrarComo(lu, "Lucas");
+  await lu.waitForTimeout(600);
+  const menuLu = { hash: await lu.evaluate(() => location.hash),
+    nomes: await lu.evaluate(() => [...document.querySelectorAll("#menu nav a span:not(.cont)")].map(s => s.textContent.trim())) };
+  await lu.evaluate(() => { location.hash = "#/programacao"; });
+  await lu.waitForTimeout(600);
+  const naTelaLu = await lu.evaluate(() => ({ h1: (document.querySelector("#tela h1") || {}).textContent || "", hash: location.hash }));
+  ok("o PCM sem o painel de OS entra na Avaliação, sem as OS no menu, e o endereço antigo da Programação abre a Avaliação",
+    menuLu.hash.startsWith("#/avaliacao") && !menuLu.nomes.includes("OS Makro") && !menuLu.nomes.includes("Carteira de OS") &&
+    naTelaLu.h1 === "Avaliação da operação" && naTelaLu.hash === "#/avaliacao", JSON.stringify({ menuLu, naTelaLu }));
+  await lu.context().close();
+  await av.evaluate(() => { location.hash = "#/avaliacao"; });
+  await av.waitForSelector(".av-abas", { timeout: 15000 });
+  await av.waitForTimeout(400);
 
   const FAV = "F-AVAL-" + Date.now().toString(36);
   const ids = await av.evaluate(async frota => {
@@ -2906,7 +2925,9 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
     await vi.waitForSelector("#kpis .kpi", { timeout: 15000 }).catch(() => {});
     await vi.waitForTimeout(600);
     const menuV = await vi.$$eval("#menu nav a > span:not(.cont)", (l) => l.map((x) => x.textContent));
-    ok("a consulta entra direto no painel de OS, e o menu só tem ele", vi.url().includes("#/os") && menuV.join("|") === "OS Makro", vi.url() + " · " + menuV.join("|"));
+    // (30/12/2026, a etapa 9) com os atalhos da Carteira e da Programação dele
+    ok("a consulta entra direto no painel de OS, e o menu só tem ele (com os atalhos da Carteira e da Programação)", vi.url().includes("#/os") &&
+      menuV.join("|") === "OS Makro|Carteira de OS|Programação de OS", vi.url() + " · " + menuV.join("|"));
     ok("e vê o painel, sem o Atualizar com o Protheus e sem a busca da oficina", (await vi.$$("#kpis .kpi")).length > 0 && await vi.isHidden("#os-atualizar") &&
       await vi.isHidden("#bbuscar"));
     await vi.goto(site.endereco + "#/movimentacoes", { waitUntil: "networkidle" });
@@ -4126,6 +4147,55 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   const g2 = await largGraf();
   ok("no painel de OS, recolher o menu redesenha os gráficos na largura nova (e abrir volta)", g1 > g0 + 100 && Math.abs(g2 - g0) <= 2, `${g0} → ${g1} → ${g2}`);
   await pm.context().close();
+}
+
+// ── o site abre na OS (30/12/2026, a etapa 9) ─────────────────────────────────
+// Quem vê o painel começa nele; no menu, a OS Makro no alto com os atalhos da Carteira e da Programação, que trocam a
+// aba sem baixar o painel de novo e acendem com a aba aberta; no celular, a OS Makro na barra de baixo.
+{
+  const po = await (await nav.newContext({ viewport: { width: 1280, height: 860 } })).newPage();
+  vigiarCSP(po);
+  po.on("pageerror", e => console.log("  [erro na página]", e.message));
+  await po.goto(site.endereco, { waitUntil: "networkidle" });
+  await entrarComo(po, "Mateus");
+  await po.waitForSelector(".os-host", { timeout: 30000 });
+  await po.waitForSelector("#n-carteira", { timeout: 30000 });
+  await po.waitForTimeout(500);
+  const menuOs = () => po.evaluate(() => ({ hash: location.hash,
+    aceso: [...document.querySelectorAll("#menu nav a.ativo")].map(a => a.textContent.trim()).join("|"),
+    atual: [...document.querySelectorAll("#menu nav a[aria-current=page]")].map(a => a.textContent.trim()).join("|"),
+    aba: document.querySelector(".os-host").shadowRoot.querySelector(".abas .aba[aria-selected=true]")?.dataset.aba || "",
+    mesmo: document.querySelector(".os-host") === window.__hostOs }));
+  await po.evaluate(() => { window.__hostOs = document.querySelector(".os-host"); });
+  const comeco = await menuOs();
+  ok("quem vê o painel começa nele, com a OS Makro acesa no menu", comeco.hash.startsWith("#/os") && comeco.aceso === "OS Makro" && comeco.atual === "OS Makro" && comeco.aba === "geral", JSON.stringify(comeco));
+  await po.click('#menu a.sub[href="#/os?aba=carteira"]');
+  await po.waitForTimeout(700);
+  const naCart = await menuOs();
+  ok("o atalho Carteira de OS do menu abre a aba no mesmo painel (sem baixar de novo) e acende no menu",
+    naCart.mesmo && naCart.aba === "carteira" && naCart.aceso === "Carteira de OS" && naCart.atual === "Carteira de OS" && naCart.hash === "#/os?aba=carteira", JSON.stringify(naCart));
+  await irAba(po, "programacao");
+  await po.waitForTimeout(600);
+  const naProg = await menuOs();
+  ok("a aba Programação aberta pelo painel acende o atalho Programação de OS", naProg.mesmo && naProg.aba === "programacao" && naProg.aceso === "Programação de OS" && naProg.hash === "#/os?aba=programacao", JSON.stringify(naProg));
+  await po.click('#menu nav a[href="#/os"]');
+  await po.waitForTimeout(700);
+  const deVolta = await menuOs();
+  ok("e a OS Makro do menu volta à Visão geral, no mesmo painel", deVolta.mesmo && deVolta.aba === "geral" && deVolta.aceso === "OS Makro", JSON.stringify(deVolta));
+  await po.goBack();
+  await po.waitForTimeout(700);
+  const voltou = await menuOs();
+  ok("e o voltar do navegador volta à aba de antes, ainda no mesmo painel", voltou.mesmo && voltou.aba === "programacao" && voltou.aceso === "Programação de OS", JSON.stringify(voltou));
+  await po.context().close();
+  // no celular, a OS Makro na barra de baixo (antes ficava no Mais), sem os atalhos
+  const pc = await (await nav.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })).newPage();
+  vigiarCSP(pc);
+  await pc.goto(site.endereco, { waitUntil: "networkidle" });
+  await entrarComo(pc, "Mateus");
+  await pc.waitForTimeout(800);
+  const barra = await pc.evaluate(() => [...document.querySelectorAll("#menu nav a")].filter(a => a.offsetWidth > 0).map(a => (a.querySelector("span:not(.cont)") || a).textContent.trim()));
+  ok("no celular, a OS Makro é a primeira da barra de baixo, sem os atalhos", barra.join("|") === "OS Makro|Avaliação|Preventivas|Movimentação|Mais", barra.join("|"));
+  await pc.context().close();
 }
 
 // ── as reprogramações (02/12/2026, pedido do Mateus) ─────────────────────────

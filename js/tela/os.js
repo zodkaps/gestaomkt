@@ -167,7 +167,9 @@ export async function montar(raiz, ctx, params = new URLSearchParams()) {
     if (avisoDepois && !aviso) { aviso = avisoDepois; avisoDepois = ""; }
     $("#os-porta").hidden = true;
     for (const s of [".os-cab", ".abas", ".barra", ".pg"]) $(s).hidden = false;
-    painel = iniciarPainel(aviso ? { ...D, aviso } : D, { baixar, raiz: sombra, aba: params.get("aba") || "", meta, trat: tratativas(),
+    // a aba do endereço de agora: depois de atualizar com o Protheus, o painel reabre na aba em que estava (a etapa 9: o menu
+    // e as abas trocam o endereço sem remontar a tela, e o `params` é o da montagem)
+    painel = iniciarPainel(aviso ? { ...D, aviso } : D, { baixar, raiz: sombra, aba: new URLSearchParams(location.hash.split("?")[1] || "").get("aba") || params.get("aba") || "", meta, trat: tratativas(),
       // as cópias guardadas de cada atualização: a Auditoria compara duas
       fontes: fontes(podeAtualizar),
       // o relatório sai no tema claro: o site fica claro só enquanto os cartões viram imagem. (16/12/2026) E com o papel
@@ -183,8 +185,11 @@ export async function montar(raiz, ctx, params = new URLSearchParams()) {
           if (antes === undefined) delete r.dataset.tema; else r.dataset.tema = antes;
         }
       },
-      // a aba vai para o endereço sem trocar de tela (recarregar volta nela)
-      aoTrocarAba: (aba) => history.replaceState(null, "", "#/os" + (aba && aba !== "geral" ? "?aba=" + aba : "")) });
+      // a aba vai para o endereço sem trocar de tela (recarregar volta nela); o menu acende o atalho dela (a etapa 9)
+      aoTrocarAba: (aba) => {
+        history.replaceState(null, "", "#/os" + (aba && aba !== "geral" ? "?aba=" + aba : ""));
+        if (ctx && ctx.marcarMenu) ctx.marcarMenu();
+      } });
   }
 
   function abrir() {
@@ -263,6 +268,13 @@ export async function montar(raiz, ctx, params = new URLSearchParams()) {
   await estilo(sombra);
   if (vivo) abrir();
   return {
+    // (30/12/2026, a etapa 9) os atalhos do menu (a Carteira, a Programação) trocam a aba sem baixar o painel de novo;
+    // com o painel ainda abrindo, o site remonta a tela, como antes
+    mudarEndereco(p) {
+      if (!painel || !painel.irPara) return false;
+      painel.irPara(p.get("aba") || "geral");
+      return true;
+    },
     desmontar() {
       vivo = false;
       parar();

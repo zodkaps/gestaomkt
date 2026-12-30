@@ -188,11 +188,22 @@ nosso controle de Ordens de Serviço, carteiras de equipamento e programação,
 vamos melhorar a interface, o design e as animações"). Proposta: nada começa
 sem a escolha dele, uma etapa por vez, e nada sai.
 
-9. **O site abre na OS.** Quem vê o painel abre direto no OS Makro (hoje abre
-   na Avaliação); no menu, as ordens de serviço no alto, com atalhos para a
-   Carteira de OS e a Programação; no celular, o OS Makro na barra de baixo
-   (hoje fica no *Mais*, a dois toques). Avaliação, Preventivas e Movimentação
-   continuam, logo abaixo. A escolha: a tela de abertura e a barra do celular.
+9. **O site abre na OS** — feita (30/12/2026; o Mateus pediu todas as etapas
+   sem esperar a escolha de cada uma). O PCM que vê o painel (a marca
+   `os_makro`) começa no OS Makro (`telaInicial` em `js/foco.js`; ao entrar,
+   o site pergunta ao banco antes de escolher, `ctx.inicio`); o PCM sem o
+   painel continua na Avaliação, a operação no Para você, e com `?oficina=1`
+   nada muda. No menu do computador e do tablet, o grupo **Ordens de serviço**
+   vem no alto: a OS Makro e, embaixo dela, os atalhos *Carteira de OS* e
+   *Programação de OS* (`ATALHOS_OS` em `js/app.js`; o nome diz "de OS" porque
+   a Programação da oficina é outra tela). O atalho troca a aba no mesmo painel,
+   sem baixar de novo (`mudarEndereco` da tela, `aoMudarEndereco` no app), e
+   acende com a aba aberta, também quando ela é aberta pelo próprio painel
+   (`ctx.marcarMenu`). No celular, a OS Makro é a primeira da barra de baixo
+   (antes ficava no *Mais*); a Inspeções, suspensa, foi para o *Mais*. Na barra
+   da operação, o Para você entrou (com a OS Makro ela tinha seis telas, e ele
+   ia para o *Mais*) e a OS Makro fica no *Mais*, para a Movimentação continuar
+   à vista. Nada saiu do menu.
 10. **A carteira por equipamento.** A aba Frotas é hoje um gráfico com uma
     barra por frota (abertas e encerradas). Uma tabela, uma linha por frota,
     com o que serve para decidir — abertas, não liberadas, sem data, sem
@@ -2425,6 +2436,9 @@ lateral no computador e barra embaixo no celular. A barra de baixo cabe cinco
 botões: no celular ficam Hoje, Programação, Preventivas e Movimentação, e o
 **Mais** abre as outras (Semana, Resultados, Frota, Registro, Importar,
 Diagnóstico). Quem não é PCM vê só as cinco telas dele, e a barra cabe inteira.
+(30/12/2026, a etapa 9) Sem a oficina, a barra do PCM que vê o painel é OS
+Makro, Avaliação, Preventivas e Movimentação, e o menu do lado começa pelas
+Ordens de serviço, com os atalhos da Carteira e da Programação.
 
 **Rosca quando é "como o total se divide", barra quando é comparar.** A
 situação das atividades da semana, o mix de manutenção (semana e acervo lado a
