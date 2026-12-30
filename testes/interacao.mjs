@@ -3675,6 +3675,16 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
     return { esq: Math.round(b.left), dir: Math.round(b.right), tela: innerWidth, aberta: l.closest("details").open }; });
   ok("no celular, a lista do Colunas abre inteira dentro da tela", colsCel.aberta && colsCel.esq >= 0 && colsCel.dir <= colsCel.tela, JSON.stringify(colsCel));
   await cel.locator(".os-host >> css=#carteira summary:has-text('Colunas')").first().tap();
+  // (30/12/2026, a etapa 8) os números do alto da Carteira numa linha só, que anda para o lado com o dedo (a página não):
+  // eram cinco linhas de botões antes da lista
+  const faixa = await cel.evaluate(() => {
+    const s = document.querySelector(".os-host").shadowRoot, r = s.querySelector("#c-carteira .cart-resumo");
+    const tops = new Set([...r.querySelectorAll(".cart-chip")].map((b) => Math.round(b.getBoundingClientRect().top)));
+    return { linhas: tops.size, n: r.querySelectorAll(".cart-chip").length, alt: Math.round(r.getBoundingClientRect().height), anda: r.scrollWidth > r.clientWidth,
+      pagina: document.scrollingElement.scrollWidth <= innerWidth };
+  });
+  ok("no celular, os números do alto da Carteira numa linha só, que anda para o lado sem alargar a página",
+    faixa.n >= 6 && faixa.linhas === 1 && faixa.alt < 60 && faixa.pagina, JSON.stringify(faixa));
   // (29/12/2026, a etapa 6, pedido do Mateus: "celular tem que ser mais fácil e mais simples; no PC, todas as
   // informações") no celular, o alto só com de quando são os dados e os três botões numa linha; na Programação, os
   // números e o gráfico semanal à vista, e os cartões de detalhe fechados no título — um toque abre, outro fecha
@@ -3709,6 +3719,35 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   ok("e um toque abre o cartão inteiro; outro toque fecha de novo",
     !c1.fechados.includes("pg-exec") && c1.exp === "true" && c1.exec > 100 && c2.fechados.includes("pg-exec") && c2.exp === "false" && c2.exec < 70,
     JSON.stringify({ aberto: c1.exec, fechado: c2.exec }));
+  // (30/12/2026, a etapa 8) as tabelas de números no celular (o Por executante, os números de cada frota e de cada
+  // pessoa): uma linha por nome (o nome e o total), com o título das duas colunas em cima; um toque abre o resto dos
+  // números e o "Ver só …", que filtra como o clique da linha no PC. Aqui, a da Frotas (tem todas as frotas da lista).
+  await cel.evaluate(() => { location.hash = "#/os?aba=frotas"; });
+  await cel.waitForSelector(".os-host >> css=#fr-numeros > .cel-bt", { timeout: 15000 });
+  await cel.waitForTimeout(500);
+  await cel.locator(".os-host >> css=#fr-numeros > .cel-bt").tap();
+  await cel.waitForTimeout(400);
+  const linhasCel = () => cel.evaluate(() => {
+    const s = document.querySelector(".os-host").shadowRoot, c = s.querySelector("#fr-numeros"), l0 = c.querySelector(".bt-lin-cel");
+    const vis = (e) => !!e && !!e.getClientRects().length && getComputedStyle(e).display !== "none";
+    return { n: c.querySelectorAll(".bt-lin-cel").length, pc: c.querySelectorAll(".bt-lin").length, cab: [...c.querySelectorAll(".bt-cab-cel button")].map((b) => b.textContent.trim()),
+      alt0: l0 ? Math.round(l0.getBoundingClientRect().height) : 0, det: vis(l0 && l0.querySelector(".bt-det")),
+      rots: l0 ? [...l0.querySelectorAll(".bt-det .bt-n")].map((x) => x.dataset.rot) : [], filtra: l0 ? (l0.querySelector(".bt-filtra") || {}).textContent : "",
+      exp: l0 && l0.querySelector(".bt-abre").getAttribute("aria-expanded"), larga: document.scrollingElement.scrollWidth <= innerWidth };
+  });
+  const t0 = await linhasCel();
+  ok("no celular, os números de cada frota: uma linha por nome com o total, o título das duas colunas em cima e o resto fechado",
+    t0.n > 0 && t0.pc === 0 && t0.cab.length === 2 && /^Frota/.test(t0.cab[0]) && /^Carteira/.test(t0.cab[1]) && !t0.det && t0.alt0 >= 44 && t0.alt0 < 70 &&
+    t0.exp === "false" && t0.larga, JSON.stringify(t0));
+  await cel.locator(".os-host >> css=#fr-numeros .bt-abre").first().tap();
+  await cel.waitForTimeout(300);
+  const t1 = await linhasCel();
+  ok("um toque na linha abre os números dela, um por linha, e o Ver só",
+    t1.det && t1.exp === "true" && t1.rots.includes("Liberadas") && t1.rots.includes("Não liberadas") && /^Ver só .+ →$/.test(t1.filtra || ""), JSON.stringify(t1));
+  await cel.locator(".os-host >> css=#fr-numeros .bt-filtra").first().tap();
+  await cel.waitForTimeout(600);
+  const filtrou = (await cel.innerText("#chips")).trim();
+  ok("e o Ver só filtra o painel por aquele nome (o filtro aparece na barra)", !!filtrou, filtrou);
   await cel.context().close();
   // no computador, nada disso: o alto e os cartões como antes
   const pcCel = await (await nav.newContext({ viewport: { width: 1280, height: 860 } })).newPage();
@@ -3720,9 +3759,11 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   await pcCel.waitForTimeout(600);
   const noPC = await pcCel.evaluate(() => { const s = document.querySelector(".os-host").shadowRoot;
     return { bts: s.querySelectorAll(".cel-bt").length, fechados: s.querySelectorAll(".cel-fechado").length, resto: getComputedStyle(s.querySelector(".sub-resto")).display,
-      atualizar: (s.querySelector("#os-atualizar") || {}).innerText }; });
-  ok("no computador, nenhum cartão fechado, o alto inteiro e o nome inteiro dos botões",
-    noPC.bts === 0 && noPC.fechados === 0 && noPC.resto !== "none" && /Atualizar com o Protheus/.test(noPC.atualizar || ""), JSON.stringify(noPC));
+      atualizar: (s.querySelector("#os-atualizar") || {}).innerText, lin: s.querySelectorAll("#pg-exec .bt-lin").length, linCel: s.querySelectorAll(".bt-lin-cel").length,
+      cols: s.querySelectorAll("#pg-exec .bt-cab button").length }; });
+  ok("no computador, nenhum cartão fechado, o alto inteiro, o nome inteiro dos botões e a tabela com todas as colunas",
+    noPC.bts === 0 && noPC.fechados === 0 && noPC.resto !== "none" && /Atualizar com o Protheus/.test(noPC.atualizar || "") && noPC.lin > 0 && noPC.linCel === 0 && noPC.cols > 4,
+    JSON.stringify(noPC));
   await pcCel.context().close();
 }
 

@@ -86,7 +86,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
   const CEL = typeof matchMedia === 'function' ? matchMedia('(max-width: 640px)') : { matches: false };
   const CEL_FECHA = new Set(['c-fluxo', 'c-idade', 'pg-exec', 'pg-prox', 'pg-aprog', 'pg-reprog', 'c-exec-num', 'fr-idade', 'fr-numeros',
     'c-ind-kpis', 'av-progressao', 'c-tempo', 'av-conferencia', 'aud-stj', 'aud-funil', 'aud-filiais', 'aud-dtorig', 'aud-comparar', 'aud-historico']);
-  const CEL_ABERTO = {};
+  const CEL_ABERTO = {}, BT_ABERTO = {};
   /** Fecha (ou abre) no celular os cartões da CEL_FECHA que estão nas caixas dadas; fora do celular, desfaz. */
   function arrumarCelular(caixas) {
     const cel = CEL.matches && !abrirTudo;
@@ -3325,16 +3325,43 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     const molde = `minmax(9rem, 1fr) ${[totalRot, ...cols.map((c) => c.rot)].map((r) => `minmax(${minCol(r)}px, 6.4rem)`).join(' ')}`;
     const cabeca = (k, rot, esq) => el('button', { type: 'button', class: esq ? 'esq' : null, 'aria-sort': o.k === k ? (o.dir === 'asc' ? 'ascending' : 'descending') : 'none', text: rot,
       title: 'Ordenar por ' + rot.toLowerCase(), on: { click: () => { V.ord[id] = { k, dir: o.k === k && o.dir === 'desc' ? 'asc' : k === '_nome' ? 'asc' : 'desc' }; desenhar(); } } });
+    const numsDe = (l) => cols.map((c) => {
+      const v = c.val ? c.val(l) : l[c.k] || 0, extra = c.classe ? c.classe(l) : '';
+      return el('span', { class: 'bt-n' + (!v ? ' zero' : c.ruim ? ' ruim' : '') + (extra ? ' ' + extra : ''), 'data-rot': c.rot, text: c.fmt ? c.fmt(v) : nf.format(v) });
+    });
+    // (30/12/2026, a etapa 8: o resto do celular) no celular, uma linha por nome: o nome e o total, com o título das duas
+    // colunas em cima (ordena, como no computador). Um toque abre o resto dos números e o botão que filtra o painel — o
+    // clique da linha no computador. Abrir não redesenha; o que está aberto fica até sair do painel. Na captura
+    // (relatório, Enviar), a tabela do computador.
+    if (CEL.matches && !abrirTudo) {
+      const abertos = BT_ABERTO[id] || (BT_ABERTO[id] = new Set());
+      alvo.replaceChildren(el('div', { class: 'bt bt-cel' },
+        el('div', { class: 'bt-cab bt-cab-cel' }, cabeca('_nome', nome.rot, true), cabeca('_tot', totalRot)), ...ord.map((l) => {
+          const tot = total(l), [principal, sub] = nome.ver(l), chave = String(l.chave);
+          const lin = el('div', { class: 'bt-lin-cel' + (abertos.has(chave) ? ' aberta' : '') });
+          const abre = el('button', { type: 'button', class: 'bt-abre', 'aria-expanded': String(abertos.has(chave)),
+            'aria-label': `${principal}: ${nf.format(tot)} ${totalRot.toLowerCase()}. Ver os números`,
+            on: { click: () => {
+              const agora = !abertos.has(chave);
+              if (agora) abertos.add(chave); else abertos.delete(chave);
+              lin.classList.toggle('aberta', agora);
+              abre.setAttribute('aria-expanded', String(agora));
+            } } },
+          el('span', { class: 'bt-nome' }, el('b', { text: principal }), sub ? el('small', { text: sub }) : null),
+          el('span', { class: 'bt-n bt-total' + (!tot ? ' zero' : ''), text: nf.format(tot) }));
+          lin.append(abre, el('div', { class: 'bt-det' }, el('div', { class: 'bt-nums' }, ...numsDe(l)),
+            el('button', { type: 'button', class: 'concil-ver bt-filtra', text: `Ver só ${principal} →`, on: { click: () => aoClicar(l) } })));
+          return lin;
+        })));
+      return;
+    }
     const cab = el('div', { class: 'bt-cab', style: '--bt-cols:' + molde }, cabeca('_nome', nome.rot, true), cabeca('_tot', totalRot), ...cols.map((c) => cabeca(c.k, c.rot)));
     alvo.replaceChildren(el('div', { class: 'bt' }, cab, ...ord.map((l) => {
       const tot = total(l);
       const [principal, sub] = nome.ver(l);
       return el('button', { type: 'button', class: 'bt-lin', style: '--bt-cols:' + molde, on: { click: () => aoClicar(l) } },
         el('span', { class: 'bt-nome' }, el('b', { text: principal }), sub ? el('small', { text: sub }) : null),
-        el('span', { class: 'bt-nums' }, el('span', { class: 'bt-n bt-total' + (!tot ? ' zero' : ''), 'data-rot': totalRot, text: nf.format(tot) }), ...cols.map((c) => {
-          const v = c.val ? c.val(l) : l[c.k] || 0, extra = c.classe ? c.classe(l) : '';
-          return el('span', { class: 'bt-n' + (!v ? ' zero' : c.ruim ? ' ruim' : '') + (extra ? ' ' + extra : ''), 'data-rot': c.rot, text: c.fmt ? c.fmt(v) : nf.format(v) });
-        })));
+        el('span', { class: 'bt-nums' }, el('span', { class: 'bt-n bt-total' + (!tot ? ' zero' : ''), 'data-rot': totalRot, text: nf.format(tot) }), ...numsDe(l)));
     })));
   }
 

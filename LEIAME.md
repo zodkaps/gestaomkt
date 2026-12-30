@@ -124,9 +124,11 @@ autorização do Mateus: com os testes passando, publica, confere e avisa):
    curtas com o *Ver quais*; os textos longos da Auditoria, recolhidos. Tudo
    continua a um clique — nada saiu (no painel de OS, abaixo: *O computador
    mais limpo*).
-8. **O resto do celular** (a próxima): o *Por executante* e as tabelas de números
-   (frotas, pessoas) numa linha por nome, com o detalhe ao tocar; os atalhos da
-   Carteira (abertas, não liberadas, sem executante, idade) numa linha só.
+8. **O resto do celular** — feita (30/12/2026): o *Por executante* e as tabelas
+   de números (frotas, pessoas) numa linha por nome, com o detalhe ao tocar; os
+   números do alto da Carteira (abertas, não liberadas, sem executante, idade)
+   numa linha só, que anda para o lado. No computador e no tablet, nada mudou;
+   nada saiu (no painel de OS, abaixo: *O resto do celular*).
 
 ---
 
@@ -1622,6 +1624,30 @@ e preventivas, e **só ele ter acesso**.
     calendário só as do mês aberto (o dia do outro mês, na última linha, fica
     vazio e não abre). O teste agora confere a 2ª etapa no mês dela. A tela não
     mudou.
+
+- **O resto do celular** (30/12/2026, a etapa 8, o fim do plano do celular).
+  Até 640 px, como a etapa 6; no tablet e no computador, nada mudou.
+  - **As tabelas de números** (o *Por executante* e a próxima semana por
+    executante da Programação, o *Backlog por executante* — ou por frota — da
+    Desempenho, os *Números de cada frota* e os *Números de cada pessoa*): cada
+    nome numa linha, com o total à direita e uma seta; em cima, o título das
+    duas colunas, que ordena como no computador. Um toque abre os outros
+    números da linha, um por linha (o rótulo à esquerda, o número à direita, o
+    que é ruim em vermelho), e o *Ver só …*, que filtra o painel por aquele
+    nome — o que o clique na linha faz no computador. Abrir não redesenha nada,
+    e o que está aberto fica até sair do painel. Antes, cada nome trazia todos
+    os números embaixo dele, em quatro ou cinco linhas.
+  - **Os números do alto da Carteira** (abertas, não liberadas, sem executante,
+    abertas há mais de 30/60/90 dias, encerradas no período) numa linha só, que
+    anda para o lado com o dedo — o último, cortado na borda, mostra que tem
+    mais. Eram cinco linhas de botões antes da lista (230 px; agora 44). A
+    página não anda para o lado: a faixa ficou dentro do cartão.
+  - Com os dados de teste (os cartões abertos): o *Por executante*, de 1.050
+    para 550 px; os *Números de cada pessoa*, de 1.300 para 530; os *Números de
+    cada frota*, de 7.300 para menos de 2.900 (com uma linha aberta). O
+    relatório e as imagens do Enviar saem com a tabela do computador.
+  - Testado no navegador com a tela do celular simulada (e no computador, para
+    ver que nada mudou), não num aparelho.
 
 - **A semana 53 nas telas da oficina** (29/12/2026, achado no teste do
   navegador). 2026 tem 53 semanas ISO (a 53 vai de 28/12/2026 a 03/01/2027), e

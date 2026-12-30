@@ -489,7 +489,13 @@ Mudou arquivo em `js/`? Acrescentar em `sw.js` (lista e versão) — o
   (`PASSO()`; no computador, 100), cada OS um cartão com o rótulo ao lado do
   valor. No tablet e no computador, nada muda; no celular nada sai — o que fecha
   continua a um toque. Cartão novo que é detalhe da aba: o id entra na
-  `CEL_FECHA`.
+  `CEL_FECHA`. Desde a etapa 8 (30/12/2026): no celular, as tabelas de números
+  (`tabelaNums`) são uma linha por nome com o total (`.bt-lin-cel`; o título
+  das duas colunas em cima, `.bt-cab-cel`), e um toque abre o resto e o *Ver só
+  …* (o `aoClicar` da linha; o aberto fica em `BT_ABERTO`, sem redesenhar);
+  tabela de números nova usa a `tabelaNums`. Os números do alto da Carteira
+  (`.cart-resumo`) numa linha que anda para o lado (com `min-width: 0` nela e
+  na `.cart-barra`: sem isso a página alargava).
 - **O computador mais limpo** (30/12/2026, a etapa 7): a nota de cima do
   cartão diz o que é o número ou o gráfico, em poucas palavras; como ler (as
   partes, o período em curso, o clique, o tracejado de 23/11) vai no *Como é

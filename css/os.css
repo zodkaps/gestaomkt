@@ -1118,6 +1118,34 @@ h2, h3, .aba, .kpi .val, .porta-caixa h2 { font-family: var(--fonte-marca, inher
     height: 0; min-height: 0; margin-block: 0; padding-block: 0; border-block-width: 0; overflow: hidden; visibility: hidden; }
   /* a tabela não encolhe com a altura 0 (a da Conferência do backlog ficava com 250 px em branco); dentro dela não há gráfico */
   .cartao.cel-fechado > table { display: none; }
+
+  /* (30/12/2026, a etapa 8) as tabelas de números (tabelaNums): uma linha por nome — o nome e o total —, o título das duas
+     colunas em cima, e um toque abre o resto dos números, um por linha, e o "Ver só …" */
+  .bt-cab.bt-cab-cel { display: grid; grid-template-columns: minmax(0, 1fr) auto; padding-right: 36px; }
+  .bt-lin-cel { border-bottom: 1px solid var(--linha); }
+  .bt-abre { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px;
+    min-height: 46px; padding: 6px 36px 6px 10px; position: relative; cursor: pointer; font-size: 13px; -webkit-tap-highlight-color: transparent; }
+  .bt-abre .bt-total::before { content: none; }
+  .bt-abre::after { content: ""; position: absolute; top: 50%; right: 15px; width: 7px; height: 7px; margin-top: -6px; border: solid var(--muito-fraco);
+    border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  .bt-lin-cel.aberta .bt-abre::after { margin-top: -2px; transform: rotate(-135deg); }
+  .bt-abre:focus-visible { outline: 2px solid var(--marca); outline-offset: -2px; }
+  .bt-lin-cel.aberta { background: var(--papel2); }
+  .bt-det { display: none; }
+  .bt-lin-cel.aberta .bt-det { display: grid; gap: 8px; padding: 0 12px 12px; }
+  .bt-det .bt-nums { display: grid; gap: 0; }
+  .bt-det .bt-n { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-top: 1px solid var(--linha); font-size: 13px; text-align: right; }
+  .bt-det .bt-n::before { content: attr(data-rot); color: var(--fraco); text-align: left; }
+  .bt-det .bt-filtra { justify-self: start; min-height: 40px; }
+
+  /* os números do alto da Carteira (abertas, não liberadas, sem executante, idade, encerradas) numa linha só, que anda
+     para o lado com o dedo; o último cortado na borda mostra que tem mais */
+  /* (a faixa e a barra com min-width 0: sem isso, a faixa que não quebra alargava o cartão e a página até o fim dela) */
+  .cart-barra { min-width: 0; }
+  .cart-resumo { flex: 1 1 0; min-width: 0; flex-wrap: nowrap; overflow-x: auto; margin-inline: -18px; padding: 2px 18px; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .cart-resumo::-webkit-scrollbar { display: none; }
+  .cart-idade { flex-wrap: nowrap; flex: none; }
+  .cart-chip { flex: none; white-space: nowrap; }
 }
 
 /* ── as abas: o traço da escolhida corre de um lado para o outro ── */
