@@ -629,7 +629,9 @@ Mudou arquivo em `js/`? Acrescentar em `sw.js` (lista e versão) — o
   informação; `--p1` a `--p3`; `--alt-controle` 36, `--alt-compacto` 28,
   `--alt-toque` 40; `--largura-max`), nunca um código solto nem outro bloco do
   claro por cima. Texto passa de 4,5:1 em toda superfície (o vermelho do texto é
-  #D10028; o #E4002A fica no logo e nas marcas dos gráficos). Na tela de toque
+  #D10028; o #E4002A fica no logo e nas marcas dos gráficos; no escuro, o azul é
+  dois desde 30/12/2026: o `--marca` no texto e nos traços, o `--marca-cheia` no
+  fundo com texto branco). Na tela de toque
   todo alvo tem 40 px (o bloco dos controles no fim do `css/mkt.css`). Lista
   nova se arruma pela largura dela (`@container`), não da janela. O painel de OS
   vira imagem com o papel branco (`data-captura`, que o `temaClaro` de

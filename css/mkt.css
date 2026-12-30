@@ -28,9 +28,13 @@
 
   --texto: #ececea;
   --fraco: #c3c2b7;
-  --muito-fraco: #898781;
+  --muito-fraco: #95938d;   /* (30/12/2026) era #898781: ficava em 4,4:1 no --papel2 */
 
-  --marca: #3987e5;
+  /* (30/12/2026) o azul do escuro em dois: o --marca, mais claro, é o do texto, das bordas e dos traços (passa de
+     4,5:1 em toda superfície; o #3987e5 ficava em 4,3 no --papel2), e o --marca-cheia, mais escuro, é o fundo que
+     leva texto branco (o botão principal, o dia de hoje: o #3987e5 com o branco dava 3,6) */
+  --marca: #5195e8;
+  --marca-cheia: #3277ca;
   --marca-clara: #16263a;
 
   /* situação: as quatro de estado saem da paleta de status, que é fixa e
@@ -117,6 +121,7 @@
   --fraco: #465163;
   --muito-fraco: #5a6577;
   --marca: var(--azul-makro);
+  --marca-cheia: var(--marca);
   --marca-clara: #E9EAF3;
   /* situação (o ponto colorido; como texto, o verde, o âmbar, o vermelho e o azul passam de 4,5:1) */
   --ok: #137333;          --ok-fundo: #e5f4ea;
@@ -226,7 +231,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .
 }
 #menu .marca i {
   font-style: normal; width: 26px; height: 26px; border-radius: 6px;
-  background: var(--marca); color: #fff; display: grid; place-items: center;
+  background: var(--marca-cheia); color: #fff; display: grid; place-items: center;
   font-size: 13px; font-weight: 700; flex: 0 0 auto;
 }
 #menu .marca small { display: block; font-weight: 400; font-size: 11px; color: var(--muito-fraco); }
@@ -405,7 +410,7 @@ button, .botao {
 }
 button:hover { background: var(--papel3); }
 button:active { transform: translateY(1px); }
-button.primario { background: var(--marca); border-color: var(--marca); color: #fff; }
+button.primario { background: var(--marca-cheia); border-color: var(--marca-cheia); color: #fff; }
 button.primario:hover { filter: brightness(1.12); }
 button.perigo { color: var(--vencida); border-color: var(--vencida); background: transparent; }
 button.discreto { border-color: transparent; background: transparent; color: var(--fraco); padding: 5px 8px; }
@@ -441,7 +446,12 @@ textarea { min-height: 70px; resize: vertical; }
 .cabec { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
 .cabec h1 { font-size: 17px; }
 /* No computador a barra de cima já diz em que módulo se está. */
-@media (min-width: 861px) { .cabec h1 { display: none; } .cabec .sub { font-size: 13.5px; } .cabec-cel { display: none; } }
+/* (30/12/2026) no computador o título da tela some da vista (o menu já diz onde se está), mas fica para o leitor de
+   tela: com display: none a página ficava sem o h1 */
+@media (min-width: 861px) {
+  .cabec h1, .cabec-cel { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  .cabec .sub { font-size: 13.5px; }
+}
 .cabec .sub { color: var(--fraco); font-size: 12.5px; }
 .cabec .espaco { flex: 1; }
 .navsem { display: inline-flex; align-items: center; gap: 4px; }
@@ -690,7 +700,7 @@ details.grupo.aviso-grupo { border-color: var(--hoje); background: var(--hoje-fu
 }
 .cartao-entrar .logo i {
   font-style: normal; width: 32px; height: 32px; border-radius: 7px;
-  background: var(--marca); color: #fff; display: grid; place-items: center;
+  background: var(--marca-cheia); color: #fff; display: grid; place-items: center;
   font-size: 15px; font-weight: 700;
 }
 .cartao-entrar .dica { font-size: 12.5px; color: var(--muito-fraco); margin-bottom: 20px; }
@@ -1025,9 +1035,6 @@ button.imprimir-bloco { margin-left: 8px; }
 .grade.prev .c-fr    { width: 130px; }
 .grade.prev .c-fr .fr { font-weight: 700; }
 .grade.prev .c-dt    { width: 66px; }
-.grade.prev .c-lib   { width: 88px; }
-.grade.prev .c-onde  { width: 80px; }
-.grade.prev td.c-onde { color: var(--fraco); font-size: 12px; }
 .grade.prev .c-os    { width: 76px; }
 .grade .os { white-space: nowrap; }
 .grade.prev .c-hh    { width: 40px; }
@@ -1036,11 +1043,7 @@ button.imprimir-bloco { margin-left: 8px; }
 .grade.prev .agora   { color: var(--texto); font-weight: 650; }
 /* passou para o mês seguinte: apagada, mas não riscada — não foi cancelada */
 .grade tr.lin.adiada td { color: var(--muito-fraco); }
-@media (max-width: 1180px) { .grade.prev .c-onde { display: none; } }
 @media (max-width: 1000px) { .grade.prev .c-os { display: none; } }
-button.mini.acao-pcm, button.mini.acao-op { background: transparent; color: var(--texto); }
-.sec-prev { margin-bottom: 6px; }
-.sec-prev .titulo-secao { color: var(--fraco); }
 .tabela.fora td { font-size: 12.5px; }
 
 /* Movimentações: a mesma grade, com as colunas da aba Movimentações */
@@ -1411,7 +1414,6 @@ button.primario-leve:hover { border-color: var(--fraco); }
   border-radius: var(--raio); background: var(--papel); font-size: 13px; color: var(--fraco); }
 .faixa-ligar span { flex: 1 1 320px; }
 .faixa-ligar b { color: var(--texto); }
-.na-prog { display: block; font-size: 11px; color: var(--fraco); white-space: nowrap; margin-top: 2px; }
 
 /* Preventiva: a OS que não pode ficar para trás. Cor própria (a magenta da
  * paleta, que não é cor de situação) no ponto do selo e numa faixa fina na
@@ -1635,48 +1637,6 @@ tr.cat-bloco .n, .mov-grupo-tit .n { color: var(--fraco); font-weight: 500; }
 .ml-cheio { display: block; height: 100%; border-radius: 3px; background: var(--ok); min-width: 2px; }
 .ml-hoje { position: absolute; top: -3px; width: 2px; height: 12px; border-radius: 1px; background: var(--fraco); }
 
-.pf-quadro { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start; margin-bottom: 8px; }
-@media (max-width: 1100px) { .pf-quadro { grid-template-columns: 1fr; } }
-.pf-col { background: var(--papel); border: 1px solid var(--linha); border-radius: var(--raio); padding: 12px 12px 8px; min-width: 0; }
-.pf-col.vazia { padding-bottom: 12px; }
-.pf-cab { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
-.pf-titulo { display: flex; align-items: baseline; gap: 8px; }
-.pf-titulo b { font-size: 14.5px; }
-.pf-n { font-size: 13px; font-weight: 650; color: var(--fraco); font-variant-numeric: tabular-nums;
-  background: var(--papel2); border-radius: 999px; padding: 0 8px; }
-.pf-explica { font-size: 12px; color: var(--muito-fraco); margin: 3px 0 8px; }
-.pf-lista { display: flex; flex-direction: column; }
-.pf-lin { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; gap: 9px; align-items: center;
-  padding: 7px 4px; border-top: 1px solid var(--linha); cursor: pointer; }
-.pf-lin:hover { background: var(--papel2); }
-.pf-ponto { width: 8px; height: 8px; border-radius: 50%; background: var(--muito-fraco); }
-.pf-ponto.vencida { background: var(--vencida); }
-.pf-ponto.hoje { background: var(--hoje); }
-.pf-ponto.andando { background: var(--andando); }
-.pf-ponto.ok { background: var(--ok); }
-.pf-tit { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pf-tit b { font-weight: 700; }
-.pf-sub { font-size: 11.5px; color: var(--fraco); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pf-acoes { display: flex; gap: 4px; }
-.pf-vazio { margin: 4px 0 0; font-size: 12.5px; color: var(--muito-fraco); }
-.pf-mais { align-self: center; font-size: 12px; margin-top: 4px; }
-
-.pp-faixa { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(150px, 220px); gap: 6px;
-  overflow-x: auto; padding-bottom: 4px; margin-bottom: 8px; }
-.pp-rot { font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--muito-fraco); margin-top: 2px; }
-.pp-dia { background: var(--papel); border: 1px solid var(--linha); border-radius: var(--raio); padding: 8px;
-  display: flex; flex-direction: column; gap: 4px; min-height: 76px; }
-.pp-dia.livre { background: transparent; }
-.pp-dia.hoje { box-shadow: inset 0 2px 0 var(--marca); }
-.pp-cab { font-size: 12px; color: var(--fraco); display: flex; align-items: center; gap: 4px; }
-.pp-cab b { color: var(--texto); }
-.pp-frota { display: block; width: 100%; text-align: left; font-size: 12px; padding: 3px 7px; border-radius: 6px;
-  background: var(--papel2); border: 1px solid var(--linha); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pp-frota span { color: var(--fraco); }
-.pp-frota.andando { box-shadow: inset 2px 0 0 var(--andando); }
-.pp-nada { margin: 0 0 8px; }
-:where(:root[data-tema="claro"]) :where(.pf-col, .pp-dia:not(.livre)) { box-shadow: var(--sombra-cartao); }
-
 /* ── Avaliação da operação ──────────────────────────────────────────────────
    O tipo de atraso: um quadradinho na cor do tipo (a mesma dos gráficos) e o
    nome em tinta. */
@@ -1778,7 +1738,10 @@ tr.cat-bloco .n, .mov-grupo-tit .n { color: var(--fraco); font-weight: 500; }
   border: 1px solid var(--linha); background: var(--papel2); }
 @media (max-width: 860px) {
   .buscar-topo { min-width: 0; padding: 7px; border-color: transparent; background: transparent; color: var(--texto); }
-  .buscar-topo .rot, .buscar-topo .atalho { display: none; }
+  /* (30/12/2026) o nome fica para o leitor de tela (o botão é só o ícone): sem o aria-label, que no computador não
+     batia com o texto à vista ("Buscar frota" + "Ctrl K") */
+  .buscar-topo .rot { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .buscar-topo .atalho { display: none; }
 }
 .buscar-frota .bf-res { margin-top: 12px; display: flex; flex-direction: column; gap: 14px; }
 .bf-dica { margin: 0; }
@@ -1878,7 +1841,7 @@ input.busca:focus { background-color: var(--papel); }
 .cal-num { align-self: flex-end; width: 28px; height: 28px; border-radius: 50%; border: 0; background: transparent; padding: 0;
   justify-content: center; font-size: 13px; font-weight: 650; color: var(--texto); font-variant-numeric: tabular-nums; flex: none; }
 .cal-num:hover { background: var(--papel3); }
-.cal-dia.hoje > .cal-num { background: var(--marca); color: #fff; }
+.cal-dia.hoje > .cal-num { background: var(--marca-cheia); color: #fff; }
 .cal-evs { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .ev-chip { display: block; width: 100%; min-width: 0; text-align: left; border: 0; border-left: 3px solid var(--ev-c);
   background: var(--ev-f); color: var(--ev-c); font-size: 11.5px; font-weight: 650; padding: 3px 6px; border-radius: 6px;
@@ -1972,7 +1935,7 @@ input.busca:focus { background-color: var(--papel); }
 .chip-op { border-radius: 999px !important; padding: 6px 12px; font-size: 13px; border: 1px solid var(--borda); background: var(--papel);
   color: var(--texto); white-space: normal; text-align: left; line-height: 1.3; }
 .chip-op:hover { border-color: var(--marca); background: var(--papel); }
-.chip-op.on { background: var(--marca); border-color: var(--marca); color: #fff; font-weight: 650; }
+.chip-op.on { background: var(--marca-cheia); border-color: var(--marca-cheia); color: #fff; font-weight: 650; }
 .justificar.pronto .campo { margin-bottom: 14px; }
 .aviso-atraso { background: var(--hoje-fundo); color: var(--hoje); border-radius: 9px; padding: 8px 12px; font-size: 13px;
   font-weight: 650; margin: 6px 0 10px; }
@@ -2023,7 +1986,7 @@ input.busca:focus { background-color: var(--papel); }
 .pc-cab { display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 700; color: var(--fraco); }
 .pc-n { width: 20px; height: 20px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 11px; font-weight: 800;
   background: var(--marca-clara); color: var(--marca); flex: none; }
-.passo-c.on .pc-n { background: var(--marca); color: #fff; }
+.passo-c.on .pc-n { background: var(--marca-cheia); color: #fff; }
 .passo-c.feita .pc-n { background: var(--ev-verde-f); color: var(--ev-verde); }
 .pc-v { font-size: 24px; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; color: var(--texto); }
 .pc-sub { font-size: 11.5px; color: var(--muito-fraco); }

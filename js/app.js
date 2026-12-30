@@ -712,7 +712,7 @@ async function comecar() {
   // com o botão de cada coisa. No alto, em toda tela; Ctrl+K abre de qualquer lugar.
   const abrirBusca = () => import("./tela/buscarfrota.js").then(m => m.abrirBuscaFrota(ctx)).catch(e => erro(e.message));
   $("#acoes-topo").before(el("button", { id: "bbuscar", class: "buscar-topo", hidden: true,
-    title: "Buscar frota — o que ela tem em aberto, e lançar dali (Ctrl+K)", "aria-label": "Buscar frota",
+    title: "Buscar frota — o que ela tem em aberto, e lançar dali (Ctrl+K)",
     onclick: abrirBusca },
     icone("buscar", 17), el("span", { class: "rot" }, "Buscar frota"), el("kbd", { class: "atalho", "aria-hidden": "true" }, "Ctrl K")));
   document.addEventListener("keydown", e => {

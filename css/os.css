@@ -253,8 +253,6 @@ td.data { white-space: nowrap; }
 .cat::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: var(--ctx); flex: none; }
 .cat.c-P::before { background: var(--prog); }
 .cat.c-N::before { background: var(--nprog); }
-.mini-bar { display: flex; gap: 2px; height: 8px; width: 5.5rem; border-radius: 4px; overflow: hidden; background: var(--linha); margin-top: 5px; margin-left: auto; }
-.mini-bar i { display: block; height: 100%; }
 .tab-pe { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; color: var(--muito-fraco); }
 .cart-barra { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 @media (max-width: 760px) { .esc { display: none; } }
@@ -318,8 +316,6 @@ td.data { white-space: nowrap; }
 .folha-resumo { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--papel2); font-size: 13px; color: var(--fraco); }
 .folha-resumo b { color: var(--texto); }
 .folha-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.pessoas-os { display: grid; gap: 6px; }
-.pessoas-os div { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; padding: 7px 10px; border-radius: 8px; background: var(--papel2); }
 
 .dica { position: fixed; z-index: 60; pointer-events: none; background: var(--dica); color: var(--texto); border: 1px solid var(--borda); border-radius: 9px;
   box-shadow: 0 6px 18px rgba(15, 20, 35, .18); padding: 8px 11px; font-size: 12px; display: grid; gap: 4px; min-width: 9rem; }
@@ -418,8 +414,8 @@ td.data { white-space: nowrap; }
 .bt-cab button.esq { text-align: left; }
 @media (hover: hover) { .bt-cab button:hover { color: var(--texto); } }
 .bt-cab button:focus-visible { outline: 2px solid var(--marca); }
-.bt-cab button[aria-sort="descending"]::after { content: " ↓"; }
-.bt-cab button[aria-sort="ascending"]::after { content: " ↑"; }
+.bt-cab button[data-ord="desc"]::after { content: " ↓"; }
+.bt-cab button[data-ord="asc"]::after { content: " ↑"; }
 .bt-lin { width: 100%; border: 0; border-bottom: 1px solid var(--linha); background: transparent; text-align: left; padding: 7px 10px; cursor: pointer; font-size: 13px; }
 @media (hover: hover) { .bt-lin:hover { background: var(--marca-clara); } }
 .bt-nome { min-width: 0; line-height: 1.25; }
@@ -487,42 +483,19 @@ td.obs { max-width: 26rem; }
 .rp-antecipada { color: var(--liberada-t); background: var(--liberada-f); }
 .rp-tirada { color: var(--fraco); background: var(--papel2); }
 .rp-programada { color: var(--finalizada-t); background: var(--finalizada-f); }
-/* os filtros: os em uso (e Frota e Situação, sempre à mão) e o "+ Filtro" com todos os campos */
-.pill-g { display: inline-flex; align-items: stretch; max-width: 100%; }
-.pill-g .pill { border-top-right-radius: 0; border-bottom-right-radius: 0; border-right-width: 0; }
-.pill-g .pill-x { height: var(--alt-controle, 36px); width: 30px; border: 1px solid var(--borda); border-left: 0; border-radius: 0 999px 999px 0; background: var(--papel);
-  color: var(--muito-fraco); cursor: pointer; font-size: 15px; line-height: 1; display: grid; place-items: center; padding: 0 4px 0 0; }
-.pill-g .pill.on + .pill-x { background: var(--marca-clara); border-color: var(--marca); color: var(--marca); }
-@media (hover: hover) { .pill-g .pill-x:hover { color: var(--alerta-t); } }
+/* o filtro em "exceto" (F.neg) */
 .pill.neg.on { background: var(--alerta-f); border-color: var(--alerta); color: var(--alerta-t); }
-.pill-g .pill.neg.on + .pill-x { background: var(--alerta-f); border-color: var(--alerta); color: var(--alerta-t); }
-.pill-add { border-style: dashed; color: var(--marca); }
-@media (hover: hover) { .pill-add:hover { border-style: solid; } }
-.pop-modo { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 3px; background: var(--papel2); border-radius: 9px; }
-.pop-modo button { border: 0; background: transparent; border-radius: 7px; padding: 6px 8px; font-size: 12.5px; font-weight: 650; color: var(--fraco); cursor: pointer; }
-.pop-modo button[aria-pressed="true"] { background: var(--papel); color: var(--texto); box-shadow: 0 1px 2px rgba(16, 24, 40, .12); }
-.pop-modo button.neg[aria-pressed="true"] { color: var(--alerta-t); }
 .pop input[type="number"] { width: 100%; height: 34px; padding: 0 10px; border: 1px solid var(--borda); border-radius: 9px; background: var(--papel); font-size: 13.5px; }
 .pop-atalhos { display: flex; flex-wrap: wrap; gap: 6px; }
-.pop-campos { display: grid; gap: 1px; max-height: 21rem; overflow-y: auto; overscroll-behavior: contain; }
-.pop-campo { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; text-align: left; border: 0; background: transparent;
-  padding: 7px 8px; border-radius: 7px; cursor: pointer; font-size: 13px; color: var(--texto); }
-.pop-campo:focus-visible { background: var(--papel2); }
-@media (hover: hover) { .pop-campo:hover { background: var(--papel2); } }
-.pop-campo small { display: block; color: var(--muito-fraco); font-size: 11.5px; }
-.pop-campo .em-uso { font-size: 11px; font-weight: 700; color: var(--marca); }
 .guardar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
 .guardar input { height: 32px; padding: 0 10px; border: 1px solid var(--borda); border-radius: 8px; background: var(--papel); font-size: 13px; min-width: 0; }
 .guardado { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px; align-items: center; }
-.guardado .pop-campo { padding-block: 5px; }
 .guardado .tira { border: 0; background: transparent; color: var(--muito-fraco); cursor: pointer; width: 26px; height: 26px; border-radius: 6px; font-size: 14px; }
 @media (hover: hover) { .guardado .tira:hover { color: var(--alerta-t); background: var(--alerta-f); } }
 .chip.neg { background: var(--alerta-f); color: var(--alerta-t); }
 /* v6: a lista aberta de um select segue o tema (no Windows ela vinha branca com o texto claro do escuro) */
 select option, select optgroup { background-color: var(--papel); color: var(--texto); }
 select { color-scheme: inherit; }
-.kpis.kpis4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-@media (max-width: 900px) { .kpis.kpis4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .pill-mais { color: var(--texto); }
 .mais-painel { display: grid; gap: 10px; padding: 10px 2px 2px; border-top: 1px solid var(--linha); }
 .mais-grupo { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: 6px 10px; align-items: center; }
@@ -538,11 +511,6 @@ select { color-scheme: inherit; }
 .chip .chip-ap:focus-visible { outline: 2px solid var(--marca); border-radius: 4px; }
 .guardar { display: inline-grid; grid-template-columns: minmax(10rem, 16rem) auto; gap: 6px; }
 /* v7: a Programação */
-.kpis.kpis5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-@media (max-width: 1200px) { .kpis.kpis5 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (max-width: 560px) { .kpis.kpis5 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.pg-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 10px; }
-.pg-nav .botao.mini { min-width: 32px; justify-content: center; font-size: 15px; }
 .pg-rot { font-size: 17px; letter-spacing: -.01em; min-width: 12rem; text-align: center; }
 .pg-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 900px) { .pg-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -855,8 +823,6 @@ button.aud-n:focus-visible { outline: 2px solid var(--marca); }
 .no-ar-tag { font-size: 10.5px; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: var(--finalizada-f); color: var(--finalizada-t); }
 span.fraco { color: var(--muito-fraco); font-size: 12px; }
 
-/* (12/11/2026) o rótulo que separa a posição atual (a carteira do último export) da movimentação do período */
-.rot-secao { margin: 18px 0 8px; font-size: 13px; font-weight: 650; color: var(--fraco); }
 
 /* (12/11/2026) as abas em quatro grupos com nome; (26/11/2026) os grupos saíram: uma linha só, na ordem do uso */
 .aba:focus-visible { outline: 2px solid var(--marca); outline-offset: -2px; border-radius: 6px; }
@@ -986,7 +952,7 @@ h2, h3, .aba, .kpi .val, .porta-caixa h2 { font-family: var(--fonte-marca, inher
    Os alvos com uns 40 px de altura (antes de 14 a 34) e as caixinhas de marcar maiores. Só em tela de toque:
    com o mouse, nada muda. */
 @media (pointer: coarse) {
-  .pill, .pill-g .pill-x, .pill-busca { height: var(--alt-toque, 40px); }
+  .pill, .pill-busca { height: var(--alt-toque, 40px); }
   .per-passo { min-width: 40px; }
   /* (16/12/2026) o pequeno também com 40 px no toque (era 38), e o "Como é contado" com o alvo maior sem mudar o desenho */
   .botao.mini { height: var(--alt-toque, 40px); }
@@ -1007,7 +973,7 @@ h2, h3, .aba, .kpi .val, .porta-caixa h2 { font-family: var(--fonte-marca, inher
      continua rolando para o lado. */
   .tab, .bt-rolagem { max-height: none; overflow-y: visible; }
   /* dois toques rápidos não dão zoom (o toque em dois tempos dos gráficos), e segurar o dedo no gráfico não seleciona */
-  .tab, .rolar-x, .bt-rolagem, .detalhe, .pop, .pop-lista, .pop-campos, .abas, .colunas-lista { touch-action: manipulation; }
+  .tab, .rolar-x, .bt-rolagem, .detalhe, .pop, .pop-lista, .abas, .colunas-lista { touch-action: manipulation; }
   .graf svg { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   /* (01/12/2026) as tratativas no tablet: os botões (responder, pedir, voltar) com 40 px; o "OS 000000" do cartão e o ×
      que tira uma OS do pedido com o alvo maior, sem mudar o desenho; a caixinha de marcar com 40 px de alvo */
@@ -1281,7 +1247,7 @@ table.img-tabela td { padding: 8px; }
   /* a rosca e a legenda aparecem */
   .entra .rosca svg, .entra .rosca-leg { animation: os-aparece .3s ease-out both; animation-delay: calc(var(--da, 0ms) + 60ms); }
   /* as barras de proporção (o trilho dos números, o avanço da semana, os fatos) enchem da esquerda */
-  .entra .kpi .trilho i, .entra .fato i::after, .entra .mini-bar i {
+  .entra .kpi .trilho i, .entra .fato i::after {
     transform-origin: 0 50%; animation: os-cresce-x .45s var(--mola) both; animation-delay: calc(var(--da, 0ms) + 120ms); }
   .entra .pg-avanco-barra { animation: os-revela .5s var(--mola) both; animation-delay: calc(var(--da, 0ms) + 100ms); }
   /* as listas e menus que abrem (filtros, colunas, enviar, o Mais das abas) chegam com um passo curto */

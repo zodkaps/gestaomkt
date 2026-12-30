@@ -3323,7 +3323,10 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     medT.font = `650 12px ${getComputedStyle(alvo).fontFamily}`;
     const minCol = (rot) => Math.max(67, Math.ceil(Math.max(...String(rot).split(/\s+/).map((w) => medT.measureText(w).width)) + 6));
     const molde = `minmax(9rem, 1fr) ${[totalRot, ...cols.map((c) => c.rot)].map((r) => `minmax(${minCol(r)}px, 6.4rem)`).join(' ')}`;
-    const cabeca = (k, rot, esq) => el('button', { type: 'button', class: esq ? 'esq' : null, 'aria-sort': o.k === k ? (o.dir === 'asc' ? 'ascending' : 'descending') : 'none', text: rot,
+    // (30/12/2026) a tabela de números é de blocos, não <table>: o aria-sort só vale num cabeçalho de tabela, e no botão
+    // era erro de acessibilidade. A seta vem do data-ord; o leitor de tela ouve a ordem no nome do botão.
+    const cabeca = (k, rot, esq) => el('button', { type: 'button', class: esq ? 'esq' : null, 'data-ord': o.k === k ? o.dir : null,
+      'aria-label': o.k === k ? `${rot}, em ordem ${o.dir === 'asc' ? 'crescente' : 'decrescente'}` : null, text: rot,
       title: 'Ordenar por ' + rot.toLowerCase(), on: { click: () => { V.ord[id] = { k, dir: o.k === k && o.dir === 'desc' ? 'asc' : k === '_nome' ? 'asc' : 'desc' }; desenhar(); } } });
     const numsDe = (l) => cols.map((c) => {
       const v = c.val ? c.val(l) : l[c.k] || 0, extra = c.classe ? c.classe(l) : '';
@@ -5097,7 +5100,9 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
   }
   // (03/12/2026, pedido do Mateus: melhorias visuais na aba) o pedido em duas colunas: à esquerda o que foi pedido, quem
   // pediu e há quanto tempo, e o que o Protheus diz da OS; à direita os botões. Ao responder, o formulário toma a largura.
-  const idadeDe = (ts) => { const d = Math.floor((Date.now() - Date.parse(ts)) / DIA); return !Number.isFinite(d) ? '' : d <= 0 ? 'hoje' : d === 1 ? 'ontem' : `há ${nf.format(d)} dias`; };
+  // (30/12/2026) pelos dias do calendário, não pelas 24 horas: o pedido de ontem às 23h, visto hoje às 8h, é de ontem
+  const diaDe = (t) => { const d = new Date(t); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()); };
+  const idadeDe = (ts) => { const t = Date.parse(ts); if (!Number.isFinite(t)) return ''; const d = Math.round((diaDe(Date.now()) - diaDe(t)) / DIA); return d <= 0 ? 'hoje' : d === 1 ? 'ontem' : `há ${nf.format(d)} dias`; };
   const diasDesde = (ts) => { const d = (Date.now() - Date.parse(ts)) / DIA; return Number.isFinite(d) ? d : 0; };
   /** Um pedido na aba: a OS, o que foi pedido, o que o Protheus diz dela agora, a situação e o que dá para fazer. */
   function cartaoTrat(t) {
@@ -5271,7 +5276,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     raiz.querySelectorAll('.aba[data-aba]').forEach((b) => { const on = b.dataset.aba === acesa; b.setAttribute('aria-selected', String(on)); b.classList.toggle('on', on);
       b.tabIndex = on ? 0 : -1; });
     // os números e os gráficos contam todas as situações; a Situação da barra vale para as listas (11/11/2026)
-    const R = semSituacao(), Rl = recorte();
+    const R = semSituacao();
     // (12/11/2026) a versão publicada que o painel está mostrando (o nome dela está na Auditoria)
     // (08/12/2026) em duas linhas: de quando são os dados (com o ponto verde) e a versão; embaixo, o que veio. O texto todo
     // continua o mesmo de antes, com o " · " do começo da segunda linha só escondido

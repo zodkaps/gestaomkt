@@ -40,7 +40,7 @@ export async function ler(arquivo) {
  *  com ponto e vírgula, e supor vírgula transformaria a linha inteira em uma
  *  coluna só. */
 export function lerCSV(texto) {
-  const t = texto.replace(/^﻿/, "");
+  const t = texto.replace(/^\uFEFF/, "");
   const primeira = t.slice(0, t.indexOf("\n") + 1 || t.length);
   const sep = (primeira.split(";").length > primeira.split(",").length) ? ";" : ",";
   const linhas = [];

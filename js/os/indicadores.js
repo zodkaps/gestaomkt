@@ -72,9 +72,6 @@ export const abreDepois = (o, base) => o.sit !== "F" && !!o.abertura && o.abertu
 /** Em aberto no fim do dia `d`: entrou até ele e não saiu até ele. */
 export const emAberto = (o, d) => !!o.abertura && o.abertura <= d && !(o.sit === "F" && (!o.fim || saidaDe(o) <= d));
 
-/** As OS em aberto num dia do passado. */
-export const abertasEm = (todas, dia) => todas.filter((o) => emAberto(o, dia));
-
 /**
  * O movimento da carteira num período (11/11/2026). `de`–`ate`: o período; `base`: a data do export (o
  * que vem depois dela não tem dado, e o período para nela). Devolve:

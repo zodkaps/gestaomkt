@@ -28,6 +28,9 @@ export const nomeMesISO = mes => {
 };
 /** "2026-10-23" → "quinta, 23/10". */
 export const diaPorExtenso = iso => `${DIA_SEMANA[M.data(iso).getUTCDay()]}, ${brCurto(iso)}`;
+/** O nome do botão do dia (30/12/2026): "23 de outubro, quinta" — começa pelo número que está à vista, para quem
+ *  comanda pela voz ("tocar 23") e para o leitor de tela. */
+const nomeDoDia = iso => `${Number(iso.slice(8, 10))} de ${NOMES[Number(iso.slice(5, 7)) - 1]}, ${DIA_SEMANA[M.data(iso).getUTCDay()]}`;
 
 /** ‹ Outubro 2026 › e o botão Hoje. */
 export function navMes(mes, aoMudar, ref = M.hoje()) {
@@ -81,7 +84,7 @@ export function calendarioMes({ mes, itens = [], ref = M.hoje(), selecionado = "
       class: "cal-dia" + (fora ? " fora" : "") + (fim ? " fim" : "") + (d === ref ? " hoje" : "") +
         (d === selecionado ? " sel" : "") + (doDia.length ? " tem" : ""),
       dataset: { dia: d }, onclick: abrir },
-      el("button", { type: "button", class: "cal-num", "aria-label": diaPorExtenso(d) + (doDia.length ? ` · ${doDia.length}` : ""),
+      el("button", { type: "button", class: "cal-num", "aria-label": nomeDoDia(d) + (doDia.length ? ` · ${doDia.length}` : ""),
         onclick: e => { e.stopPropagation(); abrir(); } }, String(Number(d.slice(8, 10)))),
       el("div", { class: "cal-evs" }, chips,
         resto > 0 ? el("button", { type: "button", class: "ev-mais", onclick: e => { e.stopPropagation(); abrir(); } }, `+${resto} mais`) : null),

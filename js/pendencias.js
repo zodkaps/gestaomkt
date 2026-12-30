@@ -20,7 +20,7 @@ import { chave, busca, esqueleto, posicao } from "./texto.js";
 const MARCADOR = /^\s*(?:[-–—•·▪►●○✓✔☐□]|\*(?!\*)(?=\s)|\d{1,2}\s*[.)–-](?!\d)|\(\s*\d{1,2}\s*\))\s*/;
 // Ordem de serviço no começo da linha (a folha impressa pelo site: "021333 Repor…").
 const OS_NA_FRENTE = /^\s*(\d{6})(?:\s+|$)/;
-const EMOJI = /[\p{Extended_Pictographic}️‍⁦-⁩]/gu;
+const EMOJI = /[\p{Extended_Pictographic}\u{FE0F}\u{200D}\u{2066}-\u{2069}]/gu;
 const ALERTA = /⚠|‼|❗|❕|🚨|\burgente\b/i;
 
 /** A frota de uma linha que é cabeçalho: "433", "F-433", "F616", "Frota 433:",

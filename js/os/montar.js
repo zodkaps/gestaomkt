@@ -160,7 +160,7 @@ export function tabelaDoExcel(XLSX, dados, nomeArq) {
 /** A tabela de um .csv (o export de texto do Protheus: título na 1ª linha,
  *  ; ou , de separador). Os valores ficam em texto, como no montar.py. */
 export function tabelaDoCSV(texto, nomeArq) {
-  const L = texto.replace(/^﻿/, "").split(/\r\n|\n|\r/);
+  const L = texto.replace(/^\uFEFF/, "").split(/\r\n|\n|\r/);
   const iCab = L.slice(0, 20).findIndex((x) => x.includes("Filial"));
   const sep = iCab >= 0 && (L[iCab].split(";").length > L[iCab].split(",").length) ? ";" : ",";
   return tabela(lerCSV(L.slice(Math.max(0, iCab)).join("\n"), sep), nomeArq);

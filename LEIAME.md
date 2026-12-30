@@ -130,6 +130,107 @@ autorização do Mateus: com os testes passando, publica, confere e avisa):
    numa linha só, que anda para o lado. No computador e no tablet, nada mudou;
    nada saiu (no painel de OS, abaixo: *O resto do celular*).
 
+**A verificação de 30/12/2026** (pedido do Mateus: "realize uma verificação de
+bugs e falhas no sistema" e "uma limpeza no código"). Rodou tudo o que dá para
+rodar fora do projeto de verdade: o núcleo (601 conferências), o navegador
+(489), as políticas do banco num Postgres local (as permitidas, as recusadas e
+as das inspeções, todas como projetado) e as inspeções contra o 09 local (57 da
+camada de dados, 74 da tela). A comparação com a planilha de verdade **não
+rodou**: a planilha não está no repositório. Com o pacote inventado (3.347 OS,
+48 frotas), todas as telas no computador, no tablet e no celular, no escuro e
+no claro: nenhum erro de JavaScript, nenhum texto quebrado (NaN, undefined,
+null), nada saindo da tela; todos os períodos de atalho, um período sem dado
+nenhum e uma busca sem resultado, em todas as abas, sem erro. Um verificador
+de código (ESLint) e um de acessibilidade (axe) acharam o que segue, corrigido
+na mesma hora (mkt-v116):
+
+- **Contraste no escuro.** O cinza apagado (o *Ctrl K*, os números das visões
+  da Carteira, o dia do mês vizinho da agenda) dava 4,4:1 e o azul do texto (os
+  links, o *Ver a programação*) 4,3:1 no `--papel2`; o botão principal, branco
+  no azul, 3,6:1. O azul do escuro virou dois: o `--marca` (#5195e8), mais
+  claro, para o texto e os traços, e o `--marca-cheia` (#3277ca), mais escuro,
+  para o fundo que leva texto branco; o `--muito-fraco` foi a #95938d. No
+  claro, nada mudou.
+- **Acessibilidade.** As tabelas de números marcavam a ordem com um atributo
+  que só vale em tabela de verdade (agora a seta vem do `data-ord`, e a ordem
+  vai no nome do botão); o *Buscar frota* e os dias do calendário tinham um
+  nome que não batia com o texto à vista (o dia agora é "23 de outubro,
+  quinta"); o menu não tinha nome; e, no computador, a página ficava sem o
+  título principal para o leitor de tela (estava em `display: none`; agora só
+  sai da vista).
+- **A idade do pedido de tratativa** contava 24 horas, não o dia do
+  calendário: o pedido de ontem às 23h, visto hoje às 8h, aparecia como "hoje".
+- **Código sem uso.** Cerca de 130 linhas de CSS que nada usa (de telas e
+  filtros que já mudaram: o quadro da frota antigo, a faixa de paradas, os
+  filtros em pílula com o "+ Filtro", a lista de campos, o rótulo de seção),
+  uma conta que o desenho do painel fazia e jogava fora a cada vez (o recorte
+  com a Situação), uma função nunca chamada (`abertasEm`) e as letras
+  invisíveis de três padrões de texto, agora escritas por código (`\uFEFF`,
+  `\u{200D}`…). Ficaram, como pede o CLAUDE.md, o plano de segunda, a folha dia
+  a dia e o código das inspeções. Quatro funções só os testes usam
+  (`diasNaOficina`, `cargaHH`, `mesmaAtividade` e o `$`): candidatas, nada sai
+  sem o Mateus.
+- **Ficou para a etapa 12:** o número dentro da barra do avanço da Programação
+  (o branco no azul das liberadas não passa de 4,5:1 em nenhum dos temas) e as
+  cores de situação do escuro usadas como texto.
+
+**O que o código mede** (30/12/2026): 73 arquivos (fora o `vendor/`), 2,1 MB e
+34.908 linhas, 19% de comentários; 634 KB comprimidos. Só o `js/os/painel.js`
+tem 461 KB e 5.388 linhas. Trocar de aba no painel, no computador, leva uns 50
+ms na Visão geral e na Frotas, 150 a 200 ms na Programação e na Desempenho e
+190 a 270 ms na Carteira; abrir o painel, uns 1,3 s. O perfil da CPU diz onde:
+medir a largura e as alturas no meio do desenho (20 a 43 ms por troca), medir
+o texto dos gráficos (17 a 34 ms), converter as mesmas datas de novo (24 ms na
+Desempenho) e refazer as contas da programação (uns 40 ms).
+
+**O plano de 30/12/2026** (pedido do Mateus: "quero que o site tenha o foco no
+nosso controle de Ordens de Serviço, carteiras de equipamento e programação,
+vamos melhorar a interface, o design e as animações"). Proposta: nada começa
+sem a escolha dele, uma etapa por vez, e nada sai.
+
+9. **O site abre na OS.** Quem vê o painel abre direto no OS Makro (hoje abre
+   na Avaliação); no menu, as ordens de serviço no alto, com atalhos para a
+   Carteira de OS e a Programação; no celular, o OS Makro na barra de baixo
+   (hoje fica no *Mais*, a dois toques). Avaliação, Preventivas e Movimentação
+   continuam, logo abaixo. A escolha: a tela de abertura e a barra do celular.
+10. **A carteira por equipamento.** A aba Frotas é hoje um gráfico com uma
+    barra por frota (abertas e encerradas). Uma tabela, uma linha por frota,
+    com o que serve para decidir — abertas, não liberadas, sem data, sem
+    executante, a mais antiga e a idade (até 30 dias, 31 a 60, mais de 60) —,
+    ordenável, e o toque abre as OS da frota; o gráfico continua, a um toque. A
+    pergunta: mostrar junto a parada da preventiva marcada no mês, para juntar
+    na parada as OS abertas da frota (o site já tem o dado; só para o PCM)?
+11. **A semana da programação dia a dia.** A troca *Por dia · Por executante*
+    da próxima semana também para a semana em curso, com o que terminou e o
+    que falta em cada dia (o que ficou de ontem, à vista). Só se servir à
+    rotina: a pergunta é do Mateus.
+12. **O padrão visual.** (a) As cores de situação do escuro usadas como texto:
+    o vermelho do vencido e da P1 dá 3,6:1, o azul do em andamento 4,3, o cinza
+    da carteira e da cancelada 4,4, o verde 4,2 no `--papel3`; no claro, o
+    laranja da concluída com atraso 2,5 e o cinza da carteira 3,6 — o mesmo
+    tom, mais claro ou mais escuro, com foto de antes e depois. (b) O número
+    dentro das barras dos gráficos com a tinta escolhida pela cor da barra, e
+    fora dela quando nenhuma passa. (c) Um botão principal só: no escuro, o do
+    painel tem texto escuro e o do resto do site, branco. (d) Na ficha da OS, o
+    tipo ("Corretiva") só quando não repete a categoria.
+13. **As animações**, cada uma curta (menos de 0,2 s) e desligada para quem
+    pede menos movimento no aparelho: abrir e fechar o recolhido (o *Mais
+    análises*, o *Como é contado*, os cartões do celular) deslizando, em vez de
+    pular; o traço da aba aberta indo até a aba nova; ao filtrar, o número
+    contando do valor de antes até o novo (hoje redesenha parado); e as telas
+    do site entrando como as abas do painel. Nada gira nem fica se mexendo; o
+    Mateus escolhe quais.
+14. **Mais rápido e mais enxuto**, com a medida acima. (a) O desenho do painel
+    medir uma vez e guardar o que mediu (a largura, o texto), as datas
+    convertidas uma vez por OS e as contas da programação guardadas por
+    período: a meta é trocar de aba em menos de 100 ms. (b) O `painel.js`
+    dividido por aba, carregando só o que a aba usa (abre mais rápido, e mexer
+    numa aba não arrisca as outras). (c) Publicar minificado (sem os
+    comentários) pede um passo de montagem na publicação: a recomendação é
+    não, por agora — depois da primeira visita, o site fica guardado no
+    aparelho. (d) O d3 inteiro (280 KB) para 17 funções: um pacote só com elas
+    (opcional).
+
 ---
 
 ## Desde 21/10/2026: a avaliação da operação
@@ -2863,7 +2964,8 @@ achou, e como ficou:
   texto dentro do painel de OS ainda era a Nunito do primeiro. Agora é **um
   bloco só**, no alto do `css/mkt.css`: as superfícies (`--fundo`, `--papel`,
   `--papel2`, `--papel3`, `--linha`, `--borda`), o texto (`--texto`, `--fraco`,
-  `--muito-fraco`), a marca (`--azul-makro`, `--marca`, `--marca-clara`), a
+  `--muito-fraco`), a marca (`--azul-makro`, `--marca`, `--marca-clara` e, desde
+  30/12/2026, o `--marca-cheia`, o fundo azul que leva texto branco), a
   situação (`--ok` = sucesso, `--hoje` = atenção, `--vencida` = erro,
   `--andando` = informação, cada uma com o `-fundo`), a prioridade (`--p1`,
   `--p2`, `--p3`), as séries dos gráficos (`--s1` a `--s5`) e as medidas
