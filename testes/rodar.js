@@ -3283,6 +3283,65 @@ titulo("as animações curtas (30/12/2026, a etapa 13): até 0,2 s, desligadas c
     dur ? dur[0] : "sem o .tela-entra");
 }
 
+titulo("mais rápido (30/12/2026, a etapa 14): o que as contas guardam dá o mesmo que contar de novo");
+{
+  const IND = await import("../js/os/indicadores.js");
+  // a segunda-feira de cada dia de 2025 a 2027 (as 53 semanas de 2026 e a virada para 2027), guardada, igual à conta direta
+  const direta = (d) => { const ms = Date.parse(d + "T00:00:00Z"); return new Date(ms - ((new Date(ms).getUTCDay() + 6) % 7) * 864e5).toISOString().slice(0, 10); };
+  const dias = [];
+  for (let ms = Date.UTC(2025, 0, 1); ms <= Date.UTC(2027, 11, 31); ms += 864e5) dias.push(new Date(ms).toISOString().slice(0, 10));
+  const errados = [...dias, ...dias].filter((d) => IND.segundaDe(d) !== direta(d));
+  igual("a segunda-feira de cada dia de 2025 a 2027, guardada, é a da conta direta (duas passadas: a segunda já vem da guarda)",
+    [errados.length, IND.segundaDe("2026-12-31"), IND.segundaDe("2027-01-03"), IND.segundaDe("2027-01-04")], [0, "2026-12-28", "2026-12-28", "2027-01-04"]);
+  igual("e as contas de data em volta continuam: o dia antes, o domingo da semana", [IND.diaAntes("2027-01-01"), IND.domingoDe("2026-12-30")], ["2026-12-31", "2027-01-03"]);
+  // as datas programadas: a OS fixada guarda a conta (e a guardada não muda); a que não foi fixada conta a cada vez
+  const os = (x) => ({ k: "01|1", abertura: "2026-12-01", liberada: "2026-12-01", classe: "E", progEm: "2026-12-10", prevs: ["2026-12-01", "2026-12-12"], ...x });
+  const solta = os({}), fixa = os({ k: "01|2" });
+  IND.fixarDatasProgramadas([fixa]);
+  const antes = [IND.datasProgramadas(solta), IND.datasProgramadas(fixa)];
+  solta.progEm = "2026-12-20"; fixa.progEm = "2026-12-20";
+  let mudou = true;
+  try { IND.datasProgramadas(fixa).push("2027-01-01"); } catch (e) { mudou = false; }
+  igual("as datas programadas: a fixada guarda a conta, igual à de contar (a do dia da abertura fora), e a guardada não muda; a solta conta a cada vez",
+    [antes, IND.datasProgramadas(solta), IND.datasProgramadas(fixa), mudou],
+    [[["2026-12-10", "2026-12-12"], ["2026-12-10", "2026-12-12"]], ["2026-12-20", "2026-12-12"], ["2026-12-10", "2026-12-12"], false]);
+  // e o painel: fixa as OS do pacote uma vez, guarda o recorte pela assinatura dos filtros e a conta da programação por
+  // lista e período, e a largura dos textos só com as fontes carregadas
+  const pj = readFileSync(resolve(RAIZ, "js/os/painel.js"), "utf8");
+  ok("o painel fixa as datas programadas das OS do pacote, depois de montadas", /IND\.fixarDatasProgramadas\(OS_TUDO\);/.test(pj) &&
+    pj.indexOf("IND.fixarDatasProgramadas(OS_TUDO);") > pj.indexOf("o.busca = norm("));
+  ok("o recorte é refeito quando a assinatura dos filtros muda (o período, a busca, cada filtro, os negados e as faixas), conferida a cada pedido",
+    /const assinaturaFiltros = \(\) => JSON\.stringify\(\[periodo\(\), F\.q, MULTI\.map\(\(k\) => \[\.\.\.F\[k\]\]\), \[\.\.\.F\.neg\], F\.r\]\);/.test(pj) &&
+    /if \(!cacheSemSit \|\| a !== assinaturaSemSit\) \{ cacheSemSit = recorte\(\{ sem: 'sit' \}\); assinaturaSemSit = a; \}/.test(pj));
+  ok("a conta da programação guardada pela lista e pelo período (de, até e o fim das encerradas), devolvida numa cópia",
+    /const k = p\.de \+ '\|' \+ p\.ate \+ '\|' \+ \(p\.fechAte \|\| ''\);/.test(pj) && /return \{ \.\.\.p, \.\.\.x \};/.test(pj));
+  ok("a largura do texto só fica guardada com as fontes carregadas e maior que zero",
+    /if \(w > 0 && document\.fonts && document\.fonts\.status === 'loaded'\)/.test(pj));
+  ok("a série do backlog (a conta de cada período) guardada por lista e período, como a da programação",
+    /const serieCarteira = \(todas, sel, esc\) => janelaDe\(sel, esc\)\.map\(\(b\) => \(\{ \.\.\.movimentoDe\(todas, b\.de, b\.ate\), \.\.\.b \}\)\);/.test(pj));
+  const diretas = pj.split("\n").filter((l) => /IND\.(movimento|indicadores|porBalde)\(/.test(l) && !/^\s*if \(!x\) \{ x = IND\.movimento\(lista, \{ de, ate, base: D\.base \}\); m\.set\(k, x\); \}$/.test(l)
+    && !/^\s*const indicadoresDe = /.test(l) && !/\(\) => IND\.porBalde\(R\.todas, baldes, D\.base, IC\)\)/.test(l));
+  ok("o backlog de cada período, os Indicadores e a série deles só pelas contas guardadas (movimentoDe, indicadoresDe, guardarConta)",
+    !diretas.length, diretas.slice(0, 3).map((l) => l.trim().slice(0, 90)).join(" | "));
+  // a ordem em português num comparador feito uma vez (o localeCompare com as opções faz um a cada comparação)
+  const ij = readFileSync(resolve(RAIZ, "js/os/indicadores.js"), "utf8");
+  const comOpcoes = [...pj.split("\n"), ...ij.split("\n")].filter((l) => /localeCompare\([^)]*['"]pt['"]/.test(l));
+  ok("nenhum localeCompare com 'pt' no painel e nas contas: a ordem vem do PT e do PT_NUM (Intl.Collator, feito uma vez)",
+    !comOpcoes.length && /const PT_NUM = new Intl\.Collator\('pt', \{ numeric: true \}\)\.compare, PT = new Intl\.Collator\('pt'\)\.compare;/.test(pj),
+    comOpcoes.slice(0, 3).join(" | "));
+  igual("e o comparador dá a mesma ordem do localeCompare (as frotas com número, os nomes com acento)",
+    ["F-10", "F-2", "f-1", "Álvaro", "alberto", "Zé", "F-2A"].sort(new Intl.Collator("pt", { numeric: true }).compare),
+    ["F-10", "F-2", "f-1", "Álvaro", "alberto", "Zé", "F-2A"].sort((x, y) => x.localeCompare(y, "pt", { numeric: true })));
+  // o desenho: as abas se arrumam antes de a seção nova aparecer; a entrada mede tudo antes de escrever
+  const dj = pj.slice(pj.indexOf("  function desenharJa() {"), pj.indexOf("  function animarEntrada("));
+  ok("no desenho, as abas se arrumam antes de a seção nova aparecer (a medida não monta a seção com o desenho velho)",
+    dj.indexOf("arrumarAbas();") > 0 && dj.indexOf("arrumarAbas();") < dj.indexOf("for (const a of ABAS) $('#' + a).hidden = !vis.includes(a);") &&
+    dj.indexOf("for (const a of ABAS) $('#' + a).hidden = !vis.includes(a);") < dj.indexOf("DESENHO[V.aba](R);"));
+  const ae = pj.slice(pj.indexOf("  function animarEntrada("), pj.indexOf("  function pararEntrada() {"));
+  ok("e a entrada da aba mede a base dos gráficos antes de escrever as classes e os atrasos",
+    ae.indexOf("b.getBBox()") > 0 && ae.indexOf("b.getBBox()") < ae.indexOf("b.classList.add('ent')") && !/void cx\.offsetWidth/.test(ae));
+}
+
 titulo("o JS — o append e o replaceChildren do navegador não recebem null");
 {
   const { readdir } = await import("node:fs/promises");

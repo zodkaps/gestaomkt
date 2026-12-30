@@ -157,6 +157,10 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
   const CATS = D.cats || [], CLS = D.classe || [];
 
   // ── as OS ──
+  // (30/12/2026, a etapa 14) a ordem alfabética do português, com os números em ordem de número (F-2 antes de F-10): um
+  // comparador só, feito uma vez — o localeCompare com as opções faz um a cada comparação, e a tabela de OS ordena
+  // milhares delas a cada desenho. A ordem é a mesma (o localeCompare com 'pt' e as opções é este comparador).
+  const PT_NUM = new Intl.Collator('pt', { numeric: true }).compare, PT = new Intl.Collator('pt').compare;
   const DIA = 864e5;
   const ref = Date.parse(D.base + 'T00:00:00Z');
   const t = (iso) => Date.parse(iso + 'T00:00:00Z');
@@ -175,7 +179,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     espTxt: a[18] || '', espList: a[18] ? a[18].split('; ') : [], progEm: a[19] || '', abertaPor: a[20] || '', origemHist: a[21] === 'H', fimReal: a[22] || '', quem: [] }));
   for (const [nome, l] of Object.entries(D.exec)) for (const [i, h, hp, prev, real] of l) OS_TUDO[i].quem.push({ nome, h: h || 0, hp: hp || 0, prev: prev || '', real: real || '' });
   for (const o of OS_TUDO) {
-    o.quem.sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
+    o.quem.sort((a, b) => PT(a.nome, b.nome));
     o.pessoas = o.quem.filter((q) => q.nome !== TERCEIRO);
     // terceirizada: a STJ marca Terceiro, a mão de obra é "Terceiro", ou a STL tem o insumo Terceiro (revisão de 03/11)
     o.grupo = o.tercSTJ || o.tercSTL || o.quem.some((q) => q.nome === TERCEIRO) ? 'T' : o.pessoas.length ? 'I' : 'S';
@@ -196,6 +200,8 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     o.k = IND.chaveOS(o.filial, o.os);
     o.busca = norm([o.os, o.frota, o.servico, o.equip, o.cat, CLASSE[o.classe], o.tipo, o.quemTxt, o.obs, o.servCod, o.ccusto, o.espTxt, o.abertaPor, o.abertaPor.replace(/\D/g, '')].join(' '));
   }
+  // (30/12/2026, a etapa 14) as datas que programam cada OS, contadas uma vez (as OS não mudam depois daqui)
+  IND.fixarDatasProgramadas(OS_TUDO);
   // (02/12/2026, pedido do Mateus) as reprogramações: o histórico da data programada que vem no pacote (D.reprog,
   // gravado a cada atualização com o Protheus — js/os/reprogramacoes.js). Sem ele (o pacote de antes disso), nada.
   const HIST_RP = Array.isArray(D.reprog) ? D.reprog : null;
@@ -212,11 +218,11 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
   // (11/11/2026, pedido do Mateus) as preventivas (com Plano Manut. no Protheus) ficam fora da carteira: os números,
   // os gráficos e as listas da carteira são das corretivas; as preventivas têm a aba delas (OS preventivas)
   const OS = OS_TUDO.filter((o) => o.tipo !== 'Preventiva'), OS_PREV = OS_TUDO.filter((o) => o.tipo === 'Preventiva');
-  const FROTAS = [...new Set([...D.frotas_lista, ...OS_TUDO.map((o) => o.frota)])].sort((a, b) => a.localeCompare(b, 'pt', { numeric: true }));
-  const EQUIPS = [...new Set(OS_TUDO.map((o) => o.equip).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt'));
+  const FROTAS = [...new Set([...D.frotas_lista, ...OS_TUDO.map((o) => o.frota)])].sort((a, b) => PT_NUM(a, b));
+  const EQUIPS = [...new Set(OS_TUDO.map((o) => o.equip).filter(Boolean))].sort((a, b) => PT(a, b));
   const FILIAIS = [...new Set(OS_TUDO.map((o) => o.filial))].sort();
   // na lista do filtro, só nome de gente: a STL às vezes traz "-" no lugar do nome
-  const NOMES = Object.keys(D.exec).filter((n) => n !== TERCEIRO && /[a-zà-ú]/i.test(n)).sort((a, b) => a.localeCompare(b, 'pt'));
+  const NOMES = Object.keys(D.exec).filter((n) => n !== TERCEIRO && /[a-zà-ú]/i.test(n)).sort((a, b) => PT(a, b));
   const eqDe = new Map();
   for (const o of OS_TUDO) if (o.equip && !eqDe.has(o.frota)) eqDe.set(o.frota, o.equip);
   // os que o PCM acompanha de perto: vêm com os dados (a base histórica), não do código — o
@@ -319,7 +325,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
   }
   const PREV = { vencida: 'Prevista e a data já passou', futura: 'Prevista de hoje em diante', sem: 'Sem data prevista na STL' };
   const SEM_EQUIP = 'Sem equipamento', SEM_CC = 'Sem centro de custo';
-  const ordPt = (a, b) => a.localeCompare(b, 'pt', { numeric: true });
+  const ordPt = PT_NUM;
   const mesRot = (m) => MESES[Number(m.slice(5, 7)) - 1] + ' de ' + m.slice(0, 4);
   const MESES_AB = [...new Set(OS_TUDO.map((o) => o.abertura.slice(0, 7)).filter(Boolean))].sort().reverse();
   const MESES_FIM = [...new Set(OS_TUDO.filter((o) => o.fim).map((o) => o.fim.slice(0, 7)))].sort().reverse();
@@ -394,10 +400,17 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     const base = todas.filter((o) => { if (o.sit !== 'F') return true; const sd = IND.saidaDe(o); return sd >= p.desde && sd <= p.ate; });
     return { p, todas, base, abertas: base.filter((o) => o.sit !== 'F'), fechadas: base.filter((o) => o.sit === 'F') };
   }
-  // o recorte sem a Situação, que várias partes usam no mesmo desenho: um por desenho (só dentro dele —
-  // fora, os filtros podem ter mudado sem desenhar ainda)
-  let cacheSemSit = null;
-  const semSituacao = () => cacheSemSit || (cacheSemSit = recorte({ sem: 'sit' }));
+  // o recorte sem a Situação, que várias partes usam no mesmo desenho. (30/12/2026, a etapa 14) Guardado enquanto o
+  // período, a busca e os filtros não mudam (a assinatura deles, conferida a cada pedido; as chaves dos filtros são das
+  // OS, que não mudam): a troca de aba refazia o mesmo recorte a cada desenho, e as contas da programação de cada semana
+  // em cima dele (contaProg)
+  let cacheSemSit = null, assinaturaSemSit = '';
+  const assinaturaFiltros = () => JSON.stringify([periodo(), F.q, MULTI.map((k) => [...F[k]]), [...F.neg], F.r]);
+  const semSituacao = () => {
+    const a = assinaturaFiltros();
+    if (!cacheSemSit || a !== assinaturaSemSit) { cacheSemSit = recorte({ sem: 'sit' }); assinaturaSemSit = a; }
+    return cacheSemSit;
+  };
   const unicaFrota = () => (F.frota.size === 1 && !F.neg.has('frota') ? [...F.frota][0] : '');
   const zerarPaginas = () => { for (const k of Object.keys(V.cart)) V.cart[k].lim = PASSO(); };
   const so = (k, ...v) => { F[k] = new Set(v); F.neg.delete(k); };
@@ -877,7 +890,24 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     if (o.halo) t.style('paint-order', 'stroke').style('stroke', 'var(--papel)').style('stroke-width', '3.5px').style('stroke-linejoin', 'round');
     return t;
   };
-  const medidor = (svg, tam) => { const m = svg.append('text').style('font-size', tam + 'px'); return { w: (s) => (m.text(s), m.node().getComputedTextLength()), fim: () => m.remove() }; };
+  // (30/12/2026, a etapa 14) a largura de cada texto, medida uma vez (pelo tamanho da letra e o texto; os gráficos usam
+  // todos a mesma fonte): cada medida obrigava o navegador a montar a página de novo, a cada filtro e a cada letra da
+  // busca. Só guarda com as fontes carregadas (antes, a medida seria a da fonte de reserva) e o que mediu mais que zero.
+  const LARG_TXT = new Map();
+  const medidor = (svg, tam) => {
+    let m = null;
+    return {
+      w: (s) => {
+        const k = tam + '|' + s, v = LARG_TXT.get(k);
+        if (v !== undefined) return v;
+        if (!m) m = svg.append('text').style('font-size', tam + 'px');
+        const w = m.text(s).node().getComputedTextLength();
+        if (w > 0 && document.fonts && document.fonts.status === 'loaded') { if (LARG_TXT.size > 2e4) LARG_TXT.clear(); LARG_TXT.set(k, w); }
+        return w;
+      },
+      fim: () => { if (m) m.remove(); },
+    };
+  };
 
   // a barra (v8, 05/11/2026): a ponta, onde está o número, com 4px redondos; a base reta, no eixo
   function barra(g, x, y, w, h, cor, ponta = true) {
@@ -1213,7 +1243,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
 
   const ORD_FROTA = { ab: ['Abertas', (a, b) => b.A + b.P - a.A - a.P || b.F - a.F], fe: ['Encerradas', (a, b) => b.F - a.F || b.A + b.P - a.A - a.P],
     tot: ['Total', (a, b) => b.A + b.P + b.F - a.A - a.P - a.F], frota: ['Frota', () => 0] };
-  const ordenaFrotas = (l) => [...l].sort((a, b) => ORD_FROTA[V.frotaOrd][1](a, b) || a.frota.localeCompare(b.frota, 'pt', { numeric: true }));
+  const ordenaFrotas = (l) => [...l].sort((a, b) => ORD_FROTA[V.frotaOrd][1](a, b) || PT_NUM(a.frota, b.frota));
   /** Os controles do gráfico por frota: a ordem. */
   function controlesFrota(alvo) {
     const seg = el('div', { class: 'seg', role: 'group', 'aria-label': 'Ordenar as frotas por' }, ...Object.entries(ORD_FROTA).map(([k, [rot]]) =>
@@ -1228,7 +1258,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     const val = (r) => (col.ord ? col.ord(r) : r[col.k]);
     const l = [...linhas].sort((a, b) => {
       const x = val(a), y = val(b);
-      const d = typeof x === 'number' || typeof y === 'number' ? (x ?? -1) - (y ?? -1) : String(x ?? '').localeCompare(String(y ?? ''), 'pt', { numeric: true });
+      const d = typeof x === 'number' || typeof y === 'number' ? (x ?? -1) - (y ?? -1) : PT_NUM(String(x ?? ''), String(y ?? ''));
       return o.dir === 'asc' ? d : -d;
     });
     const cab = el('tr', {}, ...cols.map((c) => el('th', { class: [c.num ? 'n' : '', c.esc ? 'esc' : ''].join(' ').trim() || null,
@@ -1569,7 +1599,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     const sel = periodoSel(), esc = escSerie(sel), unid = unidDe(esc);
     // o resumo do período (11/11/2026): as cinco perguntas — quanto havia, quanto entrou, quanto saiu (com as
     // antigas), quanto há e se a carteira andou ou só girou —, cada número com o período anterior
-    const mv = IND.movimento(R.todas, { de: sel.de, ate: sel.ate, base: D.base });
+    const mv = movimentoDe(R.todas, sel.de, sel.ate);
     const pa = IND.anterior({ desde: sel.de, ate: sel.ate, base: D.base, unidade: sel.unidade });
     const rotAnt = pa.desde === pa.ate ? dm(pa.desde) : `${dm(pa.desde)} a ${dm(pa.ate)}`;
     const pctV = mv.variacaoPct == null || !mv.variacao ? '' : ` (${sinalPc(mv.variacaoPct)})`, pctF = pctV ? `; ${sinalPc(mv.variacaoPct)}` : '';
@@ -1720,7 +1750,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
   function desenharIndicadores(R) {
     const raiz = $('#indicadores');
     const p = { desde: R.p.desde, ate: R.p.ate, base: D.base }, pa = IND.anterior({ ...p, unidade: unidadeDe(R.p.desde, R.p.ate) });
-    const k = IND.indicadores(R.todas, { ...p, ic: IC }), a = IND.indicadores(R.todas, { ...pa, ic: IC });
+    const k = indicadoresDe(R.todas, p.desde, p.ate), a = indicadoresDe(R.todas, pa.desde, pa.ate);
     const nomeAnt = pa.desde === pa.ate ? dma(pa.desde) : `${dma(pa.desde)} a ${dma(pa.ate)}`;
     // a comparação: a seta, "melhor" ou "pior" escrito (a cor nunca sozinha) e o número de antes
     const compara = (agora, antes, melhor, fmt) => {
@@ -1819,7 +1849,8 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
       { titulo: 'Situação das abertas', sub: 'abertas', aoClicar: (f) => aplicar(() => so('sit', f.v), 'carteira') });
     // a aderência de cada pedaço vem do IND.porBalde (21/12/2026): das programadas de cada semana já fechada, as que
     // terminaram dentro dela — a mesma conta do número dos Indicadores, com as semanas congeladas
-    const pb = IND.porBalde(R.todas, serieI.map((l) => ({ chave: l.chave, de: l.de, ate: l.ate, rot: l.curto, nome: l.rot })), D.base, IC)
+    const baldes = serieI.map((l) => ({ chave: l.chave, de: l.de, ate: l.ate, rot: l.curto, nome: l.rot }));
+    const pb = guardarConta(R.todas, 'balde|' + baldes.map((b) => [b.chave, b.de, b.ate, b.rot, b.nome].join('|')).join(';'), () => IND.porBalde(R.todas, baldes, D.base, IC))
       .map((x) => ({ ...x, med: x.tempo == null ? 0 : x.tempo, falta: x.programadas - x.cumpridas }));
     colunasEmPe($('#g-tempo'), { linhas: pb, partes: [{ k: 'med', nome: 'Mediana (dias)', cor: COR.A }], titulo: 'Tempo para encerrar', H: 250, passoMin: 34, passoMax: 80, bwMax: 30,
       nomes: (l) => ({ fortes: [l.rot], fracos: [l.fechadas ? plural(l.fechadas, 'OS', 'OS') : '—'] }),
@@ -1864,7 +1895,28 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
   /** As contas de um período: as programadas e o que foi delas, e todas as finalizadas nele (as contas
    *  estão em js/os/indicadores.js, com teste). `fechAte`: até quando a fechada conta "no período" (a
    *  semana cortada pelo mês conta até o domingo dela). */
-  const contaProg = (lista, p) => ({ ...p, ...IND.progFin(lista, { ...p, ic: IC }), congelada: IND.semanaCongelada(p, IC) });
+  // (30/12/2026, a etapa 14) guardada por lista e período: a série de semanas da Programação e da Visão geral contava
+  // tudo de novo a cada troca de aba (a lista é o recorte, guardado enquanto os filtros não mudam)
+  const PROG_DE = new WeakMap();
+  const contaProg = (lista, p) => {
+    let m = PROG_DE.get(lista);
+    if (!m) { m = new Map(); PROG_DE.set(lista, m); }
+    const k = p.de + '|' + p.ate + '|' + (p.fechAte || '');
+    let x = m.get(k);
+    if (!x) { x = { ...IND.progFin(lista, { ...p, ic: IC }), congelada: IND.semanaCongelada(p, IC) }; m.set(k, x); }
+    return { ...p, ...x };
+  };
+  // (30/12/2026, a etapa 14) as outras contas por período (os Indicadores, a série da Desempenho) guardadas do mesmo
+  // jeito: por lista e pela chave dos parâmetros. As OS, o dia do export e as semanas congeladas (IC) não mudam com o
+  // painel aberto; a conta guardada só é lida.
+  const CONTAS_DE = new WeakMap();
+  const guardarConta = (lista, chave, f) => {
+    let m = CONTAS_DE.get(lista);
+    if (!m) { m = new Map(); CONTAS_DE.set(lista, m); }
+    if (!m.has(chave)) m.set(chave, f());
+    return m.get(chave);
+  };
+  const indicadoresDe = (lista, desde, ate) => guardarConta(lista, 'ind|' + desde + '|' + ate, () => IND.indicadores(lista, { desde, ate, base: D.base, ic: IC }));
   // programada (11/11/2026): com a data no período e com executante (IND.contaComoProgramada)
   // (19/11/2026) a data programada é a da STJ ou uma previsão da STL (IND.programadaEntre)
   // (02/12/2026) nas semanas congeladas, quem estava programado nelas (IND.noPeriodo)
@@ -1921,6 +1973,16 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
   // Todas / Com executante / Sem executante: vale só na aba (não liga o filtro Executante da barra)
   const QUAIS = { todas: ['Todas', () => true], com: ['Com executante', (o) => o.grupo !== 'S'], sem: ['Sem executante', (o) => o.grupo === 'S'] };
   const daQuais = (est) => (QUAIS[est.quais] || QUAIS.todas)[1];
+  // (30/12/2026, a etapa 14) "quais OS" de uma lista, guardado por lista e escolha: a lista nova a cada desenho fazia a
+  // conta guardada por lista (contaProg) começar do zero a cada troca de aba
+  const QUAIS_DE = new WeakMap();
+  const soQuais = (lista, est) => {
+    let m = QUAIS_DE.get(lista);
+    if (!m) { m = new Map(); QUAIS_DE.set(lista, m); }
+    const k = QUAIS[est.quais] ? est.quais : 'todas';
+    if (!m.has(k)) m.set(k, lista.filter(daQuais(est)));
+    return m.get(k);
+  };
   const segQuaisDe = (est) => el('div', { class: 'seg', role: 'group', 'aria-label': 'Quais OS' }, ...Object.entries(QUAIS).map(([kk, [rot]]) =>
     el('button', { type: 'button', 'aria-pressed': String((est.quais || 'todas') === kk), text: rot, on: { click: () => { est.quais = kk; zerarPaginas(); desenhar(); } } })));
 
@@ -2029,14 +2091,14 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
   function desenharProg() {
     const raiz = $('#programacao');
     const pg = V.pg;
-    const todas = semSituacao().todas.filter(daQuais(pg));
+    const todas = soQuais(semSituacao().todas, pg);
     const sel = periodoSel(), passou = sel.ate < D.base;
     const x = contaProg(todas, sel);
-    const mv = IND.movimento(todas, { de: sel.de, ate: sel.ate, base: D.base });
+    const mv = movimentoDe(todas, sel.de, sel.ate);
     // para comparar: as programadas do período anterior inteiro; o movimento, nos mesmos dias
     const pp = periodoAndado(-1), xA = contaProg(todas, { de: pp.desde, ate: pp.ate });
     const pa = IND.anterior({ desde: sel.de, ate: sel.ate, base: D.base, unidade: sel.unidade });
-    const mvA = IND.movimento(todas, { de: pa.desde, ate: pa.ate, base: D.base });
+    const mvA = movimentoDe(todas, pa.desde, pa.ate);
     // (21/12/2026) as encerradas do período anterior pela mesma conta das de agora (IND.progFin), e não pelo movimento:
     // as duas só diferem na OS sem data de abertura, mas a comparação tem de ser de igual para igual
     const finA = IND.progFin(todas, { de: pa.desde, ate: pa.ate, ic: IC }).fin;
@@ -2569,7 +2631,18 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
 
   // ── a evolução (11/11/2026): a conta do período (IND.movimento) em cada período da série ──
   /** Os períodos da série até o escolhido, cada um com a conta da carteira (inicial, novas, encerradas, final…). */
-  const serieCarteira = (todas, sel, esc) => janelaDe(sel, esc).map((b) => ({ ...IND.movimento(todas, { de: b.de, ate: b.ate, base: D.base }), ...b }));
+  // (30/12/2026, a etapa 14) a conta de cada período guardada por lista e período, como a da programação (contaProg): a
+  // Visão geral e a Desempenho contavam a série inteira de novo a cada troca de aba. A conta guardada só é lida.
+  const MOV_DE = new WeakMap();
+  const movimentoDe = (lista, de, ate) => {
+    let m = MOV_DE.get(lista);
+    if (!m) { m = new Map(); MOV_DE.set(lista, m); }
+    const k = de + '|' + ate;
+    let x = m.get(k);
+    if (!x) { x = IND.movimento(lista, { de, ate, base: D.base }); m.set(k, x); }
+    return x;
+  };
+  const serieCarteira = (todas, sel, esc) => janelaDe(sel, esc).map((b) => ({ ...movimentoDe(todas, b.de, b.ate), ...b }));
   /** A reta dos mínimos quadrados pelos pontos (x, y): y = a + b·x. Com menos de 3 pontos, não há tendência. */
   function tendenciaDe(xs, ys) {
     if (xs.length < 3) return null;
@@ -2699,13 +2772,13 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
   function desenharAvanco() {
     const raiz = $('#avanco');
     const av = V.av;
-    const todas = semSituacao().todas.filter(daQuais(av));
+    const todas = soQuais(semSituacao().todas, av);
     const sel = periodoSel(), noAtual = sel.ate >= D.base;
     // a conta do período (a mesma da Visão geral e dos Indicadores) e a do período anterior, para comparar
-    const mv = IND.movimento(todas, { de: sel.de, ate: sel.ate, base: D.base });
+    const mv = movimentoDe(todas, sel.de, sel.ate);
     const futAv = noAtual ? todas.filter((o) => IND.abreDepois(o, D.base)).length : 0;
     const pa = IND.anterior({ desde: sel.de, ate: sel.ate, base: D.base, unidade: sel.unidade });
-    const mvA = IND.movimento(todas, { de: pa.desde, ate: pa.ate, base: D.base });
+    const mvA = movimentoDe(todas, pa.desde, pa.ate);
     const rotAnt = pa.desde === pa.ate ? dm(pa.desde) : `${dm(pa.desde)} a ${dm(pa.ate)}`;
     const x = contaAvanco(todas, sel);   // OS por OS (as listas e cada pessoa): as mesmas contas do movimento
     const por = av.por;
@@ -2773,7 +2846,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     }
     const grupoDe = { [GRUPO.S]: 'g:S', [GRUPO.T]: 'g:T' };
     const linhas = [...m.values()].map((y) => somaAvanco({ ...y, aponta: por === 'exec' && !grupoDe[y.chave] ? aponta(y.nome) : true }));
-    const noGrafico = linhas.filter((y) => y.tinha && !grupoDe[y.chave]).sort((a, b) => b.tinha - a.tinha || b.fechou - a.fechou || a.nome.localeCompare(b.nome, 'pt', { numeric: true }));
+    const noGrafico = linhas.filter((y) => y.tinha && !grupoDe[y.chave]).sort((a, b) => b.tinha - a.tinha || b.fechou - a.fechou || PT_NUM(a.nome, b.nome));
     const curto = por === 'exec' ? curtos(noGrafico.map((y) => y.nome)) : null;
     const gCada = el('div', { class: 'graf rolar-x' }), notaCada = el('p', { class: 'nota' });
     const cada = el('article', { class: 'cartao c12', 'data-imagem': true },
@@ -2847,7 +2920,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     const raiz = $('#preventivas');
     const Rp = recorte({ sem: 'sit', lista: OS_PREV }), sel = periodoSel();
     const ab = Rp.abertas, lib = ab.filter((o) => o.sit === 'A').length, v90 = ab.filter((o) => o.faixa === 3).length;
-    const mv = IND.movimento(Rp.todas, { de: sel.de, ate: sel.ate, base: D.base }), pg = contaProg(Rp.todas, sel);
+    const mv = movimentoDe(Rp.todas, sel.de, sel.ate), pg = contaProg(Rp.todas, sel);
     // (19/11/2026) as preventivas com a data programada no período e ninguém na STL: não contam como programadas, e o
     // "Ver quais" põe só elas na lista de baixo (o mesmo botão volta para todas)
     const estP = V.cart.prev || (V.cart.prev = { lim: PASSO() });
@@ -2874,7 +2947,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
       if (!m.has(o.frota)) m.set(o.frota, { chave: o.frota, frota: o.frota, sub: eqDe.get(o.frota) || '', A: 0, P: 0, F: 0 });
       m.get(o.frota)[o.sit]++;
     }
-    const pf = [...m.values()].sort((x, y) => y.A + y.P - x.A - x.P || y.F - x.F || x.frota.localeCompare(y.frota, 'pt', { numeric: true }));
+    const pf = [...m.values()].sort((x, y) => y.A + y.P - x.A - x.P || y.F - x.F || PT_NUM(x.frota, y.frota));
     const gF = el('div', { class: 'graf rolar-x' });
     const porFr = el('article', { class: 'cartao c12', id: 'prev-frotas', 'data-imagem': true },
       el('div', { class: 'cab' }, el('div', {}, el('h2', { text: 'Preventivas por frota' }),
@@ -3019,7 +3092,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     const raiz = $('#auditoria');
     carregarAuditoria();
     const todas = semSituacao().todas, sel = periodoSel();
-    const mv = IND.movimento(todas, { de: sel.de, ate: sel.ate, base: D.base });
+    const mv = movimentoDe(todas, sel.de, sel.ate);
     const cab = (tit, nota, ...acoes) => el('div', { class: 'cab' }, el('div', {}, el('h2', { text: tit }), el('p', { class: 'nota', text: nota })), el('div', { class: 'acoes' }, ...acoes));
     // o funil: cada linha da STJ e o que foi feito dela
     const A = D.auditoria;
@@ -3305,7 +3378,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
       pf.get(o.frota)['f' + faixaP(o)]++;
     }
     const totP = (l) => l.f0 + l.f1 + l.f2;
-    const linF = [...pf.values()].sort((a, b) => totP(b) - totP(a) || b.f2 - a.f2 || a.frota.localeCompare(b.frota, 'pt', { numeric: true }));
+    const linF = [...pf.values()].sort((a, b) => totP(b) - totP(a) || b.f2 - a.f2 || PT_NUM(a.frota, b.frota));
     const gF = el('div', { class: 'graf rolar-x' }), notaF = el('p', { class: 'nota' });
     const cF = el('article', { class: 'cartao c12', 'data-imagem': true },
       el('div', { class: 'cab' }, el('div', {}, el('h2', { text: 'Não liberadas por frota' }), notaF), el('div', { class: 'acoes' })),
@@ -3371,8 +3444,8 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     const valor = (l, k) => (k === '_tot' ? total(l) : k === '_nome' ? l.chave : vDe[k] ? vDe[k](l) : l[k] || 0);
     const ord = [...linhas].sort((a, b) => {
       const x = valor(a, o.k), y = valor(b, o.k);
-      const d = typeof x === 'number' ? x - y : String(x).localeCompare(String(y), 'pt', { numeric: true });
-      return (o.dir === 'asc' ? d : -d) || total(b) - total(a) || String(a.chave).localeCompare(String(b.chave), 'pt', { numeric: true });
+      const d = typeof x === 'number' ? x - y : PT_NUM(String(x), String(y));
+      return (o.dir === 'asc' ? d : -d) || total(b) - total(a) || PT_NUM(String(a.chave), String(b.chave));
     });
     guardarDados(alvo, { titulo: '', cab: [nome.rot, totalRot, ...cols.map((c) => c.rot)],
       linhas: ord.map((l) => [nome.ver(l).filter(Boolean).join(' · '), total(l), ...cols.map((c) => { const v = c.val ? c.val(l) : l[c.k] || 0; return c.fmt ? c.fmt(v) : v; })]) });
@@ -3606,7 +3679,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     $('#leg-exec').replaceChildren(...itensBK());
     $('#leg-exec').append(el('span', { text: 'o número no fim é o total de OS da pessoa' }));
     const h = (v) => (v ? nh.format(v) + ' h' : '—');
-    const porFechar = [...linhas].sort((a, b) => b.abrir - a.abrir || b.abrir + b.F - a.abrir - a.F || a.nome.localeCompare(b.nome, 'pt'));
+    const porFechar = [...linhas].sort((a, b) => b.abrir - a.abrir || b.abrir + b.F - a.abrir - a.F || PT(a.nome, b.nome));
     const curto = curtos([...new Set([...todas, ...linhas].map((l) => l.nome))]);
     const rola = barrasBacklog($('#g-exec'), { linhas: porFechar.map((l) => ({ ...l, rot: curto.get(l.nome), baix: l.F, pend: l.abrir })), titulo: 'Backlog por executante',
       limite: 15, chave: 'exec-' + modo, quem: ['pessoa', 'pessoas'], sub: (l) => (l.aponta ? '' : 'não aponta'),
@@ -3620,7 +3693,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     const cx = $('#exec-fora');
     cx.hidden = modo !== 'aponta' || !fora.length;
     if (!cx.hidden) {
-      const ord = [...fora].sort((a, b) => b.abrir - a.abrir || (b.ult || '').localeCompare(a.ult || '') || a.nome.localeCompare(b.nome, 'pt'));
+      const ord = [...fora].sort((a, b) => b.abrir - a.abrir || (b.ult || '').localeCompare(a.ult || '') || PT(a.nome, b.nome));
       cx.replaceChildren(...[
         el('p', {}, `${plural(fora.length, 'pessoa ficou', 'pessoas ficaram')} fora do gráfico: não apontam mão de obra na STL, em nenhuma OS, desde antes de ${br(CORTE)} (${DIAS_FORA} dias) — podem ter saído ou mudado de área.` +
           (soFora ? ` ${plural(soFora, 'OS aberta está', 'OS abertas estão')} só com elas.` : '')),
@@ -4248,11 +4321,11 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
   function dadosDoRelatorio() {
     const { sel, linhas: cab } = rotRelatorio();
     const todas = semSituacao().todas, base = D.base;
-    const mv = IND.movimento(todas, { de: sel.de, ate: sel.ate, base });
+    const mv = movimentoDe(todas, sel.de, sel.ate);
     const pa = IND.anterior({ desde: sel.de, ate: sel.ate, base, unidade: sel.unidade });
-    const mvA = IND.movimento(todas, { de: pa.desde, ate: pa.ate, base });
+    const mvA = movimentoDe(todas, pa.desde, pa.ate);
     const esc = escSerie(sel), serie = serieCarteira(todas, sel, esc), x = contaProg(todas, sel);
-    const k = IND.indicadores(todas, { desde: sel.de, ate: sel.ate, base, ic: IC }), a = IND.indicadores(todas, { desde: pa.desde, ate: pa.ate, base, ic: IC });
+    const k = indicadoresDe(todas, sel.de, sel.ate), a = indicadoresDe(todas, pa.desde, pa.ate);
     const fim = sel.ate < base ? sel.ate : base;
     const osPer = todas.filter((o) => { const sd = IND.saidaDe(o); return (o.abertura && o.abertura >= sel.de && o.abertura <= fim) || (sd && sd >= sel.de && sd <= fim); });
     const mov = (o) => { const ent = o.abertura >= sel.de, sd = IND.saidaDe(o), saiu = !!sd && sd >= sel.de && sd <= fim; return ent && saiu ? 'Nova e encerrada no período' : ent ? 'Nova (segue em aberto)' : 'Encerrada (do backlog inicial)'; };
@@ -4358,8 +4431,8 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     const com = ab.map((o) => ({ o, s: sinaisDe(o, rep.get(chaveServ(o)) || 1) }));
     const usar = FOLHA.soSinal ? com.filter((x) => x.s.length) : com;
     const antiga = (a, b) => (b.o.dias || 0) - (a.o.dias || 0) || a.o.os.localeCompare(b.o.os);
-    const ordem = FOLHA.ordem === 'servico' ? (a, b) => (a.o.servCod || a.o.servico).localeCompare(b.o.servCod || b.o.servico, 'pt') || antiga(a, b)
-      : FOLHA.ordem === 'os' ? (a, b) => a.o.os.localeCompare(b.o.os, 'pt', { numeric: true }) : antiga;
+    const ordem = FOLHA.ordem === 'servico' ? (a, b) => PT(a.o.servCod || a.o.servico, b.o.servCod || b.o.servico) || antiga(a, b)
+      : FOLHA.ordem === 'os' ? (a, b) => PT_NUM(a.o.os, b.o.os) : antiga;
     const por = d3.group(usar, (x) => x.o.frota);
     return frotas.filter((f) => por.has(f)).map((f) => {
       const l = por.get(f).sort((a, b) => (a.o.tipo === b.o.tipo ? 0 : a.o.tipo === 'Corretiva' ? -1 : 1) || ordem(a, b));
@@ -4749,7 +4822,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
   const folhaDaSemana = (w, corr, prev) => ({ ...w, congelada: IND.semanaCongelada(w, IC),
     C: IND.programacaoDoPeriodo(corr, { de: w.de, ate: w.ate, ic: IC }), P: IND.programacaoDoPeriodo(prev, { de: w.de, ate: w.ate, ic: IC }) });
   const ordemFolha = (a, b) => a.dia.localeCompare(b.dia) || (a.o.tipo === b.o.tipo ? 0 : a.o.tipo === 'Corretiva' ? -1 : 1) ||
-    a.o.frota.localeCompare(b.o.frota, 'pt', { numeric: true }) || a.o.os.localeCompare(b.o.os, 'pt', { numeric: true });
+    PT_NUM(a.o.frota, b.o.frota) || PT_NUM(a.o.os, b.o.os);
   /** O que vai na folha, pelas opções: as programadas (corretivas), as preventivas à parte e as com data e sem executante. */
   function conteudoFolha(f) {
     const usar = (l) => (IMP_PROG.feitas ? l : l.filter((x) => x.estado === 'aberta'));
@@ -4967,8 +5040,8 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
         },
         willDrawPage: () => cabCont(corpoAtual[ultimo + 1]) }); };
       // dentro do dia, frota a frota (as corretivas primeiro, depois as preventivas, pelo número da OS)
-      const ordemDia = (a, b) => a.dia.localeCompare(b.dia) || a.o.frota.localeCompare(b.o.frota, 'pt', { numeric: true }) ||
-        (a.o.tipo === b.o.tipo ? 0 : a.o.tipo === 'Corretiva' ? -1 : 1) || a.o.os.localeCompare(b.o.os, 'pt', { numeric: true });
+      const ordemDia = (a, b) => a.dia.localeCompare(b.dia) || PT_NUM(a.o.frota, b.o.frota) ||
+        (a.o.tipo === b.o.tipo ? 0 : a.o.tipo === 'Corretiva' ? -1 : 1) || PT_NUM(a.o.os, b.o.os);
       let fez = false;
       if (!porExec) {
         // dia a dia: as sem executante entram no dia delas, com "A definir" no lugar de quem faz
@@ -4987,10 +5060,10 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
         const porQuem = new Map();
         for (const x of [...prog, ...prev]) for (const p of quemDaFolha(x, f)) { if (!porQuem.has(p.nome)) porQuem.set(p.nome, []); porQuem.get(p.nome).push({ x, p }); }
         const fim = new Set([GRUPO.T, GRUPO.S]);
-        const nomes = [...porQuem.keys()].sort((a, b) => (fim.has(a) - fim.has(b)) || a.localeCompare(b, 'pt'));
+        const nomes = [...porQuem.keys()].sort((a, b) => (fim.has(a) - fim.has(b)) || PT(a, b));
         const extra = (x) => ({ frota: frotaTxt(x.o) });
-        const ordemFrota = (a, b) => a.o.frota.localeCompare(b.o.frota, 'pt', { numeric: true }) || (a.o.tipo === b.o.tipo ? 0 : a.o.tipo === 'Corretiva' ? -1 : 1) ||
-          a.o.os.localeCompare(b.o.os, 'pt', { numeric: true });
+        const ordemFrota = (a, b) => PT_NUM(a.o.frota, b.o.frota) || (a.o.tipo === b.o.tipo ? 0 : a.o.tipo === 'Corretiva' ? -1 : 1) ||
+          PT_NUM(a.o.os, b.o.os);
         const blocos = nomes.map((nome) => {
           const l = porQuem.get(nome).sort((a, b) => ordemFrota(a.x, b.x));
           return l.map((y, i) => linha(y.x, i % 2 === 1, { ...extra(y.x), _ctx: nome,
@@ -5014,7 +5087,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
           const i = dias.indexOf(p.dia); if (i >= 0) c.d[i]++;
         }
         const fim = new Set([GRUPO.T, GRUPO.S]);
-        const linhas = [...carga.values()].sort((a, b) => (fim.has(a.nome) - fim.has(b.nome)) || b.n - a.n || a.nome.localeCompare(b.nome, 'pt'));
+        const linhas = [...carga.values()].sort((a, b) => (fim.has(a.nome) - fim.has(b.nome)) || b.n - a.n || PT(a.nome, b.nome));
         let y = doc.lastAutoTable.finalY + 8;
         if (y > H - 40) { doc.addPage(); y = 18; }
         doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(...TINTA);
@@ -5369,7 +5442,6 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     }
   }
   function desenharJa() {
-    cacheSemSit = null;
     if (V.aba === 'tratativas' && !trat) V.aba = 'geral';
     esconderDica();
     sincronizarCampos();
@@ -5384,7 +5456,6 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     // aba de antes); no redesenho da mesma aba, os números de antes, para contar até os novos
     const linhaDe = entrar && !primeiro && MOV.matches ? linhaDaAba() : null, traco = linhaDe ? lugarDoTraco(linhaDe) : null;
     const numsAntes = !entrar && MOV.matches && !capturando ? lerNumeros(vis) : null;
-    for (const a of ABAS) $('#' + a).hidden = !vis.includes(a);
     raiz.querySelectorAll('.aba[data-aba]').forEach((b) => { const on = b.dataset.aba === acesa; b.setAttribute('aria-selected', String(on)); b.classList.toggle('on', on);
       b.tabIndex = on ? 0 : -1; });
     // os números e os gráficos contam todas as situações; a Situação da barra vale para as listas (11/11/2026)
@@ -5414,7 +5485,10 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     // (26/11/2026) a aba das tratativas: a conta dos pendentes no botão; redesenhar fecha os formulários da aba
     if (detalhe.hidden) { formTrat = false; tratEsperando = false; }
     pintarContaTrat();
+    // (30/12/2026, a etapa 14) as abas se arrumam antes de a seção nova aparecer: a medida delas obrigava o navegador a
+    // montar a seção nova com o desenho velho (da última visita), que o DESENHO joga fora logo em seguida
     arrumarAbas();
+    for (const a of ABAS) $('#' + a).hidden = !vis.includes(a);
     DESENHO[V.aba](R);
     arrumarCelular(vis.map((a) => $('#' + a)));
     pintarMarcadas();
@@ -5433,10 +5507,27 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
    *  de gráfico o seu, e a caixa a classe .entra — o css/os.css faz o resto. Sem movimento no aparelho, ou montando
    *  imagem, nada. A classe sai sozinha quando tudo acabou, ou no próximo desenho. */
   function animarEntrada(caixas) {
+    const tinha = !!raiz.querySelector('.entra');
     pararEntrada();
     if (!MOV.matches || capturando) return;
-    for (const cx of caixas) {
-      if (!cx) continue;
+    const cxs = caixas.filter(Boolean);
+    // (30/12/2026, a etapa 14) primeiro as medidas, todas de uma vez — a base de cada gráfico (o eixo), de onde todas as
+    // partes crescem juntas; cada parte crescendo da própria base deixava a de cima flutuando enquanto a de baixo subia —,
+    // depois as escritas: medir no meio delas obrigava o navegador a refazer o estilo da aba a cada caixa
+    const bases = new Map();
+    for (const cx of cxs) {
+      cx.querySelectorAll('.graf svg').forEach((svg) => {
+        const barras = [...svg.querySelectorAll(':scope > g.col > path')];
+        if (!barras.length || !svg.getClientRects().length) return;
+        try {   // (o gráfico escondido não se mede: em alguns navegadores o getBBox dá erro; aí cada parte cresce da própria base)
+          const q = barras.map((b) => b.getBBox());
+          bases.set(svg, svg.classList.contains('horiz') ? Math.min(...q.map((r) => r.x)) : Math.max(...q.map((r) => r.y + r.height)));
+        } catch (e) { /* sem a medida */ }
+      });
+    }
+    // a classe que acabou de sair precisa de um estilo refeito no meio, para o desenho recomeçar (a medida acima já faz)
+    if (tinha && !bases.size) void (raiz.host || document.documentElement).offsetWidth;
+    for (const cx of cxs) {
       let i = 0;
       for (const b of [...cx.children].flatMap((c) => (c.classList.contains('grade') ? [...c.children] : [c]))) {
         if (b.hidden) continue;
@@ -5445,18 +5536,11 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
         b.style.setProperty('--da', Math.min(i++, 6) * 40 + 'ms');
         b.querySelectorAll('.kpis > .kpi').forEach((k, j) => k.style.setProperty('--dk', Math.min(j, 6) * 30 + 'ms'));
       }
-      // cada coluna com o seu atraso; e a base do gráfico (o eixo), de onde todas as partes crescem juntas — cada parte
-      // crescendo da própria base deixava a de cima flutuando enquanto a de baixo subia
+      // cada coluna com o seu atraso
       cx.querySelectorAll('.graf svg').forEach((svg) => {
         svg.querySelectorAll(':scope > g.col').forEach((g, k) => g.style.setProperty('--d', Math.min(k * 18, 240) + 'ms'));
-        const deitado = svg.classList.contains('horiz'), barras = [...svg.querySelectorAll(':scope > g.col > path')];
-        if (!barras.length || !svg.getClientRects().length) return;
-        try {   // (o gráfico escondido não se mede: em alguns navegadores o getBBox dá erro; aí cada parte cresce da própria base)
-          const caixas = barras.map((b) => b.getBBox());
-          svg.style.setProperty('--base', (deitado ? Math.min(...caixas.map((q) => q.x)) : Math.max(...caixas.map((q) => q.y + q.height))) + 'px');
-        } catch (e) { /* sem a medida */ }
+        if (bases.has(svg)) svg.style.setProperty('--base', bases.get(svg) + 'px');
       });
-      void cx.offsetWidth;   // se a classe acabou de sair, o desenho recomeça
       cx.classList.add('entra');
       contarNumeros(cx.querySelectorAll('.kpi .val'));
     }

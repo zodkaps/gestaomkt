@@ -4916,6 +4916,53 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   await pr.context().close();
 }
 
+// ── mais rápido (30/12/2026, a etapa 14): o que o painel guarda não prende número velho ───────────────────────
+// O painel guarda o recorte enquanto os filtros não mudam, e em cima dele a conta da programação e a do backlog de cada
+// período. Trocar de aba e voltar dá os mesmos números; mudar o período muda; voltar ao período de antes dá os de antes.
+{
+  const pq = await (await nav.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: "reduce" })).newPage();
+  vigiarCSP(pq);
+  const erros = [];
+  pq.on("pageerror", (e) => erros.push(e.message));
+  await pq.goto(site.endereco, { waitUntil: "networkidle" });
+  await entrarComo(pq, "Mateus");
+  await pq.evaluate(() => { location.hash = "#/os?aba=programacao"; });
+  await pq.waitForSelector(".os-host >> css=#pg-topo .kpi .val", { timeout: 30000 });
+  await pq.waitForTimeout(800);
+  const nums = (sel) => pq.evaluate((s) => [...document.querySelector(".os-host").shadowRoot.querySelectorAll(s)].map((v) => v.textContent.trim()).join("|"), sel);
+  const periodo = async (rot) => {
+    await pq.click(".os-host >> css=#f-periodo");
+    await pq.click(`.os-host >> css=#pop .per-op:has-text("${rot}")`);
+    await pq.waitForTimeout(400);
+  };
+  const p0 = await nums("#pg-topo .kpi .val");
+  await irAba(pq, "desempenho");
+  const d0 = await nums("#avanco .kpi .val");
+  await irAba(pq, "programacao");
+  const p1 = await nums("#pg-topo .kpi .val");
+  await periodo("Em 2026");
+  const p2 = await nums("#pg-topo .kpi .val");
+  await irAba(pq, "desempenho");
+  const d2 = await nums("#avanco .kpi .val");
+  await irAba(pq, "programacao");
+  await periodo("Semana atual");
+  const p3 = await nums("#pg-topo .kpi .val");
+  await irAba(pq, "desempenho");
+  const d3 = await nums("#avanco .kpi .val");
+  ok("trocar de aba e voltar dá os mesmos números; mudar o período muda os da Programação e os da Desempenho; voltar ao período de antes dá os de antes",
+    !!p0 && p1 === p0 && p2 !== p0 && p3 === p0 && !!d0 && d2 !== d0 && d3 === d0 && !erros.length, JSON.stringify({ p0, p1, p2, p3, d0, d2, d3, erros }));
+  // a busca também: o número da aba Carteira muda com ela e volta sem ela
+  const nc = () => pq.evaluate(() => document.querySelector(".os-host").shadowRoot.querySelector("#n-carteira").textContent);
+  const c0 = await nc();
+  await pq.fill(".os-host >> css=#f-q", "100001");
+  await pq.waitForTimeout(600);
+  const c1 = await nc();
+  await pq.fill(".os-host >> css=#f-q", "");
+  await pq.waitForTimeout(600);
+  ok("e a busca muda o número da Carteira e, apagada, devolve o de antes", c1 !== c0 && (await nc()) === c0, JSON.stringify({ c0, c1 }));
+  await pq.context().close();
+}
+
 ok("nenhuma página foi barrada pela política de conteúdo (CSP)", !recusasCSP.length, recusasCSP.slice(0, 3).join(" | "));
 
 await nav.close();

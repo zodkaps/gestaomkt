@@ -609,6 +609,15 @@ Mudou arquivo em `js/`? Acrescentar em `sw.js` (lista e versão) — o
   de antes (`contarDeAntes`; o resto do redesenho continua parado) e a tela do
   site entra (`entrarTela`, `.tela-entra`; a OS Makro fica com a dela).
   Recolhido novo abre e fecha pelo `deslizar`.
+- **Mais rápido** (30/12/2026, a etapa 14; o LEIAME tem as medidas): o painel guarda o que contou e mediu — a conta da
+  programação, a do backlog e a dos Indicadores de cada período por lista (`contaProg`, `movimentoDe`,
+  `indicadoresDe`, e o "quais OS" pelo `soQuais`; conta nova por período usa o `guardarConta` e só lê o guardado), o recorte pela assinatura dos filtros (`semSituacao`, `assinaturaFiltros`: filtro novo que mude o
+  recorte entra na assinatura), a largura dos textos dos gráficos (`medidor`; gráfico com outra fonte não usa ele), as
+  datas convertidas (`indicadores.js`) e as datas que programam cada OS (`fixarDatasProgramadas`: as OS do pacote não
+  mudam depois de montadas). As listas do recorte nunca se ordenam no lugar (`[...l].sort`). A ordem em português é o
+  `PT` ou o `PT_NUM` (o `Intl.Collator` feito uma vez), nunca o `localeCompare` com as opções. No `desenharJa`, as abas
+  se arrumam antes de a seção nova aparecer; no `animarEntrada`, as medidas vêm antes das escritas. O `painel.js` não
+  foi dividido (a medida não justificou o risco).
 - **A versão nova do site** (09/12/2026, `js/app.js`): além da troca de tela, o
   site confere o `sw.js` a cada 5 minutos (aba à vista) e quando a aba volta a
   ficar à vista (`conferirVersao`, no máximo uma vez por minuto). O service

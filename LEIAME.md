@@ -272,16 +272,38 @@ sem a escolha dele, uma etapa por vez, e nada sai.
     `css/mkt.css`); o painel de OS tem a entrada dele. Nada gira nem fica se
     mexendo. Para tirar uma delas, basta não chamar a função dela: o resto
     continua igual.
-14. **Mais rápido e mais enxuto**, com a medida acima. (a) O desenho do painel
-    medir uma vez e guardar o que mediu (a largura, o texto), as datas
-    convertidas uma vez por OS e as contas da programação guardadas por
-    período: a meta é trocar de aba em menos de 100 ms. (b) O `painel.js`
-    dividido por aba, carregando só o que a aba usa (abre mais rápido, e mexer
-    numa aba não arrisca as outras). (c) Publicar minificado (sem os
-    comentários) pede um passo de montagem na publicação: a recomendação é
-    não, por agora — depois da primeira visita, o site fica guardado no
-    aparelho. (d) O d3 inteiro (280 KB) para 17 funções: um pacote só com elas
-    (opcional).
+14. **Mais rápido e mais enxuto** — feita (30/12/2026), medida antes e depois
+    com o pacote inventado do levantamento (no computador daqui; no celular
+    tudo leva mais, na mesma proporção). (a) A troca de aba, do clique até a
+    tela pintada (a mediana de cinco voltas, em duas medidas de cada lado):
+    Programação de 107–127 para cerca de 70 ms, Desempenho de cerca de 160 para
+    85 ms, Carteira de 60 para 35–40 ms, Frotas de 76–108 para 45–50 ms, Visão
+    geral de 50 para 35 ms; a busca, de cerca de 45 para 35 ms por letra. A meta
+    (menos de 100 ms) foi alcançada em todas. O que mudou, sem mexer em conta nenhuma: as
+    datas convertidas uma vez (`indicadores.js`: a guarda do `t`, do `iso` e da
+    `segundaDe`); as datas que programam cada OS contadas uma vez
+    (`fixarDatasProgramadas`, só para as OS do pacote, que não mudam depois de
+    montadas); a largura dos textos dos gráficos medida uma vez (`medidor`, só
+    com as fontes carregadas); o recorte guardado enquanto os filtros não mudam
+    (`semSituacao`, pela assinatura dos filtros) e, em cima dele, a conta da
+    programação, a do backlog e a dos Indicadores de cada período (`contaProg`,
+    `movimentoDe`, `indicadoresDe` e o `guardarConta`, com o "quais OS"
+    guardado pelo `soQuais`); as
+    abas se arrumam antes de a seção nova aparecer (a medida delas montava a
+    seção com o desenho da última visita); a entrada da aba mede tudo antes de
+    escrever; e a ordem em português num comparador feito uma vez (`PT`,
+    `PT_NUM`: o `localeCompare` com as opções fazia um a cada comparação, e a
+    Carteira ordenava milhares de OS). Abrir o painel continua em cerca de 220
+    ms (daqui, com tudo guardado). (b) O `painel.js` **não** foi dividido: a
+    medida mostrou que ler e compilar o arquivo custa cerca de 12 ms ao abrir,
+    e as partes que só servem ao clique (as folhas, o relatório) nem são
+    compiladas sem o clique; dividir um bloco de 5.600 linhas que compartilha
+    o estado do painel arriscaria todas as abas por quase nada. Se um dia for
+    preciso, o primeiro passo é levar as folhas e o relatório para um arquivo
+    carregado no clique. (c) Minificar: não, como recomendado — depois da
+    primeira visita o site fica guardado no aparelho. (d) O d3 só com as 17
+    funções: não feito (opcional); o d3 inteiro custa cerca de 12 ms para
+    compilar ao abrir.
 
 ---
 

@@ -20,8 +20,15 @@
 // Nada aqui inventa meta: o número e a regra; quem decide se está bom é o PCM.
 
 const DIA = 864e5;
-const t = (iso) => Date.parse(iso + "T00:00:00Z");
-const iso = (ms) => new Date(ms).toISOString().slice(0, 10);
+// (30/12/2026, a etapa 14) a data em texto e em milissegundos, convertida uma vez só: o painel converte as mesmas datas
+// milhares de vezes a cada desenho (cada OS em cada semana da série), e o Date.parse e o toISOString pesavam na troca de
+// aba. As datas são poucas (os dias de alguns anos); passando de 50 mil, a guarda recomeça.
+const guardado = (m, k, f) => { let v = m.get(k); if (v === undefined) { if (m.size > 5e4) m.clear(); v = f(k); m.set(k, v); } return v; };
+const MS_DE = new Map(), ISO_DE = new Map(), SEG_DE = new Map();
+// a ordem do português com os números em ordem de número (F-2 antes de F-10), num comparador feito uma vez
+const PT_NUM = new Intl.Collator("pt", { numeric: true }).compare;
+const t = (iso) => guardado(MS_DE, iso, (s) => Date.parse(s + "T00:00:00Z"));
+const iso = (ms) => guardado(ISO_DE, ms, (n) => new Date(n).toISOString().slice(0, 10));
 /** O dia anterior (AAAA-MM-DD). */
 export const diaAntes = (d) => iso(t(d) - DIA);
 /** O domingo da semana (segunda a domingo) de um dia. */
@@ -187,7 +194,7 @@ export function idadePorFrota(lista) {
     m.set(o.frota, x);
   }
   return [...m.values()].map(({ soma, ...x }) => ({ ...x, mais60: x.f2 + x.f3, media: soma / x.n }))
-    .sort((a, b) => b.mais60 - a.mais60 || b.f3 - a.f3 || b.n - a.n || String(a.frota).localeCompare(String(b.frota), "pt", { numeric: true }));
+    .sort((a, b) => b.mais60 - a.mais60 || b.f3 - a.f3 || b.n - a.n || PT_NUM(String(a.frota), String(b.frota)));
 }
 
 /**
@@ -209,7 +216,7 @@ export function carteiraPorFrota(lista) {
     if (o.dias != null && o.dias > x.max) x.max = o.dias;
     m.set(o.frota, x);
   }
-  return [...m.values()].sort((a, b) => b.A + b.P - (a.A + a.P) || String(a.frota).localeCompare(String(b.frota), "pt", { numeric: true }));
+  return [...m.values()].sort((a, b) => b.A + b.P - (a.A + a.P) || PT_NUM(String(a.frota), String(b.frota)));
 }
 
 /** Por semana (ou mês, ou dia): o tempo para fechar e a aderência de cada pedaço do período (a aderência pela
@@ -250,7 +257,15 @@ export const progEmReal = (o) => (programaAOS(o, o.progEm) ? o.progEm : "");
 
 /** As datas que programam a OS: a P. In. Man. (`progEmReal`) e as previsões (PLAN) de mão de obra da STL (`prevs`: as
  *  datas previstas de cada pessoa na OS) — as que programam (`programaAOS`). */
-export const datasProgramadas = (o) => [progEmReal(o), ...(o.prevs || []).filter((d) => programaAOS(o, d))].filter(Boolean);
+const contarDatas = (o) => [progEmReal(o), ...(o.prevs || []).filter((d) => programaAOS(o, d))].filter(Boolean);
+const DATAS_FIXAS = new WeakMap();
+export const datasProgramadas = (o) => DATAS_FIXAS.get(o) || contarDatas(o);
+/** (30/12/2026, a etapa 14) Guarda as datas que programam cada OS da lista (`datasProgramadas`), contadas uma vez: o painel
+ *  conta a mesma OS em cada semana da série, a cada desenho. Só para as OS que não mudam depois de montadas (as do pacote,
+ *  no painel); as outras (os testes, as cópias guardadas) contam a cada vez, como antes. A lista guardada não muda. */
+export function fixarDatasProgramadas(lista) {
+  for (const o of lista) DATAS_FIXAS.set(o, Object.freeze(contarDatas(o)));
+}
 
 /** A data que programa a OS, para mostrar (02/12/2026: na lista, a OS programada pela STL parecia sem data): a da STJ
  *  (`progEmReal`) ou, sem ela, a primeira previsão da STL que programa (`daSTL`). Com `de` e `ate`, a primeira delas
@@ -746,8 +761,8 @@ export function programacaoDoPeriodo(lista, { de, ate, fechAte = ate, ic = null 
     const estado = !fim ? "aberta" : fim > fechAte ? "depois" : "feita";
     (r.prog ? prog : sem).push({ o, dia: dp.data, daSTL: dp.daSTL, estado, fim });
   }
-  const ordem = (a, b) => (a.dia < b.dia ? -1 : a.dia > b.dia ? 1 : 0) || String(a.o.frota).localeCompare(String(b.o.frota), "pt", { numeric: true }) ||
-    String(a.o.os).localeCompare(String(b.o.os), "pt", { numeric: true });
+  const ordem = (a, b) => (a.dia < b.dia ? -1 : a.dia > b.dia ? 1 : 0) || PT_NUM(String(a.o.frota), String(b.o.frota)) ||
+    PT_NUM(String(a.o.os), String(b.o.os));
   return { prog: prog.sort(ordem), sem: sem.sort(ordem) };
 }
 
@@ -842,7 +857,7 @@ export const diaLocal = (x) => {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 };
 /** A segunda-feira da semana de um dia ("AAAA-MM-DD"). */
-export const segundaDe = (d) => iso(t(d) - ((new Date(t(d)).getUTCDay() + 6) % 7) * DIA);
+export const segundaDe = (d) => guardado(SEG_DE, d, (s) => iso(t(s) - ((new Date(t(s)).getUTCDay() + 6) % 7) * DIA));
 const curto = (l) => l.map((p) => [p.k, p.frota, p.tipo]);
 /** Os planos de uma cópia publicada no dia `dia` (no horário daqui), curtos: { "<segunda>": [[chave, frota, tipo], …] },
  *  da semana dela e da seguinte. */
