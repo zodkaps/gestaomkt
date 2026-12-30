@@ -1127,6 +1127,13 @@ h2, h3, .aba, .kpi .val, .porta-caixa h2 { font-family: var(--fonte-marca, inher
 .abas .aba[aria-selected="true"]::after, .abas .aba-mais.on::after { transform: scaleX(1); opacity: 1; }
 .aba-menu .aba::after { content: none; }
 .abas .aba { transition: color .15s ease-out; }
+/* (30/12/2026, a etapa 13) o traço corre da aba de antes até a nova: um traço só, por cima (o painel põe e tira, em 0,18 s),
+   enquanto o da aba nova espera escondido; sem movimento no aparelho, ele não aparece e o da aba nova é o de sempre */
+.abas { position: relative; }
+.aba-linha { position: absolute; left: 0; height: 2.5px; border-radius: 2px 2px 0 0; background: var(--marca); transform-origin: 0 50%;
+  pointer-events: none; z-index: 1; }
+.abas.correndo .aba::after { transition: none; }
+.abas .aba.linha-espera::after { visibility: hidden; }
 
 /* ── os cartões e os números, como os da Avaliação ── */
 .cartao, .kpi, .barra-cartao, .porta-caixa { border-radius: var(--raio-c); }

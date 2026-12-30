@@ -448,6 +448,7 @@ async function pintar() {
     }
     atual = montado;
     idAtual = id;
+    entrarTela(raiz, id);
   } catch (e) {
     console.error(e);
     if (minha !== geracaoTela) return;
@@ -464,6 +465,19 @@ async function pintar() {
   }
   await faixa();
   window.scrollTo(0, 0);
+}
+
+/** (30/12/2026, a etapa 13) A tela nova entra como a aba do painel: sobe 6 px e aparece, em 0,18 s (o `.tela-entra` do
+ *  css/mkt.css, só com o aparelho pedindo movimento). A classe sai logo depois: com ela, o #tela teria um transform, e o
+ *  que é fixo dentro dele ficaria preso nele. O painel de OS já tem a entrada dele. */
+let tEntraTela = 0;
+function entrarTela(raiz, id) {
+  clearTimeout(tEntraTela);
+  raiz.classList.remove("tela-entra");
+  if (id === "os" || !matchMedia("(prefers-reduced-motion: no-preference)").matches) return;
+  void raiz.offsetWidth;
+  raiz.classList.add("tela-entra");
+  tEntraTela = setTimeout(() => raiz.classList.remove("tela-entra"), 260);
 }
 
 // ── quando uma parte do site não baixa ──────────────────────────────────────

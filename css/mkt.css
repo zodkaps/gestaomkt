@@ -1692,6 +1692,12 @@ tr.cat-bloco .n, .mov-grupo-tit .n { color: var(--fraco); font-weight: 500; }
    altura; os segmentos são uma pílula com a opção escolhida em relevo; as
    abas separam assuntos (sublinhado), os segmentos recortam o mesmo assunto. */
 
+/* (30/12/2026, a etapa 13) a tela nova entra como a aba do painel: sobe 6 px e aparece, em 0,18 s (o js/app.js põe a
+   classe e tira logo depois) */
+@media (prefers-reduced-motion: no-preference) {
+  #tela.tela-entra { animation: mkt-tela-entra .18s cubic-bezier(.2, .7, .2, 1); }
+}
+@keyframes mkt-tela-entra { from { opacity: 0; transform: translateY(6px); } }
 #tela > .filtros { background: var(--papel); border: 1px solid var(--linha); border-radius: var(--raio);
   padding: 8px; box-shadow: var(--sombra-cartao, none); }
 .filtros input, .filtros select, .filtros > button, .mais-filtros > summary { min-height: 34px; }

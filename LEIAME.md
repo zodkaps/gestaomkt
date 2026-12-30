@@ -256,13 +256,22 @@ sem a escolha dele, uma etapa por vez, e nada sai.
     a categoria não o diz ("Corretiva" e "CORRETIVA" saíam lado a lado); com a
     categoria Programada ou Emergencial, os dois continuam. A conta do
     contraste é a `js/cores.js` (`contraste`, `tintaDe`), com teste.
-13. **As animações**, cada uma curta (menos de 0,2 s) e desligada para quem
-    pede menos movimento no aparelho: abrir e fechar o recolhido (o *Mais
-    análises*, o *Como é contado*, os cartões do celular) deslizando, em vez de
-    pular; o traço da aba aberta indo até a aba nova; ao filtrar, o número
-    contando do valor de antes até o novo (hoje redesenha parado); e as telas
-    do site entrando como as abas do painel. Nada gira nem fica se mexendo; o
-    Mateus escolhe quais.
+13. **As animações** — feita (30/12/2026): cada uma em 0,18 s, desligada para
+    quem pede menos movimento no aparelho e parada enquanto as imagens do
+    relatório se montam, como as de antes. (a) Abrir e fechar o recolhido — o
+    *Mais análises*, o *Como é contado* e os cartões do celular — desliza: a
+    altura vai da de antes até a de depois, em vez de pular (`deslizar`,
+    `deslizarDetalhes` e `animarAltura` no `painel.js`; só a altura, nunca a
+    opacidade, que o `pintarSVG` lê); o *Como é contado* fecha deslizando e só
+    no fim fica fechado. (b) O traço da aba aberta corre da aba de antes até a
+    nova (`correrLinha`: um traço só, por cima, enquanto o da aba nova espera).
+    (c) Ao filtrar, o número que mudou conta do valor de antes até o novo
+    (`contarDeAntes`, pelo `data-conta`: o texto é o de verdade o tempo todo); o
+    que não mudou fica parado. (d) A tela do site entra como a aba do painel:
+    sobe 6 px e aparece (`entrarTela` no `js/app.js`, `.tela-entra` no
+    `css/mkt.css`); o painel de OS tem a entrada dele. Nada gira nem fica se
+    mexendo. Para tirar uma delas, basta não chamar a função dela: o resto
+    continua igual.
 14. **Mais rápido e mais enxuto**, com a medida acima. (a) O desenho do painel
     medir uma vez e guardar o que mediu (a largura, o texto), as datas
     convertidas uma vez por OS e as contas da programação guardadas por

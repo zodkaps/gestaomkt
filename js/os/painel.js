@@ -72,7 +72,12 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     caixa.pintarMais = pintarMais;
     if (!caixa.dataset.ligado) {
       caixa.dataset.ligado = '1';
-      bt.addEventListener('click', () => { MAIS[chave] = !MAIS[chave]; caixa.pintarMais(); if (MAIS[chave]) animarEntrada([caixa.querySelector(':scope > .mais-corpo')]); });
+      // (30/12/2026, a etapa 13) abrir e fechar desliza (deslizar), em vez de pular
+      bt.addEventListener('click', () => {
+        MAIS[chave] = !MAIS[chave];
+        deslizar(caixa.querySelector(':scope > .mais-corpo'), () => caixa.pintarMais());
+        if (MAIS[chave]) animarEntrada([caixa.querySelector(':scope > .mais-corpo')]);
+      });
     }
     pintarMais();
   }
@@ -102,7 +107,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
         if (!bt) {
           bt = el('button', { type: 'button', class: 'cel-bt', on: { click: () => {
             CEL_ABERTO[c.id] = !CEL_ABERTO[c.id];
-            pintarCel(c, bt);
+            deslizar(c, () => pintarCel(c, bt));
             if (CEL_ABERTO[c.id]) animarEntrada([c]);
           } } });
           c.prepend(bt);
@@ -283,6 +288,9 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
   // começa. O número contando é um desenho por cima (data-conta): o texto do número é sempre o de verdade.
   const MOV = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: no-preference)') : { matches: false };
   let abaDesenhada = null, capturando = false, abrirTudo = false, tEntra = 0;
+  // (30/12/2026, a etapa 13) o que está deslizando: o elemento → { a: a animação, ov: o overflow de antes, fechando }
+  const DESLIZANDO = new Map(), MOLA_CURTA = 'cubic-bezier(.2, .7, .2, 1)';
+  let corrida = null;   // o traço da aba correndo (correrLinha): { linha, para, a }
   // o período livre (09/11/2026): o começo e o fim escolhidos no calendário — ou andados pelas setas
   const periodo = () => (F.periodo === 'livre' && F.per
     ? { k: 'livre', rot: rotPeriodo(F.per.desde, F.per.ate), desde: F.per.desde, ate: F.per.ate }
@@ -4126,6 +4134,9 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     // (08/12/2026) as abas se desenham paradas: a imagem não pode sair com a barra pela metade ou o cartão apagado
     capturando = true;
     abrirTudo = true;
+    // (30/12/2026, a etapa 13) o que estava deslizando termina na hora: a imagem não sai com a seção pela metade
+    for (const { a } of DESLIZANDO.values()) a.finish();
+    pararCorrida();
     try {
       for (const [aba, secao, sels] of lista) {
         if (aviso) aviso.textContent = `Montando: ${secao}…`;
@@ -5367,7 +5378,12 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     const vis = secoesDe(V.aba), acesa = abaNav(V.aba);
     // (08/12/2026) a entrada numa aba (ou numa visão da Carteira) tem movimento; o resto redesenha parado
     const chaveAba = V.aba + (V.aba === 'carteira' ? '|' + V.visao : ''), entrar = !capturando && chaveAba !== abaDesenhada;
+    const primeiro = abaDesenhada === null;
     abaDesenhada = chaveAba;
+    // (30/12/2026, a etapa 13) onde está o traço da aba de antes, para correr até a nova (não no primeiro desenho: não há
+    // aba de antes); no redesenho da mesma aba, os números de antes, para contar até os novos
+    const linhaDe = entrar && !primeiro && MOV.matches ? linhaDaAba() : null, traco = linhaDe ? lugarDoTraco(linhaDe) : null;
+    const numsAntes = !entrar && MOV.matches && !capturando ? lerNumeros(vis) : null;
     for (const a of ABAS) $('#' + a).hidden = !vis.includes(a);
     raiz.querySelectorAll('.aba[data-aba]').forEach((b) => { const on = b.dataset.aba === acesa; b.setAttribute('aria-selected', String(on)); b.classList.toggle('on', on);
       b.tabIndex = on ? 0 : -1; });
@@ -5410,6 +5426,8 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     const barraF = $('.barra'), pgF = $('.pg');
     if (barraF && pgF) pgF.style.setProperty('--alto-barra', getComputedStyle(barraF).position === 'sticky' ? barraF.offsetHeight + 'px' : '0px');
     if (entrar) animarEntrada(vis.map((a) => $('#' + a))); else pararEntrada();
+    if (traco) correrLinha(traco, linhaDaAba());
+    if (numsAntes) contarDeAntes(vis, numsAntes);
   }
   /** O movimento de entrada (08/12/2026): cada bloco da caixa (cartão, linha de números) ganha o atraso dele, cada coluna
    *  de gráfico o seu, e a caixa a classe .entra — o css/os.css faz o resto. Sem movimento no aparelho, ou montando
@@ -5449,26 +5467,143 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     raiz.querySelectorAll('.entra').forEach((x) => x.classList.remove('entra'));
   }
   /** O número contando até o valor (08/12/2026): só o desenho (data-conta, que o CSS pinta por cima); o texto do
-   *  elemento é o valor de verdade o tempo todo — para o leitor de tela, as imagens e os testes. */
-  function contarNumeros(vals) {
+   *  elemento é o valor de verdade o tempo todo — para o leitor de tela, as imagens e os testes.
+   *  (30/12/2026, a etapa 13) Com `antes` (o texto de antes de cada número), conta do valor de antes até o novo — o
+   *  número que mudou com o filtro, em 0,18 s; o que não mudou, ou mudou de forma (o sinal, o %), fica parado. */
+  function contarNumeros(vals, antes = null, DUR = 450) {
+    const ler = (txt) => /^([+±]?)([−-]?)(\d{1,3}(?:\.\d{3})*|\d+)(,\d+)?(?![\d/:])(.*)$/.exec(String(txt).trim());
+    const num = (m) => Number(m[3].replace(/\./g, '') + (m[4] ? '.' + m[4].slice(1) : ''));
     const lista = [];
     for (const v of vals) {
-      const m = /^([+±]?)([−-]?)(\d{1,3}(?:\.\d{3})*|\d+)(,\d+)?(?![\d/:])(.*)$/.exec(v.textContent.trim());
+      const m = ler(v.textContent);
       if (!m) continue;
-      const alvo = Number(m[3].replace(/\./g, '') + (m[4] ? '.' + m[4].slice(1) : ''));
-      if (!(alvo > 0)) continue;
+      const alvo = num(m);
+      let ini = 0;
+      if (antes) {
+        const a = ler(antes.get(v) ?? '');
+        if (!a || a[1] !== m[1] || a[2] !== m[2] || a[5] !== m[5] || num(a) === alvo) continue;
+        ini = num(a);
+      } else if (!(alvo > 0)) continue;
       const dec = m[4] ? m[4].length - 1 : 0, fmt = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: dec, maximumFractionDigits: dec });
-      lista.push({ v, de: (x) => m[1] + m[2] + fmt.format(x) + m[5], alvo });
+      lista.push({ v, de: (x) => m[1] + m[2] + fmt.format(x) + m[5], ini, alvo });
     }
     if (!lista.length) return;
-    const t0 = performance.now(), DUR = 450;
+    const t0 = performance.now();
     const passo = (agora) => {
       const p = Math.min(1, (agora - t0) / DUR), e = 1 - (1 - p) ** 3, vivo = p < 1 && lista.some((x) => x.v.isConnected);
-      for (const x of lista) { if (vivo) x.v.dataset.conta = x.de(x.alvo * e); else delete x.v.dataset.conta; }
+      for (const x of lista) { if (vivo) x.v.dataset.conta = x.de(x.ini + (x.alvo - x.ini) * e); else delete x.v.dataset.conta; }
       if (vivo) requestAnimationFrame(passo);
     };
-    for (const x of lista) x.v.dataset.conta = x.de(0);
+    for (const x of lista) x.v.dataset.conta = x.de(x.ini);
     requestAnimationFrame(passo);
+  }
+  /** Os números à vista das seções, pela chave (o elemento com id mais perto e a ordem dentro dele): o redesenho troca
+   *  os elementos, e o número novo acha o de antes pela chave. */
+  function chaveNum(v) {
+    const c = v.parentElement && v.parentElement.closest('[id]');
+    return (c ? c.id : '') + '#' + (c ? [...c.querySelectorAll('.kpi .val')].indexOf(v) : 0);
+  }
+  function lerNumeros(vis) {
+    const m = new Map();
+    for (const a of vis) { const s = $('#' + a); if (s && !s.hidden) s.querySelectorAll('.kpi .val').forEach((v) => m.set(chaveNum(v), v.textContent)); }
+    return m;
+  }
+  function contarDeAntes(vis, antes) {
+    const de = new Map();
+    for (const a of vis) {
+      const s = $('#' + a);
+      if (s && !s.hidden) s.querySelectorAll('.kpi .val').forEach((v) => { const t = antes.get(chaveNum(v)); if (t != null && t !== v.textContent) de.set(v, t); });
+    }
+    if (de.size) contarNumeros([...de.keys()], de, 180);
+  }
+  // ── o que desliza (30/12/2026, a etapa 13) ──
+  // Abrir e fechar o recolhido (o "Mais análises", o Como é contado, o cartão do celular) muda a altura em 0,18 s, em vez
+  // de pular; o traço da aba corre da aba de antes até a nova. Só a altura e o lugar se mexem (nada de opacidade: o
+  // pintarSVG lê ela). Sem movimento no aparelho, ou montando imagem, muda na hora — como antes.
+  function animarAltura(alvo, de, para, depois = null, margem = null, fechando = false) {
+    const velha = DESLIZANDO.get(alvo), ov = velha ? velha.ov : alvo.style.overflow;
+    if (velha) velha.a.cancel();
+    if (Math.abs(para - de) < 2) { DESLIZANDO.delete(alvo); alvo.style.overflow = ov; if (depois) depois(); return; }
+    alvo.style.overflow = 'hidden';
+    const q = (h, m) => ({ height: h + 'px', visibility: 'visible', ...(margem ? { marginTop: m } : {}) });
+    const a = alvo.animate([q(de, margem && margem[0]), q(para, margem && margem[1])], { duration: 180, easing: MOLA_CURTA });
+    DESLIZANDO.set(alvo, { a, ov, fechando });
+    const limpar = () => { if (DESLIZANDO.get(alvo) && DESLIZANDO.get(alvo).a === a) { DESLIZANDO.delete(alvo); alvo.style.overflow = ov; } };
+    a.onfinish = () => { limpar(); if (depois) depois(); };
+    a.oncancel = limpar;
+  }
+  /** Muda o estado (`mudar`, que troca a classe) com a altura deslizando da de antes até a de depois. */
+  function deslizar(alvo, mudar) {
+    if (!alvo || !MOV.matches || capturando || !alvo.getClientRects().length || typeof alvo.animate !== 'function') { mudar(); return; }
+    const velha = DESLIZANDO.get(alvo), de = alvo.getBoundingClientRect().height, m0 = getComputedStyle(alvo).marginTop;
+    if (velha) velha.a.cancel();
+    mudar();
+    const para = alvo.getBoundingClientRect().height, m1 = getComputedStyle(alvo).marginTop;
+    animarAltura(alvo, de, para, null, m0 !== m1 ? [m0, m1] : null);
+  }
+  /** O <details> de explicação (o Como é contado): abre deslizando; fecha deslizando e só no fim tira o `open`. */
+  function deslizarDetalhes(d) {
+    const velha = DESLIZANDO.get(d), fechando = !!(velha && velha.fechando), de = d.getBoundingClientRect().height;
+    if (velha) velha.a.cancel();
+    if (!d.open || fechando) { d.open = true; animarAltura(d, de, d.getBoundingClientRect().height); return; }
+    d.open = false;
+    const para = d.getBoundingClientRect().height;
+    d.open = true;
+    animarAltura(d, de, para, () => { d.open = false; }, null, true);
+  }
+  ouvir(raiz, 'click', (e) => {
+    const s = e.target && e.target.closest ? e.target.closest('details.regra-mais > summary') : null;
+    if (!s || !MOV.matches || capturando || typeof s.parentElement.animate !== 'function') return;
+    e.preventDefault();
+    deslizarDetalhes(s.parentElement);
+  });
+  /** A aba que mostra o traço: a aberta, na linha; ou o "Mais", com a aberta no menu dele. */
+  function linhaDaAba() {
+    if (!nav || nav.hidden) return null;
+    const b = [...nav.querySelectorAll(':scope > .aba[data-aba]')].find((x) => !x.hidden && x.getAttribute('aria-selected') === 'true')
+      || (maisAba && !maisAba.hidden && maisAba.classList.contains('on') ? maisAba : null);
+    return b && b.getClientRects().length ? b : null;
+  }
+  /** Onde o traço está: o x e a largura da aba que ele marca, contados da borda de dentro da barra. Com um traço ainda
+   *  correndo (dois cliques seguidos), de onde ele está, para o novo sair dali sem pular. */
+  function lugarDoTraco(b) {
+    const rNav = nav.getBoundingClientRect(), base = rNav.left + nav.clientLeft - nav.scrollLeft;
+    if (corrida) { const r = corrida.linha.getBoundingClientRect(); return { x: r.left - base - 10, w: r.width + 20 }; }
+    const r = b.getBoundingClientRect();
+    return { x: r.left - base, w: r.width };
+  }
+  /** Tira o traço que estiver correndo (só um de cada vez; a aba aberta fica com o traço dela). */
+  function pararCorrida() {
+    const c = corrida;
+    if (!c) return;
+    corrida = null;
+    c.a.onfinish = c.a.oncancel = null;
+    c.a.cancel();
+    c.linha.remove();
+    c.para.classList.remove('linha-espera');
+    nav.classList.remove('correndo');
+  }
+  /** O traço corre de onde estava (`de`, de `lugarDoTraco`) até a aba nova: um traço só, por cima, enquanto o da aba nova
+   *  espera escondido. O traço fica 10 px para dentro de cada lado da aba, como o dela. Mede antes de mexer nas classes:
+   *  a medida no meio faria o traço da aba (o ::after, com transição) andar junto. */
+  function correrLinha(de, para) {
+    const pode = !!para && !capturando && typeof para.animate === 'function';
+    const rNav = pode ? nav.getBoundingClientRect() : null, r = pode ? para.getBoundingClientRect() : null;
+    pararCorrida();
+    if (!pode || !r.width) return;
+    const base = rNav.left + nav.clientLeft - nav.scrollLeft, x1 = r.left - base;
+    if (Math.abs(x1 - de.x) < 1 && Math.abs(r.width - de.w) < 1) return;
+    const w = Math.max(1, r.width - 20), linha = el('span', { class: 'aba-linha', 'aria-hidden': 'true' });
+    linha.style.width = w + 'px';
+    linha.style.top = (r.bottom - rNav.top - nav.clientTop + nav.scrollTop - 1.5) + 'px';
+    nav.append(linha);
+    nav.classList.add('correndo');
+    para.classList.add('linha-espera');
+    const c = { linha, para, a: null };
+    c.a = linha.animate([{ transform: `translateX(${de.x + 10}px) scaleX(${Math.max(1, de.w - 20) / w})` }, { transform: `translateX(${x1 + 10}px) scaleX(1)` }],
+      { duration: 180, easing: MOLA_CURTA });
+    c.a.onfinish = c.a.oncancel = () => { if (corrida === c) pararCorrida(); };
+    corrida = c;
   }
   /** A largura do painel: a da caixa que o guarda no site (o anfitrião da área isolada), ou a da página no os.html. */
   function larguraDoPainel() { return (raiz.host || raiz.documentElement || document.documentElement).clientWidth; }

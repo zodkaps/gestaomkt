@@ -4823,6 +4823,99 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   }
 }
 
+// ── as animações curtas (30/12/2026, a etapa 13) ─────────────────────────────
+// Abrir e fechar o recolhido desliza (a altura muda em 0,18 s, em vez de pular), o traço corre da aba de antes até a
+// nova, o número que muda com o filtro conta do valor de antes até o novo, e a tela do site entra como a aba do painel.
+// Com "reduzir movimento" no aparelho, nada disso: muda na hora, como antes. O clique e a medida vão juntos, na página
+// (a animação dura 0,18 s: uma ida e volta do teste podia passar dela).
+{
+  const abrirOS = async (opc) => {
+    const ctx = await nav.newContext({ viewport: { width: 1280, height: 900 }, ...opc });
+    const pg = await ctx.newPage();
+    vigiarCSP(pg);
+    pg.on("pageerror", (e) => console.log("  [erro na página (animações)]", e.message));
+    await pg.goto(site.endereco, { waitUntil: "networkidle" });
+    await entrarComo(pg, "Mateus");
+    await pg.evaluate(() => { location.hash = "#/os?aba=programacao"; });
+    await pg.waitForSelector(".os-host >> css=#pg-seq .como-contado", { state: "attached", timeout: 30000 });
+    await pg.waitForTimeout(900);
+    return pg;
+  };
+  // clica (na página) e mede logo em seguida, no mesmo passo
+  const naPagina = (pg, passo) => pg.evaluate(passo);
+  const COMO = () => { const d = document.querySelector(".os-host").shadowRoot.querySelector("#pg-seq .como-contado");
+    return { open: d.open, anim: d.getAnimations().length, h: Math.round(d.getBoundingClientRect().height), ov: d.style.overflow }; };
+  const clicarComo = new Function(`const d = document.querySelector(".os-host").shadowRoot.querySelector("#pg-seq .como-contado");
+    d.querySelector("summary").click(); return (${COMO.toString()})();`);
+  const ABA = (aba) => { const r = document.querySelector(".os-host").shadowRoot, b = r.querySelector(`.aba[data-aba="${aba}"]`);
+    b.click();
+    const l = r.querySelector(".abas > .aba-linha"), nova = r.querySelector(`.aba[data-aba="${aba}"]`);
+    return { linha: !!l, anim: l ? l.getAnimations().length : 0, espera: nova.classList.contains("linha-espera"), correndo: r.querySelector(".abas").classList.contains("correndo") }; };
+  const DEPOIS_ABA = () => { const r = document.querySelector(".os-host").shadowRoot;
+    return { linha: !!r.querySelector(".abas > .aba-linha"), espera: !!r.querySelector(".linha-espera"), correndo: r.querySelector(".abas").classList.contains("correndo") }; };
+  const MAIS_FR = () => { const r = document.querySelector(".os-host").shadowRoot, c = r.querySelector('#frotas .mais-analises > .mais-corpo');
+    return { aberto: c.parentElement.classList.contains("aberto"), anim: c.getAnimations().length, h: Math.round(c.getBoundingClientRect().height), ov: c.style.overflow }; };
+  const clicarMaisFr = new Function(`const r = document.querySelector(".os-host").shadowRoot; r.querySelector('#frotas .mais-analises > .mais-bt').click();
+    return (${MAIS_FR.toString()})();`);
+  const PERIODO = () => { const r = document.querySelector(".os-host").shadowRoot, vals = () => [...r.querySelectorAll("#pg-topo .kpi .val")].map((v) => v.textContent.trim());
+    const antes = vals();
+    r.querySelector("#f-periodo").click();
+    const op = [...r.querySelectorAll("#pop .per-op")].find((b) => /Em 2026/.test(b.textContent));
+    if (op) op.click();
+    return { antes, depois: vals(), contando: r.querySelectorAll("#pg-topo .kpi .val[data-conta]").length, op: !!op }; };
+  const CONTANDO = () => document.querySelector(".os-host").shadowRoot.querySelectorAll(".kpi .val[data-conta]").length;
+
+  // com movimento
+  const pa = await abrirOS({});
+  const c0 = await naPagina(pa, COMO), c1 = await naPagina(pa, clicarComo);
+  await pa.waitForTimeout(350);
+  const c2 = await naPagina(pa, COMO), c3 = await naPagina(pa, clicarComo);
+  await pa.waitForTimeout(350);
+  const c4 = await naPagina(pa, COMO);
+  ok("o Como é contado abre deslizando (aberto na hora, a altura correndo) e fecha deslizando (o open sai só no fim)",
+    !c0.open && c1.open && c1.anim === 1 && c2.open && c2.anim === 0 && c2.h > c0.h + 10 && c3.open && c3.anim === 1 && !c4.open && c4.anim === 0 &&
+    c4.h === c0.h && c4.ov === "", JSON.stringify([c0, c1, c2, c3, c4]));
+  const n0 = await naPagina(pa, PERIODO);
+  await pa.waitForTimeout(350);
+  const n1 = await naPagina(pa, CONTANDO);
+  ok("o número que muda com o filtro (o período) conta do valor de antes até o novo, e para logo (o texto é o de verdade o tempo todo)",
+    n0.op && n0.antes.join("|") !== n0.depois.join("|") && n0.contando > 0 && n1 === 0, JSON.stringify({ ...n0, n1 }));
+  const l0 = await naPagina(pa, new Function(`return (${ABA.toString()})("frotas");`));
+  await pa.waitForTimeout(350);
+  const l1 = await naPagina(pa, DEPOIS_ABA);
+  ok("o traço da aba corre da aba de antes até a nova (um traço só, por cima; o da aba nova espera) e some no fim",
+    l0.linha && l0.anim === 1 && l0.espera && l0.correndo && !l1.linha && !l1.espera && !l1.correndo, JSON.stringify([l0, l1]));
+  await pa.waitForTimeout(600);
+  const m0 = await naPagina(pa, MAIS_FR), m1 = await naPagina(pa, clicarMaisFr);
+  await pa.waitForTimeout(350);
+  const m2 = await naPagina(pa, MAIS_FR), m3 = await naPagina(pa, clicarMaisFr);
+  await pa.waitForTimeout(350);
+  const m4 = await naPagina(pa, MAIS_FR);
+  ok("o Mais análises abre e fecha deslizando: a altura corre da de antes até a de depois, e o overflow volta ao de antes",
+    !m0.aberto && m0.h === 0 && m1.aberto && m1.anim === 1 && m2.anim === 0 && m2.h > 100 && !m3.aberto && m3.anim === 1 && m4.anim === 0 && m4.h === 0 && m4.ov === "",
+    JSON.stringify([m0, m1, m2, m3, m4]));
+  await pa.evaluate(() => { location.hash = "#/preventivas"; });
+  const entrou = await pa.waitForFunction(() => document.querySelector("#tela").classList.contains("tela-entra"), null, { timeout: 5000, polling: "raf" }).then(() => true).catch(() => false);
+  await pa.waitForTimeout(500);
+  ok("a tela do site entra como a aba do painel (a classe da entrada, que sai logo depois)",
+    entrou && !(await pa.evaluate(() => document.querySelector("#tela").classList.contains("tela-entra"))));
+  await pa.context().close();
+
+  // sem movimento (o aparelho pede menos movimento): tudo muda na hora, como antes
+  const pr = await abrirOS({ reducedMotion: "reduce" });
+  const r1 = await naPagina(pr, clicarComo), r2 = await naPagina(pr, clicarComo);
+  const rn = await naPagina(pr, PERIODO);
+  const rl = await naPagina(pr, new Function(`return (${ABA.toString()})("frotas");`));
+  await pr.waitForTimeout(600);
+  const rm = await naPagina(pr, clicarMaisFr);
+  await pr.evaluate(() => { location.hash = "#/preventivas"; });
+  const rEntrou = await pr.waitForFunction(() => document.querySelector("#tela").classList.contains("tela-entra"), null, { timeout: 1500, polling: "raf" }).then(() => true).catch(() => false);
+  ok("com menos movimento no aparelho, nada disso: o Como é contado e o Mais análises mudam na hora, sem traço correndo, sem contar e sem a entrada da tela",
+    r1.open && r1.anim === 0 && !r2.open && rn.contando === 0 && !rl.linha && !rl.espera && rm.aberto && rm.anim === 0 && !rEntrou,
+    JSON.stringify({ r1, r2, rn, rl, rm, rEntrou }));
+  await pr.context().close();
+}
+
 ok("nenhuma página foi barrada pela política de conteúdo (CSP)", !recusasCSP.length, recusasCSP.slice(0, 3).join(" | "));
 
 await nav.close();

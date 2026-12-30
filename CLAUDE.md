@@ -602,7 +602,13 @@ Mudou arquivo em `js/`? Acrescentar em `sw.js` (lista e versão) — o
   `opacity` nem `stroke-dasharray` fora do `.entra`: o `pintarSVG` lê os dois.
   Revisado em 14/12/2026 (velocidade e previsibilidade): a aba entra em cerca de
   meio segundo, nada se mexe sem parar (só o brilho do esqueleto, enquanto
-  abre) e nada gira. Não acrescentar movimento novo sem pedido.
+  abre) e nada gira. Não acrescentar movimento novo sem pedido. Desde 30/12/2026 (a etapa 13, pedida no plano), quatro
+  curtas, de 0,18 s, com o `MOV` e fora do `capturando`: o recolhido desliza
+  (`deslizar`, `deslizarDetalhes`; só a altura), o traço da aba corre
+  (`correrLinha`), o número que mudou no redesenho da mesma aba conta do valor
+  de antes (`contarDeAntes`; o resto do redesenho continua parado) e a tela do
+  site entra (`entrarTela`, `.tela-entra`; a OS Makro fica com a dela).
+  Recolhido novo abre e fecha pelo `deslizar`.
 - **A versão nova do site** (09/12/2026, `js/app.js`): além da troca de tela, o
   site confere o `sw.js` a cada 5 minutos (aba à vista) e quando a aba volta a
   ficar à vista (`conferirVersao`, no máximo uma vez por minuto). O service

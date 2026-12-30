@@ -3252,6 +3252,37 @@ titulo("as cores — o contraste nos dois temas (30/12/2026, a etapa 12; js/core
     /\.botao\.prim \{ background: var\(--marca-cheia\)/.test(painel) && PT.escuro["marca-texto"] === "#ffffff" && PT.claro["marca-texto"] === "#ffffff");
 }
 
+titulo("as animações curtas (30/12/2026, a etapa 13): até 0,2 s, desligadas com menos movimento e na imagem");
+{
+  const pj = readFileSync(resolve(RAIZ, "js/os/painel.js"), "utf8"), app = readFileSync(resolve(RAIZ, "js/app.js"), "utf8");
+  const mkt = readFileSync(resolve(RAIZ, "css/mkt.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  // as animações feitas no JS (Web Animations): cada uma em até 200 ms, e só a altura, a margem, a visibilidade e o lugar
+  // (nada de opacidade: o pintarSVG lê a opacidade ao montar a imagem do relatório)
+  const anims = [...pj.matchAll(/\.animate\(([\s\S]*?)\{ duration: (\d+)/g)].concat([...app.matchAll(/\.animate\(([\s\S]*?)\{ duration: (\d+)/g)]);
+  igual("as animações do JS: as duas da etapa 13 (a altura do recolhido e o traço da aba), em 180 ms", anims.map((m) => Number(m[2])), [180, 180]);
+  ok("e nenhuma mexe na opacidade nem no traçado (o pintarSVG lê os dois)", anims.every((m) => !/opacity|strokeDash/i.test(m[1])));
+  // cada uma só com movimento no aparelho e fora da montagem da imagem
+  const corpo = (nome) => { const i = pj.indexOf("function " + nome + "("); if (i < 0) return ""; const f = pj.indexOf("\n  }\n", i); return pj.slice(i, f); };
+  ok("o deslizar e o clique do Como é contado olham o MOV e o capturando (sem movimento, ou montando imagem, muda na hora)",
+    /!MOV\.matches \|\| capturando/.test(corpo("deslizar")) && /details\.regra-mais > summary'\) : null;\s*if \(!s \|\| !MOV\.matches \|\| capturando/.test(pj));
+  ok("o traço da aba só corre com movimento e fora da imagem; o número só conta do de antes com movimento e fora da imagem",
+    /entrar && !primeiro && MOV\.matches \? linhaDaAba\(\)/.test(pj) && /!capturando && typeof para\.animate/.test(corpo("correrLinha")) &&
+    /const numsAntes = !entrar && MOV\.matches && !capturando/.test(pj));
+  ok("e a imagem do relatório termina o que estava deslizando e tira o traço correndo antes de começar",
+    /capturando = true;\s*abrirTudo = true;[\s\S]{0,200}for \(const \{ a \} of DESLIZANDO\.values\(\)\) a\.finish\(\);\s*pararCorrida\(\);/.test(pj));
+  igual("o número que muda no redesenho conta do de antes em 180 ms (a entrada da aba continua nos 450)",
+    [/contarNumeros\(\[\.\.\.de\.keys\(\)\], de, 180\)/.test(pj), /function contarNumeros\(vals, antes = null, DUR = 450\)/.test(pj)], [true, true]);
+  // a tela do site: a classe só com movimento no aparelho, e não na OS Makro (que tem a entrada dela)
+  ok("a tela do site entra só com movimento no aparelho, e a OS Makro fica com a dela",
+    /if \(id === "os" \|\| !matchMedia\("\(prefers-reduced-motion: no-preference\)"\)\.matches\) return;/.test(app));
+  // e no CSS: a animação da tela dentro do @media do movimento, em até 0,2 s
+  const i = mkt.indexOf("#tela.tela-entra {"), antes = mkt.slice(0, i), media = antes.lastIndexOf("@media");
+  const dur = /#tela\.tela-entra \{ animation: mkt-tela-entra \.(\d+)s/.exec(mkt);
+  ok("o .tela-entra mora dentro do @media (prefers-reduced-motion: no-preference) e dura até 0,2 s",
+    i > 0 && /@media \(prefers-reduced-motion: no-preference\) \{\s*$/.test(antes.slice(media)) && dur && Number("0." + dur[1]) <= 0.2,
+    dur ? dur[0] : "sem o .tela-entra");
+}
+
 titulo("o JS — o append e o replaceChildren do navegador não recebem null");
 {
   const { readdir } = await import("node:fs/promises");
