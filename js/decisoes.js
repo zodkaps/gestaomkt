@@ -69,6 +69,30 @@ export function planoVigente(prevs, ref) {
   return { mes, prevs: prevs.filter(p => p.mes === mes) };
 }
 
+/** O número da frota, para juntar a do Protheus (o Bem da lista do PCM, "0972") com a da fita ("F-972"): os algarismos
+ *  do fim sem os zeros da frente, com a letra que vier depois ("F-616 A" → "616 A"). Sem algarismo, o texto. */
+export function numeroDaFrota(f) {
+  const t = String(f || "").trim();
+  const m = t.match(/(\d+)\s*([a-z])?$/i);
+  return m ? String(Number(m[1])) + (m[2] ? " " + m[2].toUpperCase() : "") : t.toUpperCase();
+}
+
+/** A preventiva do mês de cada frota (30/12/2026, a etapa 10: na Carteira por frota do painel de OS, para juntar na
+ *  parada as OS abertas da frota). Do plano vigente, sem as excluídas, as fora do plano, as canceladas e as que passaram
+ *  para o mês seguinte: o número da frota (`numeroDaFrota`) → { frota, dia, feita }. Com duas no mês, a que vai parar
+ *  primeiro; depois, a sem dia; a feita por último. Lista as preventivas e as inspeções que vierem (quem chama escolhe). */
+export function paradaPorFrota(prevs, ref) {
+  const ordem = x => x.feita ? "3" : x.dia ? "1" + x.dia : "2";
+  const m = new Map();
+  for (const p of planoVigente(prevs, ref).prevs) {
+    if (!p.frota || p.excluida || p.fora || p.cancelada || p.adiada) continue;
+    const x = { frota: p.frota, dia: p.dia_parada || "", feita: M.preventivaFeita(p) };
+    const k = numeroDaFrota(p.frota), y = m.get(k);
+    if (!y || ordem(x) < ordem(y)) m.set(k, x);
+  }
+  return m;
+}
+
 // ── preventivas ─────────────────────────────────────────────────────────────
 
 /** A data sugerida para a parada de cada preventiva que espera o PCM. Na

@@ -45,6 +45,10 @@ const irAba = async (pg, id) => {
   await pg.click("#aba-" + nav);
   if (VISAO_DE[id] || nav === "carteira") { await pg.waitForTimeout(150); await pg.click(`.visoes button[data-visao="${VISAO_DE[id] ? id : "carteira"}"]`); }
 };
+// (30/12/2026, a etapa 10) a Frotas começa pela Carteira por frota; os gráficos e os números de antes, no "Mais análises"
+const abrirMaisFrotas = async (pg) => {
+  if ((await pg.getAttribute("#frotas .mais-bt", "aria-expanded")) !== "true") { await pg.click("#frotas .mais-bt"); await pg.waitForTimeout(400); }
+};
 vigiarCSP(p);
 // (22/12/2026, a etapa 5) registrar uma movimentação abre o Mandar no grupo: o teste que só quer seguir fecha no "Agora não"
 const MANDAR = '.caixa[aria-label="Mandar no grupo"]';
@@ -2941,6 +2945,11 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
       catch (e) { return "recusou"; }
     });
     ok("e o banco recusa o lançamento dela, mesmo por fora da tela", lancou === "recusou", lancou);
+    // (30/12/2026, a etapa 10) a Carteira por frota da consulta vem sem a parada da preventiva: ela não lê a fita
+    await vi.evaluate(() => { location.hash = "#/os?aba=frotas"; });
+    await vi.waitForSelector("#fr-carteira .bt-cab", { timeout: 10000 }).catch(() => {});
+    const cabV = await vi.$$eval("#fr-carteira .bt-cab button", (l) => l.map((x) => x.textContent));
+    ok("a Carteira por frota da consulta vem sem a coluna da parada da preventiva (ela não lê a fita)", cabV.length === 9 && !cabV.includes("Parada da preventiva"), cabV.join("|"));
     ok("sem erro de página para a consulta", errosV.length === 0, errosV.slice(0, 2).join(" | "));
     await ctxV.close();
   }
@@ -2988,13 +2997,49 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
     return c ? { ordem: [...raiz.querySelectorAll("#frotas .cartao h2")].map((h) => h.textContent), leg: [...c.querySelectorAll(".legenda span")].map((s) => s.textContent),
       nota: c.querySelector(".nota")?.textContent || "", barras: c.querySelectorAll(".graf svg g.col").length, enviar: !!c.querySelector(".env:not([hidden]) .baixar") } : null;
   });
-  ok("Frotas: a idade da carteira por frota entre o backlog por frota e os números, com as faixas da mais antiga à mais nova e o Enviar",
-    !!idadeFrota && idadeFrota.ordem.slice(0, 3).join("|") === "Backlog por frota|Idade da carteira por frota|Os números de cada frota" &&
+  ok("Frotas: a carteira por frota primeiro; no Mais análises, a idade da carteira por frota entre o backlog por frota e os números, com as faixas da mais antiga à mais nova e o Enviar",
+    !!idadeFrota && idadeFrota.ordem.slice(0, 4).join("|") === "Carteira por frota|Backlog por frota|Idade da carteira por frota|Os números de cada frota" &&
     idadeFrota.leg.slice(0, 4).join("|") === "Mais de 90 dias|61 a 90 dias|31 a 60 dias|Até 30 dias" && idadeFrota.barras >= 1 && idadeFrota.enviar &&
     /^2 abertas em \d+ frotas? · \d+ com mais de 60 dias · /.test(idadeFrota.nota), JSON.stringify(idadeFrota));
+  // (30/12/2026, a etapa 10) a Carteira por frota no alto da aba: uma linha por frota com aberta, com o que serve para
+  // decidir; a parada da preventiva do mês vem da fita (para quem lê a fita) e o clique na linha abre a frota
+  const cartFr = () => mt.evaluate(() => {
+    const s = document.querySelector(".os-host").shadowRoot, c = s.querySelector("#fr-carteira");
+    return c ? { primeiro: c === s.querySelector("#frotas .cartao"), cab: [...c.querySelectorAll(".bt-cab button")].map((b) => b.textContent),
+      lin: [...c.querySelectorAll(".bt-lin")].map((l) => ({ nome: l.querySelector(".bt-nome b").textContent,
+        nums: Object.fromEntries([...l.querySelectorAll(".bt-n")].map((n) => [n.dataset.rot, n.textContent])) })),
+      nota: (c.querySelector(".nota") || {}).textContent || "", como: !!c.querySelector(".como-contado") } : null;
+  });
+  const cf0 = await cartFr();
+  ok("Frotas: a Carteira por frota primeiro — as abertas, as não liberadas, as sem data, as sem executante, a idade, a mais antiga e a parada da preventiva",
+    !!cf0 && cf0.primeiro && cf0.como && cf0.cab.join("|") === "Frota|Abertas|Não liberadas|Sem data|Sem executante|Até 30 dias|31 a 60 dias|Mais de 60 dias|A mais antiga|Parada da preventiva" &&
+    cf0.lin.length >= 1 && cf0.lin.reduce((s, l) => s + Number(l.nums.Abertas), 0) === 2 && /^2 abertas hoje em \d+ frotas?$/.test(cf0.nota) &&
+    cf0.lin.every((l) => l.nums["Parada da preventiva"] === "—"), JSON.stringify(cf0));
+  const frP = cf0 && cf0.lin.length ? cf0.lin[0].nome : "";
+  const diaP = await mt.evaluate(async (f) => {
+    const { mesDaData } = await import("/js/decisoes.js");
+    const dia = mkt.M.somaDias(mkt.M.hoje(), 3);
+    await mkt.ev.aplicar(mkt.ev.novaPreventiva({ ...mkt.M.moldePreventiva(), frota: f, mes: mesDaData(mkt.M.hoje()), plano: "1 ano", dia_parada: dia, id: undefined }), { silencioso: true });
+    return dia;
+  }, frP);
+  const dmP = diaP.slice(8, 10) + "/" + diaP.slice(5, 7);
+  await irAba(mt, "geral");
+  await irAba(mt, "frotas");
+  await mt.waitForTimeout(300);
+  const cf1 = await cartFr();
+  const linP = cf1 && cf1.lin.find((l) => l.nome === frP);
+  ok("a preventiva do mês lançada na fita aparece na linha da frota, com o dia da parada", !!linP && linP.nums["Parada da preventiva"] === dmP, JSON.stringify({ frP, dmP, linP }));
+  await mt.click(`#fr-carteira .bt-lin:has-text("${frP}")`);
+  await mt.waitForTimeout(400);
+  const fichaP = await mt.evaluate(() => (document.querySelector(".os-host").shadowRoot.querySelector("#frotas .ficha-cab p") || {}).textContent || "");
+  ok("o clique na linha abre a ficha da frota, e a ficha diz a parada da preventiva do mês",
+    mt.url().endsWith("#/os?aba=frotas") && (await mt.innerText("#chips")).includes(frP) && fichaP.includes("preventiva do mês: parada em " + dmP), fichaP);
+  await mt.click('#chips button[aria-label^="Tirar o filtro Frota"]');
+  await mt.waitForTimeout(300);
   // (01/12/2026) a dica com o mouse terminava em "null": o replaceChildren do navegador escreve o null que recebe
   // (rolar antes: a dica fecha com a rolagem, e o hover rola até a barra)
-  const barraIdade = mt.locator(".os-host >> css=#frotas .cartao:nth-of-type(2) .graf svg g.col").first();
+  await abrirMaisFrotas(mt);
+  const barraIdade = mt.locator(".os-host >> css=#fr-idade .graf svg g.col").first();
   await barraIdade.scrollIntoViewIfNeeded();
   await mt.waitForTimeout(400);
   await barraIdade.hover();
@@ -3423,6 +3468,7 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   // (21/12/2026, a etapa 3: cada gráfico numa aba só) o backlog por frota mora só na aba Frotas
   await irAba(mt, "frotas");
   await mt.waitForTimeout(300);
+  await abrirMaisFrotas(mt);
   ok("o backlog por frota (padrão do PCM): uma barra deitada para cada frota com OS", (await mt.$$("#fr-backlog .graf svg .col")).length === 2);
   await mt.click("#fr-backlog .graf svg .col >> nth=1");
   await mt.waitForTimeout(400);
@@ -3440,6 +3486,7 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   ok("a lista da carteira sai em CSV para o Excel: cabeçalho e as OS", tCSV.startsWith("\uFEFFOS;Filial;Frota;") && tCSV.includes("100001"), tCSV.slice(0, 80));
   await irAba(mt, "frotas");
   await mt.waitForTimeout(500);
+  await abrirMaisFrotas(mt);
   // mandar no grupo (10/11/2026): o Enviar de cada cartão abre o menu — imagem (copiar, baixar) e os números
   await mt.click("#fr-backlog .baixar");
   const itensEnv = await mt.$$eval("#fr-backlog .menu-env button b", (v) => v.map((x) => x.textContent));
@@ -3802,14 +3849,13 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
     JSON.stringify({ aberto: c1.exec, fechado: c2.exec }));
   // (30/12/2026, a etapa 8) as tabelas de números no celular (o Por executante, os números de cada frota e de cada
   // pessoa): uma linha por nome (o nome e o total), com o título das duas colunas em cima; um toque abre o resto dos
-  // números e o "Ver só …", que filtra como o clique da linha no PC. Aqui, a da Frotas (tem todas as frotas da lista).
+  // números e o "Ver só …", que filtra como o clique da linha no PC. Aqui, a da Frotas: desde a etapa 10 (30/12/2026),
+  // a Carteira por frota, à vista no alto da aba (os números de antes estão no "Mais análises").
   await cel.evaluate(() => { location.hash = "#/os?aba=frotas"; });
-  await cel.waitForSelector(".os-host >> css=#fr-numeros > .cel-bt", { timeout: 15000 });
+  await cel.waitForSelector(".os-host >> css=#fr-carteira .bt-lin-cel", { timeout: 15000 });
   await cel.waitForTimeout(500);
-  await cel.locator(".os-host >> css=#fr-numeros > .cel-bt").tap();
-  await cel.waitForTimeout(400);
   const linhasCel = () => cel.evaluate(() => {
-    const s = document.querySelector(".os-host").shadowRoot, c = s.querySelector("#fr-numeros"), l0 = c.querySelector(".bt-lin-cel");
+    const s = document.querySelector(".os-host").shadowRoot, c = s.querySelector("#fr-carteira"), l0 = c.querySelector(".bt-lin-cel");
     const vis = (e) => !!e && !!e.getClientRects().length && getComputedStyle(e).display !== "none";
     return { n: c.querySelectorAll(".bt-lin-cel").length, pc: c.querySelectorAll(".bt-lin").length, cab: [...c.querySelectorAll(".bt-cab-cel button")].map((b) => b.textContent.trim()),
       alt0: l0 ? Math.round(l0.getBoundingClientRect().height) : 0, det: vis(l0 && l0.querySelector(".bt-det")),
@@ -3817,15 +3863,15 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
       exp: l0 && l0.querySelector(".bt-abre").getAttribute("aria-expanded"), larga: document.scrollingElement.scrollWidth <= innerWidth };
   });
   const t0 = await linhasCel();
-  ok("no celular, os números de cada frota: uma linha por nome com o total, o título das duas colunas em cima e o resto fechado",
-    t0.n > 0 && t0.pc === 0 && t0.cab.length === 2 && /^Frota/.test(t0.cab[0]) && /^Carteira/.test(t0.cab[1]) && !t0.det && t0.alt0 >= 44 && t0.alt0 < 70 &&
+  ok("no celular, a carteira por frota: uma linha por nome com o total, o título das duas colunas em cima e o resto fechado",
+    t0.n > 0 && t0.pc === 0 && t0.cab.length === 2 && /^Frota/.test(t0.cab[0]) && /^Abertas/.test(t0.cab[1]) && !t0.det && t0.alt0 >= 44 && t0.alt0 < 70 &&
     t0.exp === "false" && t0.larga, JSON.stringify(t0));
-  await cel.locator(".os-host >> css=#fr-numeros .bt-abre").first().tap();
+  await cel.locator(".os-host >> css=#fr-carteira .bt-abre").first().tap();
   await cel.waitForTimeout(300);
   const t1 = await linhasCel();
   ok("um toque na linha abre os números dela, um por linha, e o Ver só",
-    t1.det && t1.exp === "true" && t1.rots.includes("Liberadas") && t1.rots.includes("Não liberadas") && /^Ver só .+ →$/.test(t1.filtra || ""), JSON.stringify(t1));
-  await cel.locator(".os-host >> css=#fr-numeros .bt-filtra").first().tap();
+    t1.det && t1.exp === "true" && t1.rots.includes("Não liberadas") && t1.rots.includes("Sem data") && /^Ver só .+ →$/.test(t1.filtra || ""), JSON.stringify(t1));
+  await cel.locator(".os-host >> css=#fr-carteira .bt-filtra").first().tap();
   await cel.waitForTimeout(600);
   const filtrou = (await cel.innerText("#chips")).trim();
   ok("e o Ver só filtra o painel por aquele nome (o filtro aparece na barra)", !!filtrou, filtrou);
@@ -4135,6 +4181,9 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   // o menu não muda a largura da janela, mas muda a do painel — e os gráficos têm de ocupar a largura nova
   await pm.evaluate(() => { location.hash = "#/os?aba=frotas"; });
   await pm.waitForSelector(".os-host", { timeout: 30000 });
+  // (30/12/2026, a etapa 10) os gráficos da Frotas estão no "Mais análises" dela
+  await pm.waitForSelector("#frotas .mais-bt", { timeout: 30000 });
+  await abrirMaisFrotas(pm);
   await pm.waitForSelector("#frotas .graf svg", { timeout: 30000 });
   await pm.waitForTimeout(500);
   const largGraf = () => pm.evaluate(() => Math.round(document.querySelector(".os-host").shadowRoot.querySelector("#frotas .graf svg").getBoundingClientRect().width));
@@ -4527,7 +4576,11 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
       const b = a.getBoundingClientRect();
       if (!b.width || !b.height) return null;
       const hit = document.elementFromPoint(b.left + Math.min(b.width / 2, 20), Math.max(0, b.top + Math.min(b.height / 2, 10)));
-      return hit && (hit === a || a.contains(hit) || hit.contains(a)) ? null : (a.textContent || a.className).trim().slice(0, 25) + " atrás de " + (hit ? hit.id || hit.className : "nada");
+      // (30/12/2026) num gráfico (a fatia de uma rosca é um <g> do SVG), o ponto medido pode cair na fatia do lado: vale o
+      // desenho inteiro — o que se procura é o topo preso por cima. E o nome sai do atributo: no SVG, o className é um objeto
+      const caixa = a.ownerSVGElement || a;
+      return hit && (hit === a || a.contains(hit) || hit.contains(a) || caixa.contains(hit)) ? null
+        : (a.textContent || a.getAttribute("class") || a.tagName).trim().slice(0, 25) + " atrás de " + (hit ? hit.id || hit.getAttribute("class") || hit.tagName : "nada");
     });
     if (r) escondidos.push(r);
   }

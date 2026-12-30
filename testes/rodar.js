@@ -1180,6 +1180,22 @@ titulo("decisoes.js — o que decidir agora");
   ok("e duas do mesmo tipo continuam separadas", dec.resumir(muitas.filter(d => d.grupo).slice(0, 2)).length === 2);
   const vig = dec.planoVigente([prev("F-1", { mes: "Set-26" }), prev("F-2", { mes: "Ago-26" })], ref);
   igual("sem plano do mês corrente, vale o mais recente", [vig.mes, vig.prevs.length], ["Set-26", 1]);
+  // (30/12/2026, a etapa 10) a parada da preventiva do mês de cada frota, para a Carteira por frota do painel de OS: a
+  // frota do Protheus ("0972") e a da fita ("F-972") se juntam pelo número
+  igual("o número da frota: sem prefixo e sem os zeros da frente, com a letra do fim",
+    ["F-972", "0972", "F616", "F-616 A", " 433 ", "SEM"].map(dec.numeroDaFrota), ["972", "972", "616", "616 A", "433", "SEM"]);
+  const par = dec.paradaPorFrota([
+    prev("F-433", { id: "p1", dia_parada: "2026-10-20" }),
+    prev("F-433", { id: "p2" }),                                                     // a mesma frota, sem dia: fica a com dia
+    prev("F-500", { id: "p3", realizada_em: "2026-10-05", dia_parada: "2026-10-05" }),
+    prev("F-501", { id: "p4", cancelada: true, dia_parada: "2026-10-22" }),            // cancelada: não para
+    prev("F-502", { id: "p5", adiada: true }),                                         // passou para novembro
+    prev("F-503", { id: "p6", mes: "Set-26", dia_parada: "2026-09-10" }),              // de outro mês
+    prev("F-504", { id: "p7" }),
+  ], ref);
+  igual("a parada do mês por frota: a marcada, a feita e a sem dia; a cancelada, a adiada e a de outro mês ficam fora",
+    [...par.entries()].map(([k, x]) => [k, x.dia, x.feita]).sort(), [["433", "2026-10-20", false], ["500", "2026-10-05", true], ["504", "", false]]);
+  igual("e a frota do Protheus acha a dela pelo número", (par.get(dec.numeroDaFrota("0433")) || {}).dia, "2026-10-20");
 }
 
 titulo("legado.js — lançamentos que caíram nas cópias antigas do aparelho");
@@ -1901,6 +1917,20 @@ titulo("os/indicadores.js — cada fórmula com as contas feitas à mão");
     [PF[1].f0, PF[1].f1, PF[1].f2, PF[1].f3, PF[1].n, PF[1].media, PF[1].max], [1, 0, 0, 1, 2, 52.5, 95]);
   igual("F-3: três abertas, nenhuma de mais de 60 dias, média de 46 ÷ 3", [PF[2].n, PF[2].mais60, PF[2].media], [3, 0, 46 / 3]);
   igual("sem OS em aberto, nenhuma frota", IND.idadePorFrota([{ frota: "F-9", sit: "F", dias: 3, faixa: -1 }]).length, 0);
+  // (30/12/2026, a etapa 10) a carteira de cada frota: as abertas, as não liberadas, as sem data programada, as sem
+  // executante, as faixas de idade e a mais antiga
+  const CF = IND.carteiraPorFrota([
+    { frota: "F-1", sit: "A", dias: 10, faixa: 0, grupo: "I", abertura: "2026-10-01", progEm: "2026-11-03" },     // com data, com gente
+    { frota: "F-1", sit: "P", dias: 95, faixa: 3, grupo: "S", abertura: "2026-07-01" },                           // sem data, sem ninguém
+    { frota: "F-1", sit: "F", dias: 200, faixa: -1, grupo: "S", abertura: "2026-01-01" },                         // encerrada: fora
+    { frota: "F-2", sit: "A", dias: 45, faixa: 1, grupo: "T", abertura: "2026-09-20", prevs: ["2026-11-04"] },    // programada pela STL
+    { frota: "F-3", sit: "A", dias: null, faixa: -1, grupo: "I", abertura: "2026-11-20" },                        // data futura: sem faixa
+  ]);
+  igual("carteira por frota: das mais abertas para as menos; a encerrada fica fora", CF.map((x) => [x.frota, x.A, x.P]), [["F-1", 1, 1], ["F-2", 1, 0], ["F-3", 1, 0]]);
+  igual("F-1: uma sem data e sem executante, uma de até 30 e uma de mais de 90, a mais antiga com 95 dias",
+    [CF[0].semData, CF[0].semExec, CF[0].f0, CF[0].f1, CF[0].f2, CF[0].f3, CF[0].max], [1, 1, 1, 0, 0, 1, 95]);
+  igual("F-2 programada pela STL não é sem data; a terceirizada não é sem executante", [CF[1].semData, CF[1].semExec, CF[1].f1], [0, 0, 1]);
+  igual("F-3, aberta depois do export: sem faixa de idade e sem dias", [CF[2].semData, CF[2].f0 + CF[2].f1 + CF[2].f2 + CF[2].f3, CF[2].max], [1, 0, 0]);
   // (21/12/2026) a aderência é a da tela, semana a semana (IND.aderenciaDasSemanas): as semanas que começam no período e
   // já acabaram — 19/10, 26/10 e 02/11 (a de 12/10, a do d, começa antes do período). c (21/10) e g (03/11) terminaram
   // dentro da semana deles; f é do futuro. (A conta antiga, só a data da STJ e encerrada até o domingo, dava 2 de 3 com o d.)

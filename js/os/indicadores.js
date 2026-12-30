@@ -190,6 +190,28 @@ export function idadePorFrota(lista) {
     .sort((a, b) => b.mais60 - a.mais60 || b.f3 - a.f3 || b.n - a.n || String(a.frota).localeCompare(String(b.frota), "pt", { numeric: true }));
 }
 
+/**
+ * A carteira de cada frota (30/12/2026, a etapa 10: a aba Frotas começa por ela). Das abertas de hoje (Liberada ou Não
+ * liberada; a encerrada fica fora): as liberadas (A) e as não liberadas (P), as sem data programada (`datasProgramadas`
+ * vazia: a mesma conta do "A programar"), as sem executante (o grupo S: ninguém da equipe nem terceiro na OS), as faixas
+ * de idade (f0 até 30 dias, f1 31 a 60, f2 61 a 90, f3 mais de 90, como a `idadePorFrota`; a de data futura não tem
+ * faixa) e a idade da mais antiga, em dias. Uma linha por frota com aberta, das mais abertas para as menos.
+ */
+export function carteiraPorFrota(lista) {
+  const m = new Map();
+  for (const o of lista) {
+    if (o.sit !== "A" && o.sit !== "P") continue;
+    const x = m.get(o.frota) || { frota: o.frota, A: 0, P: 0, semData: 0, semExec: 0, f0: 0, f1: 0, f2: 0, f3: 0, max: 0 };
+    x[o.sit]++;
+    if (!datasProgramadas(o).length) x.semData++;
+    if (o.grupo === "S") x.semExec++;
+    if (o.faixa >= 0 && o.faixa <= 3) x["f" + o.faixa]++;
+    if (o.dias != null && o.dias > x.max) x.max = o.dias;
+    m.set(o.frota, x);
+  }
+  return [...m.values()].sort((a, b) => b.A + b.P - (a.A + a.P) || String(a.frota).localeCompare(String(b.frota), "pt", { numeric: true }));
+}
+
 /** Por semana (ou mês, ou dia): o tempo para fechar e a aderência de cada pedaço do período (a aderência pela
  *  mesma conta dos Indicadores, `aderenciaDasSemanas`: as semanas que começam no pedaço e já acabaram). */
 export function porBalde(todas, baldes, base, ic = null) {

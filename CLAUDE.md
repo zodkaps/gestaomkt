@@ -514,7 +514,12 @@ Mudou arquivo em `js/`? Acrescentar em `sw.js` (lista e versão) — o
   Programação, programei/executei/pendente/% (`IND.progFin`); o Avanço, a conta
   do backlog (`IND.movimento`); a Visão geral, a carteira de agora; os
   Indicadores, só o que nenhuma outra aba mostra. Número novo vai para a aba
-  dele, não para três. **Cada gráfico numa aba só** (21/12/2026, a etapa 3 da
+  dele, não para três. **A Frotas começa pela Carteira por frota** (30/12/2026,
+  a etapa 10; `#fr-carteira`, a conta `IND.carteiraPorFrota`): o que serve
+  para decidir por frota, e a parada da preventiva do mês, que vem da fita
+  (`paradaPorFrota` em `js/decisoes.js`, passada ao painel como `paradas`
+  por `js/tela/os.js`) — só para quem lê a fita, nunca para a consulta. Os
+  gráficos de antes ficam no "Mais análises" dela. **Cada gráfico numa aba só** (21/12/2026, a etapa 3 da
   auditoria, aprovada pelo Mateus): a *Evolução do backlog* e as *Novas e
   encerradas* moram na Visão geral, o *Programadas × executadas* na Programação,
   o *Backlog por frota* (`#fr-backlog`) na Frotas; o saldo vem embaixo das

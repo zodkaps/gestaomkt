@@ -20,6 +20,8 @@ import * as ev from "../eventos.js";
 import { BANCO_ACEITA_TRATATIVAS } from "../config.js";
 import { montarTratativas } from "../os/tratativas.js";
 import { iniciarPainel } from "../os/painel.js";
+import { paradaPorFrota, numeroDaFrota } from "../decisoes.js";
+import { hoje } from "../modelo.js";
 import { abrirImportar, abrirVolta, baixarJSON, arquivosDoPainel, diasGuardados, baixarDia, lerImportacoes } from "../os/importar.js";
 import { mesclarIndice, arquivoDaVersao } from "../os/publicar.js";
 
@@ -169,7 +171,11 @@ export async function montar(raiz, ctx, params = new URLSearchParams()) {
     for (const s of [".os-cab", ".abas", ".barra", ".pg"]) $(s).hidden = false;
     // a aba do endereço de agora: depois de atualizar com o Protheus, o painel reabre na aba em que estava (a etapa 9: o menu
     // e as abas trocam o endereço sem remontar a tela, e o `params` é o da montagem)
-    painel = iniciarPainel(aviso ? { ...D, aviso } : D, { baixar, raiz: sombra, aba: new URLSearchParams(location.hash.split("?")[1] || "").get("aba") || params.get("aba") || "", meta, trat: tratativas(),
+    // (30/12/2026, a etapa 10) a parada da preventiva do mês de cada frota, da fita, para a Carteira por frota: só para
+    // quem lê a fita (o PCM e a operação; a consulta não lê). A frota do Protheus acha a da fita pelo número.
+    const paradas = ["pcm", "operacao"].includes(pessoas.papel())
+      ? () => { const m = paradaPorFrota(ev.lista("preventiva"), hoje()); return (f) => m.get(numeroDaFrota(f)) || null; } : null;
+    painel = iniciarPainel(aviso ? { ...D, aviso } : D, { baixar, raiz: sombra, paradas, aba: new URLSearchParams(location.hash.split("?")[1] || "").get("aba") || params.get("aba") || "", meta, trat: tratativas(),
       // as cópias guardadas de cada atualização: a Auditoria compara duas
       fontes: fontes(podeAtualizar),
       // o relatório sai no tema claro: o site fica claro só enquanto os cartões viram imagem. (16/12/2026) E com o papel

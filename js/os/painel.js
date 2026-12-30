@@ -23,7 +23,7 @@ import { rotuloDaVersao } from "./publicar.js";
  *  `raiz`: onde o painel mora — a área isolada da tela OS Makro do site (js/tela/os.js), com o molde dele.
  *  `aba`: a aba para abrir; `aoTrocarAba(aba)`: avisa o site, que põe a aba no endereço.
  *  Devolve `{ parar }`: desliga o que o painel ouve na janela, para a tela sair limpa. */
-export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAba = null, meta = null, fontes = null, temaClaro = null, trat = null } = {}) {
+export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAba = null, meta = null, fontes = null, temaClaro = null, trat = null, paradas = null } = {}) {
   const $ = (s) => raiz.querySelector(s);
   // o que o painel ouve fora dele (janela, documento) sai junto quando a tela fecha
   const fim = new AbortController();
@@ -84,7 +84,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
   // imagens saem com tudo aberto (abrirTudo). O que já está num "Mais análises" fica como está. No tablet e no computador,
   // tudo aberto como antes. Abrir vale até sair do painel. Cartão novo que é detalhe da aba: o id dele entra aqui.
   const CEL = typeof matchMedia === 'function' ? matchMedia('(max-width: 640px)') : { matches: false };
-  const CEL_FECHA = new Set(['c-fluxo', 'c-idade', 'pg-exec', 'pg-prox', 'pg-aprog', 'pg-reprog', 'c-exec-num', 'fr-idade', 'fr-numeros',
+  const CEL_FECHA = new Set(['c-fluxo', 'c-idade', 'pg-exec', 'pg-prox', 'pg-aprog', 'pg-reprog', 'c-exec-num',
     'c-ind-kpis', 'av-progressao', 'c-tempo', 'av-conferencia', 'aud-stj', 'aud-funil', 'aud-filiais', 'aud-dtorig', 'aud-comparar', 'aud-historico']);
   const CEL_ABERTO = {}, BT_ABERTO = {};
   /** Fecha (ou abre) no celular os cartões da CEL_FECHA que estão nas caixas dadas; fora do celular, desfaz. */
@@ -3308,6 +3308,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     const o = V.ord[id] || (V.ord[id] = { ...padrao });
     const total = (l) => partes.reduce((s, p) => s + (l[p.k] || 0), 0);
     const vDe = Object.fromEntries(cols.filter((c) => c.val).map((c) => [c.k, c.val]));
+    const dirDe = Object.fromEntries(cols.filter((c) => c.dir).map((c) => [c.k, c.dir]));
     const valor = (l, k) => (k === '_tot' ? total(l) : k === '_nome' ? l.chave : vDe[k] ? vDe[k](l) : l[k] || 0);
     const ord = [...linhas].sort((a, b) => {
       const x = valor(a, o.k), y = valor(b, o.k);
@@ -3327,7 +3328,10 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
     // era erro de acessibilidade. A seta vem do data-ord; o leitor de tela ouve a ordem no nome do botão.
     const cabeca = (k, rot, esq) => el('button', { type: 'button', class: esq ? 'esq' : null, 'data-ord': o.k === k ? o.dir : null,
       'aria-label': o.k === k ? `${rot}, em ordem ${o.dir === 'asc' ? 'crescente' : 'decrescente'}` : null, text: rot,
-      title: 'Ordenar por ' + rot.toLowerCase(), on: { click: () => { V.ord[id] = { k, dir: o.k === k && o.dir === 'desc' ? 'asc' : k === '_nome' ? 'asc' : 'desc' }; desenhar(); } } });
+      title: 'Ordenar por ' + rot.toLowerCase(), on: { click: () => {
+        // o primeiro clique: decrescente (o nome, crescente; a coluna com dir, a dela); o segundo inverte
+        const ini = k === '_nome' ? 'asc' : dirDe[k] || 'desc';
+        V.ord[id] = { k, dir: o.k === k && o.dir === ini ? (ini === 'asc' ? 'desc' : 'asc') : ini }; desenhar(); } } });
     const numsDe = (l) => cols.map((c) => {
       const v = c.val ? c.val(l) : l[c.k] || 0, extra = c.classe ? c.classe(l) : '';
       return el('span', { class: 'bt-n' + (!v ? ' zero' : c.ruim ? ' ruim' : '') + (extra ? ' ' + extra : ''), 'data-rot': c.rot, text: c.fmt ? c.fmt(v) : nf.format(v) });
@@ -3399,11 +3403,30 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
       el('div', { class: 'cab' }, el('div', {}, el('h2', { text: 'Idade da carteira por frota' }), notaI), el('div', { class: 'acoes' })),
       el('div', { class: 'legenda' }, ...FAIXAS_IDADE.map((q) => el('span', {}, el('i', { style: 'background:' + q.cor }), q.nome)), el('span', { text: 'há quanto tempo estão abertas' })),
       grafI);
-    raiz.replaceChildren(cartao, cartaoI, el('article', { class: 'cartao', id: 'fr-numeros' },
+    // (30/12/2026, a etapa 10: a carteira por equipamento) a aba começa pela carteira de cada frota, com o que serve para
+    // decidir — as abertas, as não liberadas, as sem data, as sem executante, a idade e a mais antiga — e, para quem lê a
+    // fita (o PCM e a operação), a parada da preventiva do mês, para juntar nela as OS abertas da frota (`paradas`, do
+    // site). O toque abre a ficha da frota, com as OS dela. Os dois gráficos e os números de antes ficam no "Mais
+    // análises", a um toque (o relatório os captura abertos).
+    const parada = paradas ? paradas() : null;
+    const notaC = el('p', { class: 'nota' }), caixaC = el('div', { class: 'bt-rolagem' });
+    const cartaoC = el('article', { class: 'cartao', id: 'fr-carteira', 'data-imagem': true },
+      el('div', { class: 'cab' }, el('div', {}, el('h2', { text: 'Carteira por frota' }), notaC), el('div', { class: 'acoes' }, botaoFolha())),
+      caixaC,
+      comoContado(['Abertas: as liberadas e as não liberadas de hoje (a encerrada fica fora). Só as frotas com OS aberta.',
+        'Sem data: nenhuma data programada — nem a P. In. Man. da STJ nem uma previsão da STL que programe a OS (a mesma conta do A programar, na Programação).',
+        'Sem executante: ninguém da equipe nem terceiro na OS.',
+        'A idade: os dias da abertura até o export (as faixas da planilha da carteira: até 30, 31 a 60 e mais de 60); a aberta com a abertura depois do export não entra nas faixas.',
+        parada ? 'Parada da preventiva: o dia de parada marcado para a preventiva da frota no plano do mês (tela Preventivas), para juntar nela as OS abertas; "sem dia": a preventiva do mês ainda sem a parada marcada; "feita": já feita.' : '',
+        'Um toque na frota abre as OS dela.']));
+    cartao.classList.add('c12');
+    cartaoI.classList.add('c12');
+    raiz.replaceChildren(cartaoC, maisAnalises('frotas', cartao, cartaoI, el('article', { class: 'cartao c12', id: 'fr-numeros' },
       el('div', { class: 'cab' }, el('div', {}, el('h2', { text: 'Os números de cada frota' }),
         el('p', { class: 'nota', text: `Todas as frotas da lista · encerradas: ${R.p.rot.toLowerCase()}, pela data de fim (também as abertas antes do período)` })),
-        el('div', { class: 'acoes' }, botaoFolha())),
-      caixa));
+        el('div', { class: 'acoes' })),
+      caixa)));
+    prepararImagem(cartaoC);
     prepararImagem(cartao);
     prepararImagem(cartaoI);
     controlesFrota(ctl);
@@ -3430,8 +3453,30 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
         { k: 'nprog', rot: 'Não programadas' }, { k: 'sem', rot: 'Sem executante' }, { k: 'venc', rot: 'Prevista vencida', ruim: true },
         { k: 'F', rot: 'Encerradas no período' }, { k: 'Fnov', rot: '· novas do período', val: (l) => l.F - l.Fant }, { k: 'Fant', rot: '· abertas antes' }],
       aoClicar: (l) => aplicar(() => so('frota', l.frota)) });
+    const carteira = IND.carteiraPorFrota(R.base.filter((o) => m.has(o.frota)))
+      .map((x) => ({ ...x, chave: x.frota, equip: eqDe.get(x.frota) || '', par: parada ? codParada(parada(x.frota)) : '' }));
+    const nAb = carteira.reduce((s, x) => s + x.A + x.P, 0);
+    notaC.textContent = nAb ? `${plural(nAb, 'aberta', 'abertas')} hoje em ${plural(carteira.length, 'frota', 'frotas')}` : '';
+    tabelaNums(caixaC, { id: 'fr-carteira', linhas: carteira, totalRot: 'Abertas', padrao: { k: '_tot', dir: 'desc' }, vazioTxt: 'Nenhuma OS aberta com estes filtros.',
+      nome: { rot: 'Frota', ver: (l) => [l.frota, l.equip] },
+      partes: [{ k: 'A' }, { k: 'P' }],
+      cols: [{ k: 'P', rot: 'Não liberadas' }, { k: 'semData', rot: 'Sem data' }, { k: 'semExec', rot: 'Sem executante' },
+        { k: 'f0', rot: FAIXAS[0] }, { k: 'f1', rot: FAIXAS[1] }, { k: 'mais60', rot: 'Mais de 60 dias', val: (l) => l.f2 + l.f3, ruim: true },
+        { k: 'max', rot: 'A mais antiga', fmt: (v) => (v ? fmtDias(v) : '—') },
+        ...(parada ? [{ k: 'par', rot: 'Parada da preventiva', dir: 'asc', val: (l) => l.par, fmt: textoParada, classe: (l) => (l.par === 'z' ? 'zero' : '') }] : [])],
+      aoClicar: (l) => aplicar(() => so('frota', l.frota)) });
   }
+  /** A parada da preventiva do mês, como a tabela ordena (do primeiro clique, crescente): "a" + o dia marcado (a mais
+   *  próxima primeiro), "b" sem dia, "c" feita e "z" sem preventiva no mês (a etapa 10). Letras, não algarismos: a
+   *  ordem da tabela compara os números dentro do texto, e o "2" vinha antes de "12026-…". */
+  const codParada = (x) => (!x ? 'z' : x.feita ? 'c' : x.dia ? 'a' + x.dia : 'b');
+  const textoParada = (v) => (v[0] === 'a' ? dm(v.slice(1)) : v === 'b' ? 'sem dia' : v === 'c' ? 'feita' : '—');
 
+  /** A preventiva do mês na ficha da frota (a etapa 10), para quem lê a fita. */
+  function paradaDaFicha(f) {
+    const x = paradas ? paradas()(f) : null;
+    return !x ? '' : x.feita ? 'preventiva do mês feita' : x.dia ? 'preventiva do mês: parada em ' + dm(x.dia) : 'preventiva do mês sem dia de parada';
+  }
   function desenharFicha(raiz, f, R) {
     const daF = R.base.filter((o) => o.frota === f), ab = daF.filter((o) => o.sit !== 'F'), fe = daF.filter((o) => o.sit === 'F');
     const lib = ab.filter((o) => o.sit === 'A').length;
@@ -3439,7 +3484,7 @@ export function iniciarPainel(D, { baixar, raiz = document, aba = '', aoTrocarAb
       el('span', { class: 'val ' + cls, text: val }), el('span', { class: 'pe', text: pe }));
     const venc = ab.filter((o) => o.prevEstado === 'vencida').length;
     const cab = el('article', { class: 'cartao c12' },
-      el('div', { class: 'ficha-cab' }, el('div', {}, el('h2', { text: 'Frota ' + f }), el('p', { text: [eqDe.get(f), 'encerradas: ' + R.p.rot.toLowerCase()].filter(Boolean).join(' · ') })),
+      el('div', { class: 'ficha-cab' }, el('div', {}, el('h2', { text: 'Frota ' + f }), el('p', { text: [eqDe.get(f), 'encerradas: ' + R.p.rot.toLowerCase(), paradaDaFicha(f)].filter(Boolean).join(' · ') })),
         el('div', { class: 'acoes' }, botaoFolha(f), el('button', { type: 'button', class: 'botao', text: '← Todas as frotas', on: { click: () => aplicar(() => F.frota.clear()) } }))),
       el('div', { class: 'kpis mini' },
         k('Abertas', nf.format(ab.length), `${plural(lib, 'liberada', 'liberadas')} · ${plural(ab.length - lib, 'não liberada', 'não liberadas')}`, COR.A),

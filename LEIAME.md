@@ -204,13 +204,24 @@ sem a escolha dele, uma etapa por vez, e nada sai.
    da operação, o Para você entrou (com a OS Makro ela tinha seis telas, e ele
    ia para o *Mais*) e a OS Makro fica no *Mais*, para a Movimentação continuar
    à vista. Nada saiu do menu.
-10. **A carteira por equipamento.** A aba Frotas é hoje um gráfico com uma
-    barra por frota (abertas e encerradas). Uma tabela, uma linha por frota,
-    com o que serve para decidir — abertas, não liberadas, sem data, sem
-    executante, a mais antiga e a idade (até 30 dias, 31 a 60, mais de 60) —,
-    ordenável, e o toque abre as OS da frota; o gráfico continua, a um toque. A
-    pergunta: mostrar junto a parada da preventiva marcada no mês, para juntar
-    na parada as OS abertas da frota (o site já tem o dado; só para o PCM)?
+10. **A carteira por equipamento** — feita (30/12/2026). A aba Frotas começa
+    pela **Carteira por frota** (`#fr-carteira`): uma linha por frota com OS
+    aberta, com as abertas (liberadas e não liberadas), as não liberadas, as sem
+    data programada (a mesma conta do *A programar*: nem a P. In. Man. nem uma
+    previsão da STL que programe a OS), as sem executante, a idade em três
+    faixas (até 30 dias, 31 a 60, mais de 60, como a planilha da carteira dos
+    colegas), a mais antiga e a **parada da preventiva do mês** — o dia de parada
+    marcado no plano (tela Preventivas), "sem dia" ou "feita", para juntar na
+    parada as OS abertas da frota. A conta é a `IND.carteiraPorFrota` (com
+    teste); a parada vem da fita (`paradaPorFrota` e `numeroDaFrota` em
+    `js/decisoes.js`, com teste: a frota do Protheus, "0972", acha a da fita,
+    "F-972", pelo número), só para quem lê a fita — a consulta vê a tabela sem
+    essa coluna. A tabela ordena por qualquer coluna (a da parada, do primeiro
+    clique, da mais próxima para a mais distante), sai nos números do Enviar e
+    tem o *Imprimir carteira*; o clique (no celular, o *Ver só*) abre a ficha
+    da frota, com as OS dela e a parada do mês no alto. O *Backlog por frota*, a
+    *Idade da carteira por frota* e *Os números de cada frota* continuam, no
+    "Mais análises" da aba, a um toque. Nada saiu.
 11. **A semana da programação dia a dia.** A troca *Por dia · Por executante*
     da próxima semana também para a semana em curso, com o que terminou e o
     que falta em cada dia (o que ficou de ontem, à vista). Só se servir à
