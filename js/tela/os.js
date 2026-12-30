@@ -191,11 +191,8 @@ export async function montar(raiz, ctx, params = new URLSearchParams()) {
           if (antes === undefined) delete r.dataset.tema; else r.dataset.tema = antes;
         }
       },
-      // a aba vai para o endereço sem trocar de tela (recarregar volta nela); o menu acende o atalho dela (a etapa 9)
-      aoTrocarAba: (aba) => {
-        history.replaceState(null, "", "#/os" + (aba && aba !== "geral" ? "?aba=" + aba : ""));
-        if (ctx && ctx.marcarMenu) ctx.marcarMenu();
-      } });
+      // a aba vai para o endereço sem trocar de tela (recarregar volta nela)
+      aoTrocarAba: (aba) => history.replaceState(null, "", "#/os" + (aba && aba !== "geral" ? "?aba=" + aba : "")) });
   }
 
   function abrir() {
@@ -274,8 +271,8 @@ export async function montar(raiz, ctx, params = new URLSearchParams()) {
   await estilo(sombra);
   if (vivo) abrir();
   return {
-    // (30/12/2026, a etapa 9) os atalhos do menu (a Carteira, a Programação) trocam a aba sem baixar o painel de novo;
-    // com o painel ainda abrindo, o site remonta a tela, como antes
+    // (30/12/2026, a etapa 9) o endereço que muda dentro do painel (a OS Makro do menu, o voltar do navegador) troca a aba
+    // sem baixar o painel de novo; com o painel ainda abrindo, o site remonta a tela, como antes
     mudarEndereco(p) {
       if (!painel || !painel.irPara) return false;
       painel.irPara(p.get("aba") || "geral");

@@ -203,7 +203,12 @@ sem a escolha dele, uma etapa por vez, e nada sai.
    (antes ficava no *Mais*); a Inspeções, suspensa, foi para o *Mais*. Na barra
    da operação, o Para você entrou (com a OS Makro ela tinha seis telas, e ele
    ia para o *Mais*) e a OS Makro fica no *Mais*, para a Movimentação continuar
-   à vista. Nada saiu do menu.
+   à vista. Nada saiu do menu. **Os atalhos saíram no mesmo dia** (o Mateus: a
+   barra lateral não fez sentido): repetiam as abas do painel, logo ao lado, e
+   só duas das oito. O menu ficou com a OS Makro só, acesa em qualquer aba; a
+   Carteira e a Programação continuam a um clique, nas abas do painel. A OS
+   Makro do menu e o voltar do navegador continuam trocando a aba sem baixar o
+   painel de novo (`mudarEndereco`).
 10. **A carteira por equipamento** — feita (30/12/2026). A aba Frotas começa
     pela **Carteira por frota** (`#fr-carteira`): uma linha por frota com OS
     aberta, com as abertas (liberadas e não liberadas), as não liberadas, as sem

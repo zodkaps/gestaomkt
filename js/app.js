@@ -18,9 +18,10 @@ import { icone } from "./icones.js";
 const TELAS = [
   // O painel de OS do Protheus (09/11/2026): uma tela do site, no menu só de quem o banco libera (a marca
   // os_makro em pessoas, sql/04_painel_os.sql). Quem abrir o endereço sem a marca vê o aviso da própria tela.
-  // (19/11/2026) a consulta vê só esta tela. (30/12/2026, a etapa 9) No alto do menu, com os atalhos da Carteira e da
-  // Programação (`ATALHOS_OS`), e na barra do celular — menos na da operação, que tem quatro telas do dia dela, e na da
-  // oficina (`?oficina=1`), que fica como era.
+  // (19/11/2026) a consulta vê só esta tela. (30/12/2026, a etapa 9) No alto do menu e na barra do celular — menos na da
+  // operação, que tem quatro telas do dia dela, e na da oficina (`?oficina=1`), que fica como era. Os atalhos da Carteira
+  // e da Programação que a etapa 9 pôs embaixo dela saíram no mesmo dia (o Mateus: a barra lateral não fez sentido):
+  // repetiam as abas do painel, logo ao lado. O menu não repete as abas de uma tela.
   { id: "os", icone: "barras", nome: "OS Makro", grupo: "Ordens de serviço", papeis: ["pcm", "operacao", "consulta"], soComAcesso: true,
     celular: papel => papel !== "operacao" && !OFICINA,
     carregar: () => import("./tela/os.js") },
@@ -116,9 +117,6 @@ const ctx = {
     await conferirAcessoOs().catch(() => {});
     location.hash = "#/" + inicial();
   },
-  /** A tela trocou de aba sem trocar o endereço pelo navegador (o painel de OS usa o replaceState): o menu acende o
-   *  atalho da aba nova. */
-  marcarMenu() { pintarMenu(alvo().id); },
   /** Volta para `id` (e `params`): se foi de lá que a pessoa veio, é o voltar
    *  do navegador — sem empilhar um passo a mais; senão, vai para lá. */
   voltarPara(id, params = "") {
@@ -174,14 +172,6 @@ const telasDoMenu = () => telasDoPapel().filter(t => (!t.soComAcesso || acessoOs
 
 const inicial = () => telaInicial(pessoas.papel(), acessoOs);
 
-// (30/12/2026, a etapa 9) As abas do painel de OS de todo dia, logo embaixo da OS Makro no menu do computador e do
-// tablet: a um clique de qualquer tela. O nome diz "de OS": a Programação da oficina (`?oficina=1`) é outra tela.
-const ATALHOS_OS = [{ aba: "carteira", nome: "Carteira de OS" }, { aba: "programacao", nome: "Programação de OS" }];
-/** A aba do painel de OS no endereço; as visões da Carteira (as não liberadas, as preventivas) contam como ela. */
-const abaOsDoEndereco = () => {
-  const a = new URLSearchParams((location.hash.split("?")[1]) || "").get("aba") || "";
-  return a === "pendentes" || a === "preventivas" ? "carteira" : a;
-};
 const naBarraDoCelular = t => typeof t.celular === "function" ? t.celular(pessoas.papel()) : !!t.celular;
 
 // Endereços antigos continuam chegando — favorito, link no WhatsApp. A carteira
@@ -249,9 +239,6 @@ function pintarMenu(id) {
   // as Inspeções, a oficina tinha cinco do dia, e a barra passava da tela)
   const naBarra = TELA_PEQUENA.matches && todas.length > 5 ? todas.filter(naBarraDoCelular).slice(0, 4) : todas;
   const resto = todas.filter(t => !naBarra.includes(t));
-  // no painel de OS, a aba aberta acende o atalho dela (e não a OS Makro)
-  const abaOs = id === "os" ? abaOsDoEndereco() : "";
-  const atalhoAceso = ATALHOS_OS.some(a => a.aba === abaOs);
   let grupoAtual = null;
   for (const t of naBarra) {
     if (t.grupo !== grupoAtual) {
@@ -260,19 +247,11 @@ function pintarMenu(id) {
     }
     let n = null;
     try { n = t.contar ? t.contar() : null; } catch (e) { n = null; }
-    const aceso = t.id === id && !(t.id === "os" && atalhoAceso);
+    const aceso = t.id === id;
     nav.append(el("a", { href: "#/" + t.id, class: aceso ? "ativo" : "", title: menuRecolhido() ? t.nome : null,
       "aria-current": aceso ? "page" : null },
       el("b", {}, icone(t.icone)), el("span", {}, t.nome),
       n ? el("span", { class: "cont" }, String(n)) : null));
-    // os atalhos só no menu do lado (no celular, a barra de baixo tem cinco lugares; com o menu recolhido, só os ícones)
-    if (t.id === "os" && !TELA_PEQUENA.matches && !menuRecolhido()) {
-      for (const a of ATALHOS_OS) {
-        const ativo = abaOs === a.aba;
-        nav.append(el("a", { href: `#/os?aba=${a.aba}`, class: "sub" + (ativo ? " ativo" : ""), "aria-current": ativo ? "page" : null },
-          el("span", {}, a.nome)));
-      }
-    }
   }
   if (resto.length) {
     nav.append(el("a", { href: "#", class: resto.some(t => t.id === id) ? "ativo" : "",
