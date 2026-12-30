@@ -2666,6 +2666,18 @@ titulo("os/indicadores.js — as semanas congeladas (02/12/2026)");
   const x49 = IND.progFin(sem49, { de: "2026-11-30", ate: "2026-12-06", ic });
   igual("e são as mesmas da conta da Programação: as programadas, as sem executante e as que já tinham terminado antes, de fora",
     [r49.prog.length, r49.sem.length, x49.n, x49.semExec, x49.antes], [4, 1, 4, 1, 1]);
+  // (30/12/2026, a etapa 11) a semana dia a dia, no export de 02/12: cada OS uma vez, no dia dela; em cada dia, as que
+  // terminaram até ele, as encerradas depois e as sem executante; o que ficou de um dia antes do export, sem terminar.
+  // A h, programada para 03/12 e encerrada em 01/12 (antes do dia dela, dentro da semana), conta como executada no 03/12.
+  const h49 = { k: "h", frota: "F-5", os: "16", abertura: "2026-11-20", sit: "F", fim: "2026-12-01", progEm: "2026-12-03", prevs: [], grupo: "I" };
+  const sd49 = IND.semanaDiaADia([...sem49, h49], { de: "2026-11-30", base: "2026-12-02", ic });
+  igual("a semana dia a dia: programadas, executadas até o dia (encerradas e com o fim real), encerradas depois e sem executante, por dia",
+    sd49.dias.map((x) => [x.chave.slice(5), x.n, x.exec, x.prazo, x.execAbertas, x.depois, x.semExec]),
+    [["11-30", 0, 0, 0, 0, 0, 0], ["12-01", 1, 0, 0, 0, 0, 0], ["12-02", 2, 1, 0, 1, 0, 0], ["12-03", 2, 1, 1, 0, 1, 0],
+      ["12-04", 0, 0, 0, 0, 0, 1], ["12-05", 0, 0, 0, 0, 0, 0], ["12-06", 0, 0, 0, 0, 0, 0]]);
+  igual("o que ficou para trás: a b, de 01/12, sem terminar; a a é do dia do export (falta hoje) e não conta", sd49.ficaram.map((p) => p.o.k), ["b"]);
+  igual("e a soma dos dias é a semana: as mesmas programadas da conta e da folha, cada uma uma vez",
+    [sd49.dias.reduce((s, x) => s + x.n, 0), sd49.prog.length, IND.progFin([...sem49, h49], { de: "2026-11-30", ate: "2026-12-06", ic }).n], [5, 5, 5]);
 
   // (21/12/2026, a etapa 4 da auditoria) o que falta programar, no export de 21/12: só as liberadas em aberto, sem o fim
   // real; os grupos não se cruzam (sem data, a data passou, com data e sem executante); as não liberadas à parte

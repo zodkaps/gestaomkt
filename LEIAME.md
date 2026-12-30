@@ -222,10 +222,19 @@ sem a escolha dele, uma etapa por vez, e nada sai.
     da frota, com as OS dela e a parada do mês no alto. O *Backlog por frota*, a
     *Idade da carteira por frota* e *Os números de cada frota* continuam, no
     "Mais análises" da aba, a um toque. Nada saiu.
-11. **A semana da programação dia a dia.** A troca *Por dia · Por executante*
-    da próxima semana também para a semana em curso, com o que terminou e o
-    que falta em cada dia (o que ficou de ontem, à vista). Só se servir à
-    rotina: a pergunta é do Mateus.
+11. **A semana da programação dia a dia** — feita (30/12/2026). O cartão da
+    próxima semana (`#pg-prox`, na Programação) ganhou a troca *Esta semana ·
+    Próxima semana* e começa por **esta semana, dia a dia** (a do export, ou a
+    de hoje quando o export é de antes; `pg.semana`). As OS são as programadas
+    da semana — as mesmas dos números de cima e da folha do *Imprimir a semana*
+    —, cada uma uma vez, no dia dela (`IND.semanaDiaADia`, com teste). Por dia,
+    o gráfico das programadas × executadas, um dia por coluna (o do export
+    marcado; executada é a que terminou até o dia dela, encerrada depois é a do
+    Protheus depois do dia); o clique no dia abre a lista das OS dele. À vista,
+    o que **ficou para trás**: as de um dia antes do export ainda sem executar,
+    com o *Ver quais* (o grupo *Ficaram para trás* da lista). Por executante, as
+    OS de cada um na semana, as executadas, as que faltam e as horas previstas.
+    A próxima semana continua como era, a um toque, e o relatório leva ela.
 12. **O padrão visual.** (a) As cores de situação do escuro usadas como texto:
     o vermelho do vencido e da P1 dá 3,6:1, o azul do em andamento 4,3, o cinza
     da carteira e da cancelada 4,4, o verde 4,2 no `--papel3`; no claro, o

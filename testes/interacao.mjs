@@ -3245,6 +3245,14 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   const apBotoes = await mt.$$eval('#pg-lista .segm[aria-label="A programar"] button', (v) => v.map((x) => x.textContent.replace(/\s+/g, " ").trim()));
   ok("o número abre a lista com os três grupos do A programar juntos, e a 100001 no da data passada", apLista.length === 1 && /100001/.test(apLista[0]) &&
     apBotoes.join("|") === "Sem data programada0|Com data, sem executante0|A data passou1", JSON.stringify(apLista) + " · " + apBotoes.join(" | "));
+  // (30/12/2026, a etapa 11) o cartão começa por esta semana, dia a dia (nos dados de teste, nada nela); a próxima, a um toque
+  const semEsta = (await mt.textContent("#pg-prox")).replace(/\s+/g, " ");
+  const segSemana = await mt.$$eval('#pg-prox .seg[aria-label="Qual semana"] button', (v) => v.map((b) => b.textContent + (b.getAttribute("aria-pressed") === "true" ? "*" : "")));
+  ok("o cartão da semana começa por esta semana, dia a dia, com a troca Esta semana · Próxima semana (nos dados de teste, nada programado nela)",
+    /Esta semana, dia a dia/.test(semEsta) && /Nada programado no Protheus para esta semana/.test(semEsta) && segSemana.join("|") === "Esta semana*|Próxima semana" &&
+    !(await mt.$('#pg-prox .seg[aria-label="Ver esta semana"]')), segSemana.join("|") + " · " + semEsta.slice(0, 200));
+  await mt.click('#pg-prox .seg[aria-label="Qual semana"] button:has-text("Próxima semana")');
+  await mt.waitForTimeout(300);
   ok("e a próxima semana sem nada programado não tem a troca Por dia · Por executante", !(await mt.$('#pg-prox .seg[aria-label="Ver a próxima semana"]')));
   const prox = (await mt.textContent("#pg-prox")).replace(/\s+/g, " ");
   ok("a próxima semana, com as datas dela: nos dados de teste, nada programado", /Programado para a próxima semana/.test(prox) &&
@@ -4395,6 +4403,9 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   });
   await px.reload({ waitUntil: "networkidle" });
   await px.waitForSelector("#pg-prox .seg", { timeout: 30000 });
+  // (30/12/2026, a etapa 11) o cartão começa por esta semana: a próxima, a um toque
+  await px.click('#pg-prox .seg[aria-label="Qual semana"] button:has-text("Próxima semana")');
+  await px.waitForSelector('#pg-prox .seg[aria-label="Ver a próxima semana"]', { timeout: 5000 });
   const proxDia = (await px.textContent("#pg-prox")).replace(/\s+/g, " ");
   const segProx = await px.$$eval('#pg-prox .seg[aria-label="Ver a próxima semana"] button', (v) => v.map((b) => b.textContent + (b.getAttribute("aria-pressed") === "true" ? "*" : "")));
   ok("a próxima semana com a 100001: por dia (o gráfico, de começo), com a troca e o Imprimir a semana",
@@ -4428,6 +4439,67 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   await px.waitForSelector("#pg-prox .graf svg", { timeout: 5000 });
   ok("e volta para o gráfico por dia", !(await px.$("#pg-prox .bt-lin")));
   await px.context().close();
+}
+
+// ── esta semana, dia a dia (30/12/2026, a etapa 11) ──────────────────────────
+// Uma versão, só no teste, com o export na quarta da semana de hoje e a previsão de um segundo executante (inventado) na
+// 100001 para a segunda: programada para um dia antes do export e ainda aberta, é a que ficou para trás. Por dia, o
+// gráfico das programadas × executadas (o clique no dia abre a lista dele); por executante, as executadas e as que faltam.
+{
+  const ps = await (await nav.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+  vigiarCSP(ps);
+  ps.on("pageerror", e => console.log("  [erro na página (esta semana)]", e.message));
+  await ps.goto(site.endereco, { waitUntil: "networkidle" });
+  await entrarComo(ps, "Mateus");
+  await ps.evaluate(() => { location.hash = "#/os?aba=programacao"; });
+  await ps.waitForSelector("#pg-prox", { timeout: 30000 });
+  const pubSem = await ps.evaluate(async () => {
+    const I = await import("/js/os/importar.js"), P = await import("/js/os/publicar.js");
+    const atual = await I.baixarJSON(P.ATUAL);
+    const D = JSON.parse(JSON.stringify(atual.D));
+    const i = D.os.findIndex((a) => a[0] === "100001");
+    const h = new Date(), hoje = Date.UTC(h.getFullYear(), h.getMonth(), h.getDate());
+    const seg = hoje - ((new Date(hoje).getUTCDay() + 6) % 7) * 864e5, dia = (n) => new Date(seg + n * 864e5).toISOString().slice(0, 10);
+    D.base = dia(2);
+    D.exec["Beltrano de Teste"] = [[i, 0, 3.5, dia(0), ""]];
+    const agora = new Date();
+    const p = { versao: atual.versao, D, meta: { ...atual.meta, base: D.base, versao_id: P.idDaVersao(D.base, agora), publicado_em: agora.toISOString(), publicado_por: "Teste",
+      anterior: { id: atual.meta.versao_id, base: atual.meta.base }, sha_dados: await P.shaDosDados(D) } };
+    p.meta.importacoes = [...(atual.meta.importacoes || []), { ...I.linhaDaImportacao(p), ...P.linhaDaVersao(p) }];
+    const r = await P.publicar({ io: I.ioDoBucket, pacote: p, quem: "Teste", versaoAberta: await I.ioDoBucket.versaoNoAr() });
+    return { id: r.id, seg: dia(0), base: D.base };
+  });
+  const dmB = pubSem.base.slice(8, 10) + "/" + pubSem.base.slice(5, 7);
+  await ps.reload({ waitUntil: "networkidle" });
+  await ps.waitForSelector('#pg-prox .seg[aria-label="Ver esta semana"]', { timeout: 30000 });
+  const esta = (await ps.textContent("#pg-prox")).replace(/\s+/g, " ");
+  const tit = ((await ps.textContent("#pg-prox .pg-prox-tit")) || "").replace(/\s+/g, " ").trim();
+  ok("esta semana, dia a dia: a 100001, programada para a segunda e ainda aberta, ficou para trás, à vista com o Ver quais; o gráfico dos dias",
+    /Esta semana, dia a dia/.test(esta) && tit.startsWith("1 OS de um dia antes de " + dmB + " ainda sem executar") && /Ver quais$/.test(tit) &&
+    (await ps.getAttribute("#pg-prox .graf svg", "aria-label")) === "Programadas × executadas" && (await ps.$$("#pg-prox .graf svg g.col")).length === 7 &&
+    await ps.isVisible("#pg-prox .imp-prog"), JSON.stringify(pubSem) + " · " + tit + " · " + esta.slice(0, 160));
+  await ps.click('#pg-prox .pg-prox-tit button:has-text("Ver quais")');
+  await ps.waitForTimeout(600);
+  const listaFic = await ps.$$eval("#pg-lista tbody tr", (v) => v.map((tr) => (tr.querySelector('td[data-k="os"]') || {}).textContent || ""));
+  ok("o Ver quais abre a lista no grupo das que ficaram para trás, com a 100001", listaFic.length === 1 && /100001/.test(listaFic[0]) &&
+    (await ps.innerText("#pg-lista")).includes("Ficaram para trás"), JSON.stringify(listaFic));
+  await ps.locator(".os-host >> css=#pg-prox .graf svg g.col").first().click();
+  await ps.waitForTimeout(600);
+  const listaDia = await ps.$$eval("#pg-lista tbody tr", (v) => v.map((tr) => (tr.querySelector('td[data-k="os"]') || {}).textContent || ""));
+  ok("e o clique na segunda abre a lista das programadas para ela", listaDia.length === 1 && /100001/.test(listaDia[0]) &&
+    (await ps.innerText("#pg-lista")).includes("Programadas para segunda, "), JSON.stringify(listaDia));
+  await ps.click('#pg-prox .seg button:has-text("Por executante")');
+  await ps.waitForSelector("#pg-prox .bt-lin", { timeout: 5000 });
+  const linhasSem = await ps.$$eval("#pg-prox .bt-lin", (v) => v.map((l) => [l.querySelector(".bt-nome b").textContent, ...[...l.querySelectorAll(".bt-n")].map((n) => n.textContent)]));
+  const cabSem = await ps.$$eval("#pg-prox .bt-cab button", (v) => v.map((b) => b.textContent));
+  ok("por executante: as OS da semana de cada um, as executadas, as que faltam e as horas previstas",
+    JSON.stringify(linhasSem) === JSON.stringify([["Beltrano de Teste", "1", "0", "1", "3,5 h", "1"], ["Fulano de Teste", "1", "0", "1", "2 h", "1"]]) &&
+    cabSem.join("|") === "Executante|OS na semana|Executadas|Faltam|Horas previstas|Frotas", JSON.stringify(linhasSem) + " · " + cabSem.join("|"));
+  await ps.click('#pg-prox .seg[aria-label="Qual semana"] button:has-text("Próxima semana")');
+  await ps.waitForTimeout(400);
+  const prox2 = (await ps.textContent("#pg-prox")).replace(/\s+/g, " ");
+  ok("e a próxima semana, a um toque: nesta versão, nada nela", /Programado para a próxima semana/.test(prox2) && /Nada programado no Protheus para a próxima semana/.test(prox2), prox2.slice(0, 200));
+  await ps.context().close();
 }
 
 // ── o site publicado com a página aberta (12/11/2026) ───────────────────────

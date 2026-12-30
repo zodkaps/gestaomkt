@@ -555,7 +555,12 @@ Mudou arquivo em `js/`? Acrescentar em `sw.js` (lista e versão) — o
   `IND.cargaPorExecutante` (cada OS para cada pessoa da STL, como a folha e o
   *Por executante*; as horas previstas da pessoa na OS, inteiras). O relatório
   captura sempre o gráfico por dia (`abrirTudo`, só durante a captura). Nada de
-  programar, mudar data ou escrever no Protheus pelo site.
+  programar, mudar data ou escrever no Protheus pelo site. Desde 30/12/2026 (a
+  etapa 11), o `#pg-prox` começa por **esta semana, dia a dia** (a troca *Esta
+  semana · Próxima semana*, `pg.semana`): as programadas da semana, cada uma
+  uma vez no dia dela (`IND.semanaDiaADia`, sobre o `programacaoDoPeriodo`), no
+  `grafExec`; o que ficou para trás (de um dia antes do export, sem executar) à
+  vista com o *Ver quais*. O relatório leva a próxima semana, como antes.
 - **O Enviar só quando há o que mandar** (21/12/2026, a etapa 3;
   `prepararImagem` e `oQueMandar` em `painel.js`): gráfico (`.graf svg`), número
   (`.kpi`) ou números guardados (`data-dados`); sem nada, o botão fica escondido

@@ -752,6 +752,36 @@ export function programacaoDoPeriodo(lista, { de, ate, fechAte = ate, ic = null 
 }
 
 /**
+ * A semana dia a dia (30/12/2026, a etapa 11): as OS programadas para a semana que começa em `de` (a segunda) — as da
+ * conta e da folha (`programacaoDoPeriodo`), cada uma no dia dela, uma vez só — e, em cada dia, como o `progFin` conta um
+ * período: `exec`, as que terminaram até o dia (encerradas, `prazo`, ou abertas com o fim real lançado, `execAbertas`);
+ * `depois`, as encerradas depois do dia; o resto, pendentes. A que terminou antes do dia dela, mas dentro da semana, conta
+ * como executada no dia: para a semana, foi programada e feita. `semExec`: com a data no dia e ninguém na STL (não contam).
+ * `ficaram`: as de um dia antes de `base` (o export) que não terminaram — o que ficou para trás. Os dias vêm no molde das
+ * linhas do gráfico Programadas × executadas: { chave, de, ate, n, exec, prazo, execAbertas, depois, semExec, antes }.
+ */
+export function semanaDiaADia(lista, { de, base, ic = null }) {
+  const ate = iso(t(de) + 6 * DIA);
+  const { prog, sem } = programacaoDoPeriodo(lista, { de, ate, ic });
+  const dias = Array.from({ length: 7 }, (_, i) => {
+    const d = iso(t(de) + i * DIA);
+    return { chave: d, de: d, ate: d, n: 0, exec: 0, prazo: 0, execAbertas: 0, depois: 0, semExec: 0, antes: 0 };
+  });
+  const doDia = new Map(dias.map((x) => [x.chave, x]));
+  const ficaram = [];
+  for (const p of prog) {
+    const x = doDia.get(p.dia);
+    if (!x) continue;
+    x.n++;
+    if (p.o.sit === "F") { if (p.fim && p.fim <= p.dia) { x.exec++; x.prazo++; } else x.depois++; }
+    else if (p.o.fimReal && p.o.fimReal <= p.dia) { x.exec++; x.execAbertas++; }
+    if (!p.fim && p.dia < base) ficaram.push(p);
+  }
+  for (const p of sem) { const x = doDia.get(p.dia); if (x) x.semExec++; }
+  return { de, ate, dias, ficaram, prog, sem };
+}
+
+/**
  * O que falta programar (21/12/2026, a etapa 4 da auditoria, aprovada pelo Mateus): das OS em aberto no export de
  * `base`, as que ainda pedem uma decisão de programação no Protheus. Só as liberadas (sit "A"): a não liberada ainda não
  * se programa, e vem à parte (`naoLiberadas`, as que cairiam num dos grupos). A que já terminou (o fim real lançado,
