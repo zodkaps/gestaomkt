@@ -1698,9 +1698,9 @@ ok("um clique aprova: Concluída com atraso, concluída pelo Pedro, aprovada pel
     .map(m => [m.etapa, m.acao || m.destino, m.prometida_para, !!m.roteiro]), F);
   ok("viram duas movimentações da mesma sequência, cada uma com o seu prazo",
     JSON.stringify(seq) === JSON.stringify([[1, "Lavar", hoje, true], [2, "Levar", depois, true]]), JSON.stringify(seq));
-  // (30/12/2026) nos dois últimos dias do mês, a 2ª etapa (hoje + 2) cai no mês seguinte: a agenda mostra no calendário só
-  // as do mês aberto (o dia do outro mês, na última linha, fica vazio e não abre). Aí a 2ª se confere no mês dela (o ›),
-  // e no fim volta ao mês de hoje. O teste falhava em 30/12/2026 por isso — não era a tela.
+  // (30/12/2026) nos dois últimos dias do mês, a 2ª etapa (hoje + 2) cai no mês seguinte — e, se o mês acaba no domingo,
+  // o dia dela nem está na grade do mês de hoje. Aí a 2ª se confere no mês dela (o ›), e no fim volta ao mês de hoje.
+  // (Os dias do mês vizinho que a grade mostra têm o teste deles, logo abaixo.)
   const outroMes = depois.slice(0, 7) !== hoje.slice(0, 7);
   const lerCal = () => p.evaluate(([f, hoje, depois]) => {
     const no = d => [...document.querySelectorAll(`.cal-dia[data-dia="${d}"] .ev-chip`)].filter(c => c.textContent.includes(f))
@@ -1740,6 +1740,66 @@ ok("um clique aprova: Concluída com atraso, concluída pelo Pedro, aprovada pel
   await p.waitForSelector(".so-tabela .grade.mov", { timeout: 5000 });
   ok("o botão Lista troca o calendário pela tabela", await p.evaluate(() => !document.querySelector(".cal") && !!document.querySelector(".grade.mov")));
   await p.click('.troca-vista .seg-op[data-vista="agenda"]');
+  await p.waitForTimeout(300);
+}
+
+// ── os dias do mês vizinho, na agenda (30/12/2026, pedido do Mateus) ──────
+// A primeira e a última linha da grade mostram dias do mês anterior e do seguinte: trazem os prazos deles e abrem do
+// lado, como os do mês. A faixa das categorias continua contando só o mês aberto. O teste usa um mês à frente com dias
+// de fora nas duas pontas (todos os prazos ficam de hoje em diante: nenhuma atrasada a mais para os outros testes).
+{
+  const { gradeDoMes, somaMesISO, nomeMesISO } = await import("../js/tela/calendario.js");
+  const F = "F-VZ" + Date.now().toString(36).slice(-4).toUpperCase();
+  const hoje = await p.evaluate(() => mkt.M.hoje());
+  const fimDe = mes => { const [a, m] = mes.split("-").map(Number); return `${mes}-${String(new Date(Date.UTC(a, m, 0)).getUTCDate()).padStart(2, "0")}`; };
+  const temAsDuas = mes => { const g = gradeDoMes(mes); return g.de < `${mes}-01` && g.ate > fimDe(mes); };
+  let k = 1;
+  while (k < 13 && !temAsDuas(somaMesISO(hoje.slice(0, 7), k))) k++;
+  const mes = somaMesISO(hoje.slice(0, 7), k);
+  const antes = fimDe(somaMesISO(mes, -1)), depois = `${somaMesISO(mes, 1)}-01`, meio = `${mes}-15`;
+  const ids = await p.evaluate(async ([f, antes, meio, depois]) => {
+    const { ev } = mkt, r = {};
+    for (const [k, dia, categoria, destino] of [["antes", antes, "fornecedor", "Cardan Service"], ["meio", meio, "lavagem", "Lava-jato"],
+      ["depois", depois, "fornecedor", "Dunas Diesel"]]) {
+      const [c] = await ev.aplicar(ev.pedirMovimentacao({ frota: f, acao: "Levar", destino, categoria }), { silencioso: true });
+      await ev.aplicar(ev.prometer(ev.porId(c.alvo, "movimentacao"), dia), { silencioso: true });
+      r[k] = c.alvo;
+    }
+    return r;
+  }, [F, antes, meio, depois]);
+  await p.evaluate(() => { location.hash = "#/movimentacoes?vista=agenda"; });
+  await p.waitForSelector(".cal .cal-dia", { timeout: 5000 });
+  for (let i = 0; i < k; i++) await p.click('.cal-seta[aria-label="Próximo mês"]');
+  await p.waitForSelector(`.cal-dia[data-dia="${mes}-01"]:not(.fora)`, { timeout: 5000 });
+  const ler = () => p.evaluate(([f, ids, antes, depois]) => {
+    const chip = (d, id) => document.querySelector(`.cal-dia[data-dia="${d}"] .ev-chip[data-id="${id}"]`);
+    const c = chip(depois, ids.depois), num = document.querySelector(`.cal-dia[data-dia="${depois}"] .cal-num`);
+    return { antes: !!chip(antes, ids.antes), depois: !!c, foraAntes: !!document.querySelector(`.cal-dia.fora[data-dia="${antes}"]`),
+      foraDepois: !!document.querySelector(`.cal-dia.fora[data-dia="${depois}"]`), opac: c ? getComputedStyle(c).opacity : "",
+      corNum: num ? getComputedStyle(num).color : "", corTexto: getComputedStyle(document.querySelector(".cal-dia:not(.fora):not(.hoje) .cal-num")).color,
+      todas: document.querySelector(".cat-faixa .fsit.todas b")?.textContent || "" };
+  }, [F, ids, antes, depois]);
+  const v = await ler();
+  ok("os dias do mês vizinho trazem os prazos deles: o do anterior na primeira linha e o do seguinte na última",
+    v.antes && v.depois && v.foraAntes && v.foraDepois, JSON.stringify(v));
+  ok("as etiquetas deles com a cor de sempre (sem transparência), e o número do dia mais apagado que o do mês",
+    v.opac === "1" && v.corNum && v.corNum !== v.corTexto, JSON.stringify(v));
+  ok("a faixa das categorias conta só o mês aberto", v.todas === "1", JSON.stringify(v));
+  // tocar no dia do mês seguinte abre ele do lado, sem trocar de mês
+  await p.click(`.cal-dia[data-dia="${depois}"] .cal-num`);
+  await p.waitForTimeout(300);
+  const lado = await p.evaluate(([f, depois]) => ({ tit: document.querySelector(".tr-card.dia h2")?.textContent,
+    sel: !!document.querySelector(`.cal-dia.sel[data-dia="${depois}"]`), mes: document.querySelector(".cal-mes")?.textContent,
+    tem: [...document.querySelectorAll(".tr-card.dia .ag-item")].some(i => i.textContent.includes(f) && i.textContent.includes("Dunas")) }), [F, depois]);
+  ok("tocar no dia do mês seguinte mostra o que vence nele, do lado, e o calendário fica no mês",
+    lado.tit === "Dia selecionado" && lado.sel && lado.tem && lado.mes === nomeMesISO(mes), JSON.stringify(lado));
+  // a categoria escolhida vale também para os dias de fora
+  await p.click('.cat-faixa .cat-fsit[data-cat="lavagem"]');
+  await p.waitForTimeout(300);
+  const soLav = await ler();
+  ok("e a categoria escolhida vale também para eles", !soLav.antes && !soLav.depois, JSON.stringify(soLav));
+  await p.click('.cat-faixa .fsit.todas');
+  await p.click(".cal-hoje-b");
   await p.waitForTimeout(300);
 }
 

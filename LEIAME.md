@@ -713,6 +713,14 @@ tom bem claro), todos acima de 4,5:1, e sempre levam o texto.
   a pontualidade do mês num anel e as sem prazo (que não vão ao calendário). No
   celular, cada etiqueta vira um ponto e o dia tocado abre embaixo. O
   calendário é `js/tela/calendario.js`, o mesmo das Preventivas.
+  Desde 30/12/2026 (pedido do Mateus), os dias do mês anterior e do seguinte
+  que a grade mostra (a primeira e a última linha, `gradeDoMes`) trazem os
+  prazos deles e abrem do lado, como os do mês — antes ficavam vazios e o
+  toque não abria. A faixa das categorias e a pontualidade continuam contando
+  só o mês aberto; a categoria escolhida vale para eles também. O número desses
+  dias vem no tom mais apagado (`--muito-fraco`) e as etiquetas, com a cor de
+  sempre: a meia transparência de antes deixava o texto delas em 2,2:1 no claro
+  (vale também no calendário das Preventivas, que é o mesmo).
 - **Sequência de etapas para a mesma frota** (lavar → levar ao fornecedor): no
   "+ Nova", **+ Adicionar etapa**. Cada etapa é uma movimentação inteira, com
   categoria, o que fazer, onde e prazo próprios — conta sozinha na Avaliação.
@@ -1623,7 +1631,9 @@ e preventivas, e **só ele ter acesso**.
     dias do mês — a 2ª etapa (hoje + 2) caía no mês seguinte, e a agenda põe no
     calendário só as do mês aberto (o dia do outro mês, na última linha, fica
     vazio e não abre). O teste agora confere a 2ª etapa no mês dela. A tela não
-    mudou.
+    mudou na etapa 7; no mesmo dia, a pedido do Mateus, a agenda passou a
+    mostrar os prazos dos dias do mês vizinho (ver a agenda, em "Desde
+    23/10/2026").
 
 - **O resto do celular** (30/12/2026, a etapa 8, o fim do plano do celular).
   Até 640 px, como a etapa 6; no tablet e no computador, nada mudou.

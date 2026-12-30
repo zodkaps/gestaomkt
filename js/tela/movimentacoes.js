@@ -19,7 +19,7 @@ import { el, limpar, semPular, br, brCurto, chip, caixa, campo, selecao, comSuge
   avisar, erro, confirmar, vazio, cliqueLimpo } from "../ui.js";
 import { frotas, justificar, camposJustificativa, botaoMais } from "./comum.js";
 import { busca as semAcento } from "../texto.js";
-import { calendarioMes, navMes, agenda, cartaoTrilho, itemAgenda, anel, trocaVista, nomeMesISO, diaPorExtenso } from "./calendario.js";
+import { calendarioMes, gradeDoMes, navMes, agenda, cartaoTrilho, itemAgenda, anel, trocaVista, nomeMesISO, diaPorExtenso } from "./calendario.js";
 import { mandarNoGrupo, compartilhaTexto } from "./contexto.js";
 
 const QUEM = ["Operação", "Makro Engenharia", "Terceiro", "Manutenção"];
@@ -897,13 +897,19 @@ export async function montar(raiz, ctx, params) {
   // ── a agenda ─────────────────────────────────────────────────────────────
   function pintarAgenda(todas, ref) {
     if (!/^\d{4}-\d\d$/.test(estado.mes)) estado.mes = ref.slice(0, 7);
-    if (estado.dia && !estado.dia.startsWith(estado.mes)) estado.dia = "";
+    // (30/12/2026, pedido do Mateus) os dias do mês vizinho que a grade mostra (a primeira e a última linha) trazem os
+    // prazos deles e abrem do lado, como os do mês — antes ficavam vazios e o toque não abria. A faixa das categorias
+    // e a pontualidade continuam contando só o mês aberto.
+    const grade = gradeDoMes(estado.mes);
+    if (estado.dia && (estado.dia < grade.de || estado.dia > grade.ate)) estado.dia = "";
     limpar(navCaixa).append(navMes(estado.mes, m => { estado.mes = m; estado.dia = ""; pintar(); }, ref));
     const q = semAcento(estado.busca.trim());
     const vivas = todas.filter(m => !m.cancelada && !m.excluida && bateBusca(m, q));
     const doMes = vivas.filter(m => diaNaAgenda(m).startsWith(estado.mes));
     const { itens } = faixaCategorias(doMes);
     const naCat = m => !estado.cat || M.categoriaMov(m) === estado.cat;
+    const vizinhos = vivas.filter(m => { const d = diaNaAgenda(m); return d && !d.startsWith(estado.mes) && d >= grade.de && d <= grade.ate; })
+      .filter(naCat);
     const abertas = vivas.filter(M.movimentacaoAberta).filter(naCat);
     const peso = m => { const i = ORDEM.indexOf(M.situacaoMovimentacao(m, ref)); return i < 0 ? 99 : i; };
     const prio = m => PESO_PRIO[m.prioridade] ?? 3;
@@ -915,7 +921,7 @@ export async function montar(raiz, ctx, params) {
     const dia = estado.dia || (ref.startsWith(estado.mes) ? ref : "");
     const nEtapas = new Map();
     for (const m of todas) if (m.roteiro && !m.cancelada && !m.excluida) nEtapas.set(m.roteiro, (nEtapas.get(m.roteiro) || 0) + 1);
-    const itensCal = [...itens].sort(ordem).map(m => {
+    const itensCal = [...itens, ...vizinhos].sort(ordem).map(m => {
       const s = M.situacaoMovimentacao(m, ref);
       const etapa = m.roteiro ? `${m.etapa}/${nEtapas.get(m.roteiro) || m.etapa} ` : "";
       return { dia: diaNaAgenda(m), id: m.id, classe: classeCal(m, ref, todas),

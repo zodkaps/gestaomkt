@@ -1046,6 +1046,20 @@ titulo("modelo.js — as categorias da movimentação");
     modelo.categoriaMovPorId("top").acao === "Realizar TOP");
 }
 
+titulo("calendario.js — os dias que a grade do mês mostra (30/12/2026)");
+{
+  // A agenda das Movimentações põe nos dias do mês vizinho (a primeira e a última linha) o que vence neles.
+  const { gradeDoMes } = await import("../js/tela/calendario.js");
+  igual("dezembro de 2026: de segunda 30/11 ao domingo 03/01, cinco linhas", gradeDoMes("2026-12"),
+    { de: "2026-11-30", ate: "2027-01-03", semanas: 5 });
+  igual("novembro de 2026 começa no domingo: seis linhas, até 06/12", gradeDoMes("2026-11"),
+    { de: "2026-10-26", ate: "2026-12-06", semanas: 6 });
+  igual("maio de 2026 acaba no domingo: a última linha é só do mês", gradeDoMes("2026-05").ate, "2026-05-31");
+  igual("fevereiro de 2027, de segunda a domingo: quatro linhas, nenhum dia de fora", gradeDoMes("2027-02"),
+    { de: "2027-02-01", ate: "2027-02-28", semanas: 4 });
+  igual("janeiro de 2027 começa na linha de 28/12/2026", gradeDoMes("2027-01").de, "2026-12-28");
+}
+
 titulo("registro.js — o Registro por dia, por pessoa e pelo Painel");
 {
   const reg = await import("../js/registro.js");

@@ -1872,7 +1872,9 @@ input.busca:focus { background-color: var(--papel); }
 .cal-dia.fim { background: var(--papel2); }
 .cal-dia:hover { background: var(--marca-clara); }
 .cal-dia.sel { box-shadow: inset 0 0 0 2px var(--marca); }
-.cal-dia.fora > .cal-num, .cal-dia.fora .ev-chip { opacity: .5; }
+/* o dia do mês vizinho: o número no tom mais apagado; as etiquetas dele com a cor de sempre, porque são prazos
+   de verdade (30/12/2026: a meia transparência deixava o texto delas em 2,2:1 no claro e o número em 3,1:1) */
+.cal-dia.fora > .cal-num { color: var(--muito-fraco); }
 .cal-num { align-self: flex-end; width: 28px; height: 28px; border-radius: 50%; border: 0; background: transparent; padding: 0;
   justify-content: center; font-size: 13px; font-weight: 650; color: var(--texto); font-variant-numeric: tabular-nums; flex: none; }
 .cal-num:hover { background: var(--papel3); }

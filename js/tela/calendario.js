@@ -41,16 +41,24 @@ export function navMes(mes, aoMudar, ref = M.hoje()) {
     mes !== mesHoje ? el("button", { type: "button", class: "cal-hoje-b", onclick: () => aoMudar(mesHoje) }, "Hoje") : null);
 }
 
-/** O mês em grade, de segunda a domingo. `itens`: { dia, rotulo (texto ou
- *  nós), classe, titulo, id }. Cabem `max` etiquetas por dia; o resto vira "+N", que abre
- *  o dia. */
-export function calendarioMes({ mes, itens = [], ref = M.hoje(), selecionado = "", aoDia = null, aoItem = null, max = 3 }) {
-  const [a, m] = mes.split("-").map(Number);
+/** Os dias que a grade do mês mostra: da segunda da primeira linha ao domingo
+ *  da última — "2026-12" → { de: "2026-11-30", ate: "2027-01-03", semanas: 5 }.
+ *  Os de fora do mês são do anterior (na primeira linha) e do seguinte (na última). */
+export function gradeDoMes(mes) {
+  const [a, m] = String(mes).split("-").map(Number);
   const primeiro = `${mes}-01`;
   const recuo = (M.data(primeiro).getUTCDay() + 6) % 7;          // segunda = 0
   const diasMes = new Date(Date.UTC(a, m, 0)).getUTCDate();
   const semanas = Math.ceil((recuo + diasMes) / 7);
-  const inicio = M.somaDias(primeiro, -recuo);
+  const de = M.somaDias(primeiro, -recuo);
+  return { de, ate: M.somaDias(de, semanas * 7 - 1), semanas };
+}
+
+/** O mês em grade, de segunda a domingo. `itens`: { dia, rotulo (texto ou
+ *  nós), classe, titulo, id }. Cabem `max` etiquetas por dia; o resto vira "+N", que abre
+ *  o dia. O item num dia do mês vizinho que a grade mostra (`gradeDoMes`) vai nele. */
+export function calendarioMes({ mes, itens = [], ref = M.hoje(), selecionado = "", aoDia = null, aoItem = null, max = 3 }) {
+  const { de: inicio, semanas } = gradeDoMes(mes);
   const porDia = new Map();
   for (const it of itens) {
     if (!it.dia) continue;
