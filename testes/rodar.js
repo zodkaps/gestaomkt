@@ -6,6 +6,7 @@
 // teste que só passa com dado inventado não prova que a carga funciona.
 
 import { readFile } from "node:fs/promises";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 
@@ -3194,6 +3195,61 @@ titulo("o CSS — as chaves, e o :hover do painel só com mouse");
   ok("css/os.css: todo :hover fica dentro de @media (hover: hover) (no toque ele prende no último lugar tocado)", !soltos.length, soltos.join(" | "));
   ok("e o toque tem o destaque dele: a coluna e a fatia da dica aberta (.tocada)",
     /\.graf svg:has\(\.col\.tocada\) \.col:not\(\.tocada\)/.test(t) && /\.rosca svg:has\(\.fatia\.tocada\) \.fatia:not\(\.tocada\)/.test(t));
+}
+
+titulo("as cores — o contraste nos dois temas (30/12/2026, a etapa 12; js/cores.js)");
+{
+  const C = await import("../js/cores.js");
+  igual("o contraste: o branco com o preto é 21; a cor com ela mesma, 1; o #rgb e o rgb() se leem",
+    [C.contraste("#fff", "#000").toFixed(2), C.contraste("#3987e5", "#3987e5").toFixed(2), C.contraste("rgb(255, 255, 255)", "#000000").toFixed(2), C.contraste("x", "#000")],
+    ["21.00", "1.00", "21.00", null]);
+  igual("a tinta do número: na barra clara, a escura; na escura, a branca; a que mais contrasta das duas",
+    [C.tintaDe("#f9e08c").tinta, C.tintaDe("#1d4f9c").tinta, C.tintaDe("#3987e5").tinta, C.tintaDe("#2874d0").tinta], [C.TINTA_ESCURA, C.TINTA_CLARA, C.TINTA_ESCURA, C.TINTA_CLARA]);
+  // as variáveis de um bloco do CSS (só as de cor em #), com o var() resolvido no mesmo tema
+  const css = (f) => readFileSync(resolve(RAIZ, f), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const bloco = (txt, sel) => { const i = txt.indexOf(sel + " {"); if (i < 0) throw new Error("sem o bloco " + sel); return txt.slice(i, txt.indexOf("\n}", i)); };
+  const vars = (b) => Object.fromEntries([...b.matchAll(/--([a-z0-9-]+):\s*([^;]+);/gi)].map((m) => [m[1], m[2].trim()]));
+  const resolver = (V) => { const r = (v, n = 0) => { const m = /^var\(--([\w-]+)(?:,\s*([^)]+))?\)$/.exec(v || ""); return !m || n > 5 ? v : r(V[m[1]] ?? m[2], n + 1); };
+    return Object.fromEntries(Object.entries(V).map(([k, v]) => [k, r(v)])); };
+  const site = css("css/mkt.css"), raizV = vars(bloco(site, ":root"));
+  const TEMAS = { escuro: resolver(raizV), claro: resolver({ ...raizV, ...vars(bloco(site, ':root[data-tema="claro"]')) }) };
+  const SUP = ["fundo", "papel", "papel2", "papel3"];
+  const abaixo = (tema, cor, fundos, min) => fundos.filter((f) => !(C.contraste(TEMAS[tema][cor], TEMAS[tema][f]) >= min))
+    .map((f) => `${tema} --${cor} (${TEMAS[tema][cor]}) no --${f}: ${(C.contraste(TEMAS[tema][cor], TEMAS[tema][f]) || 0).toFixed(2)}`);
+  // o texto das situações passa de 4,5:1 em toda superfície e no fundo dela (o p1 a p3 são o vermelho, o âmbar e o azul)
+  const texto = [["ok", "ok-fundo"], ["vencida", "vencida-fundo"], ["hoje", "hoje-fundo"], ["andando", "andando-fundo"], ["p1", "p1-fundo"], ["p2", "p2-fundo"], ["p3", "p3-fundo"]];
+  const falhaT = Object.keys(TEMAS).flatMap((tm) => texto.flatMap(([c, f]) => abaixo(tm, c, [...SUP, f], 4.5)));
+  ok("o texto das situações (o verde, o vermelho, o âmbar, o azul e as prioridades) passa de 4,5:1 em toda superfície, nos dois temas", !falhaT.length, falhaT.join(" · "));
+  // o ponto (--dot) é desenho: 3:1
+  const ponto = [["ok-tarde", "ok-tarde-fundo"], ["programada", "programada-fundo"], ["carteira", "carteira-fundo"], ["cancelada", "cancelada-fundo"]];
+  const falhaP = Object.keys(TEMAS).flatMap((tm) => ponto.flatMap(([c, f]) => abaixo(tm, c, [...SUP, f], 3)));
+  ok("o ponto das situações que não são texto (o atraso, a programada, a carteira, a cancelada) passa de 3:1", !falhaP.length, falhaP.join(" · "));
+  // o fundo cheio com a letra branca: o botão principal, o passo feito, o aviso ruim
+  const falhaC = Object.keys(TEMAS).flatMap((tm) => ["marca-cheia", "ok-cheia", "vencida-cheia"].filter((c) => !(C.contraste("#ffffff", TEMAS[tm][c]) >= 4.5))
+    .map((c) => `${tm} --${c} (${TEMAS[tm][c]}): ${(C.contraste("#ffffff", TEMAS[tm][c]) || 0).toFixed(2)}`));
+  ok("e a letra branca no fundo cheio (o --marca-cheia, o --ok-cheia e o --vencida-cheia) passa de 4,5:1", !falhaC.length, falhaC.join(" · "));
+  const pintaBranco = [...site.matchAll(/([^{}]+)\{([^}]*)\}/g)].filter((m) => /color:\s*#fff(fff)?\b/i.test(m[2]) && /background:\s*var\(--(ok|vencida)\)/.test(m[2])).map((m) => m[1].trim().slice(0, 60));
+  ok("nenhuma regra do site põe a letra branca no --ok ou no --vencida (é o -cheia)", !pintaBranco.length, pintaBranco.join(" | "));
+  // o painel: cada cor de barra tem a tinta de número dela (-n), a que mais contrasta das duas, e ela passa de 4,5:1
+  const painel = css("css/os.css"), hostV = vars(bloco(painel, ":host"));
+  const PT = { claro: resolver({ ...raizV, ...vars(bloco(site, ':root[data-tema="claro"]')), ...hostV }), escuro: resolver({ ...raizV, ...hostV, ...vars(bloco(painel, ':host([data-tema="escuro"])')) }) };
+  const BARRAS = ["liberada", "pendente", "finalizada", "fech-depois", "prog", "nprog", "alerta", "pend1", "pend2", "pend3", "nova", "ctx", "idade0", "idade1", "idade2", "bk-baixada", "bk-pendente"];
+  const falhaN = Object.keys(PT).flatMap((tm) => BARRAS.flatMap((c) => {
+    const f = PT[tm][c], n = PT[tm][c + "-n"], melhor = C.tintaDe(f);
+    if (!n) return [`${tm}: falta o --${c}-n`];
+    const cr = C.contraste(f, n);
+    return n.toLowerCase() !== melhor.tinta || !(cr >= 4.5) ? [`${tm} --${c} (${f}) com ${n}: ${(cr || 0).toFixed(2)} (a melhor: ${melhor.tinta}, ${melhor.contraste.toFixed(2)})`] : [];
+  }));
+  ok("painel: cada cor de barra tem a tinta de número (--<cor>-n), a que mais contrasta das duas, e ela passa de 4,5:1 nos dois temas", !falhaN.length, falhaN.join(" · "));
+  // e toda cor de série do painel.js que é var(--x) de dado tem a tinta (o número dentro da barra vai na tinta da cor)
+  const pj = readFileSync(resolve(RAIZ, "js/os/painel.js"), "utf8");
+  const usadas = new Set([...pj.matchAll(/cor: '(var\(--[\w-]+\))'/g), ...pj.matchAll(/: '(var\(--[\w-]+\))'/g)].map((m) => m[1].slice(6, -1)));
+  const semTinta = [...usadas].filter((c) => /^(liberada|pendente|finalizada|fech-depois|prog|nprog|alerta|pend\d|nova|ctx|idade\d|bk-[a-z]+)$/.test(c) && !PT.claro[c + "-n"]);
+  ok("e toda cor de dado que o painel usa em série tem a tinta dela", usadas.size > 10 && !semTinta.length, semTinta.join(", "));
+  ok("o número dentro da barra não tem tinta fixa: vem da cor (tintaDe), e o --idade*-t e o --fech-depois-t saíram",
+    !/tinta: '#|tinta \|\| '#ffffff'|TINTA\[|TINTA_P/.test(pj) && !/--idade\d-t|--fech-depois-t/.test(painel));
+  ok("o botão principal do painel como o do site: o azul cheio com a letra branca, nos dois temas",
+    /\.botao\.prim \{ background: var\(--marca-cheia\)/.test(painel) && PT.escuro["marca-texto"] === "#ffffff" && PT.claro["marca-texto"] === "#ffffff");
 }
 
 titulo("o JS — o append e o replaceChildren do navegador não recebem null");

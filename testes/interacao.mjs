@@ -3734,6 +3734,30 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   await mt.waitForSelector("#aba-carteira", { state: "attached", timeout: 30000 });
   await irAba(mt, "geral");
   await mt.waitForTimeout(300);
+  // (30/12/2026, a etapa 12) o número dentro da barra da Programação na tinta da cor dela: acima de 4,5:1 nos dois temas
+  // (a tinta é variável do CSS: troca com o tema sem redesenhar)
+  await irAba(mt, "programacao");
+  await mt.click("#f-periodo");
+  await mt.click('#pop .per-op:has-text("Em 2026")');
+  await mt.waitForTimeout(400);
+  const tintas = () => mt.evaluate(() => {
+    const s = document.querySelector(".os-host").shadowRoot;
+    const lum = (c) => { const [r, g, b] = c.match(/[\d.]+/g).slice(0, 3).map((v) => { v = +v / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+    const cr = (a, b) => { const l = [lum(a), lum(b)].sort((p, q) => q - p); return +((l[0] + 0.05) / (l[1] + 0.05)).toFixed(2); };
+    return { tema: s.host.dataset.tema, partes: [...s.querySelectorAll("#pg-topo .pg-parte")].filter((e) => e.textContent.trim())
+      .map((e) => { const cs = getComputedStyle(e); return { n: e.textContent.trim(), cr: cr(cs.color, cs.backgroundColor) }; }) };
+  });
+  const tinta1 = await tintas();
+  await mt.click("#btema");
+  await mt.waitForTimeout(300);
+  const tinta2 = await tintas();
+  await mt.click("#btema");
+  await mt.waitForTimeout(300);
+  ok("o número dentro da barra da Programação passa de 4,5:1 nos dois temas (a tinta vem da cor da barra)",
+    tinta1.tema !== tinta2.tema && tinta1.partes.length > 0 && tinta1.partes.length === tinta2.partes.length && [...tinta1.partes, ...tinta2.partes].every((x) => x.cr >= 4.5),
+    JSON.stringify([tinta1, tinta2]));
+  await irAba(mt, "geral");
+  await mt.waitForTimeout(300);
   // o tema é o do site: o ◐ do alto troca o painel na hora, e a escolha fica
   const temaOS = () => mt.evaluate(() => document.querySelector(".os-host").dataset.tema);
   const antesTema = await temaOS();
@@ -3949,6 +3973,16 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   await my.click('#c-carteira tbody tr:has-text("100001")');
   await my.waitForSelector("#detalhe .det-trat", { timeout: 5000 });
   const naFicha = await s(my, "return s.querySelector('#detalhe .det-trat').textContent");
+  // (30/12/2026, a etapa 12) a ficha mostra o tipo só quando a categoria não o diz (aqui, Programada e Corretiva: os dois),
+  // e o botão principal é o do site: a letra branca no azul cheio, acima de 4,5:1
+  const fichaCor = await s(my, `const ac = s.querySelector('#detalhe .acoes'), b = s.querySelector('#detalhe .det-pe .botao.prim');
+    const lum = (c) => { const [r, g, bl] = c.match(/[\\d.]+/g).slice(0, 3).map((v) => { v = +v / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * bl; };
+    const cs = b && getComputedStyle(b), l = cs ? [lum(cs.color), lum(cs.backgroundColor)].sort((p, q) => q - p) : [0, 0];
+    return { cat: ac.querySelector('.cat') ? ac.querySelector('.cat').textContent : '', etq: [...ac.querySelectorAll('.etq')].map((e) => e.textContent),
+      bt: b ? b.textContent : '', cor: cs ? cs.color : '', cr: +((l[0] + 0.05) / (l[1] + 0.05)).toFixed(2) };`);
+  ok("a ficha: a categoria e o tipo quando são diferentes (Programada e Corretiva); o Pedir tratativa com a letra branca no azul cheio, acima de 4,5:1",
+    /programada/i.test(fichaCor.cat) && fichaCor.etq.includes("Corretiva") && fichaCor.bt === "Pedir tratativa" && fichaCor.cor === "rgb(255, 255, 255)" && fichaCor.cr >= 4.5,
+    JSON.stringify(fichaCor));
   await my.click('#detalhe button:has-text("Pedir tratativa")');
   await my.click('#detalhe .trat-opcao:has-text("Trocar")');
   await my.fill("#detalhe textarea", "De novo");

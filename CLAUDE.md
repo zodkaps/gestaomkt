@@ -645,7 +645,16 @@ Mudou arquivo em `js/`? Acrescentar em `sw.js` (lista e versão) — o
   claro por cima. Texto passa de 4,5:1 em toda superfície (o vermelho do texto é
   #D10028; o #E4002A fica no logo e nas marcas dos gráficos; no escuro, o azul é
   dois desde 30/12/2026: o `--marca` no texto e nos traços, o `--marca-cheia` no
-  fundo com texto branco). Na tela de toque
+  fundo com texto branco). Desde 30/12/2026 (a etapa 12) o `rodar.js` mede, nos
+  dois temas: o texto das situações (`--ok`, `--vencida`, `--hoje`, `--andando`,
+  `--p1` a `--p3`) passa de 4,5:1 em toda superfície; o que só é ponto (`--dot`:
+  `--ok-tarde`, `--programada`, `--carteira`, `--cancelada`), de 3:1; a letra
+  branca vai no fundo cheio (`--marca-cheia`, `--ok-cheia`, `--vencida-cheia`),
+  nunca no `--ok` ou no `--vencida`. O número dentro da barra do painel vai na
+  tinta da cor dela (`--<cor>-n` no `css/os.css`, a que mais contrasta das duas;
+  `tintaDe` no `painel.js`, que só aponta para a variável): cor de dado nova
+  ganha a tinta dela, ou o teste falha. A conta é a `js/cores.js`. O botão
+  principal é um só, no site e no painel: o azul cheio com a letra branca. Na tela de toque
   todo alvo tem 40 px (o bloco dos controles no fim do `css/mkt.css`). Lista
   nova se arruma pela largura dela (`@container`), não da janela. O painel de OS
   vira imagem com o papel branco (`data-captura`, que o `temaClaro` de

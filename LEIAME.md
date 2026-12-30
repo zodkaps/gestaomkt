@@ -235,15 +235,27 @@ sem a escolha dele, uma etapa por vez, e nada sai.
     com o *Ver quais* (o grupo *Ficaram para trás* da lista). Por executante, as
     OS de cada um na semana, as executadas, as que faltam e as horas previstas.
     A próxima semana continua como era, a um toque, e o relatório leva ela.
-12. **O padrão visual.** (a) As cores de situação do escuro usadas como texto:
-    o vermelho do vencido e da P1 dá 3,6:1, o azul do em andamento 4,3, o cinza
-    da carteira e da cancelada 4,4, o verde 4,2 no `--papel3`; no claro, o
-    laranja da concluída com atraso 2,5 e o cinza da carteira 3,6 — o mesmo
-    tom, mais claro ou mais escuro, com foto de antes e depois. (b) O número
-    dentro das barras dos gráficos com a tinta escolhida pela cor da barra, e
-    fora dela quando nenhuma passa. (c) Um botão principal só: no escuro, o do
-    painel tem texto escuro e o do resto do site, branco. (d) Na ficha da OS, o
-    tipo ("Corretiva") só quando não repete a categoria.
+12. **O padrão visual** — feita (30/12/2026), com foto de antes e depois (dado
+    inventado). (a) As cores de situação que viram texto passam de 4,5:1 em
+    toda superfície, nos dois temas, no mesmo tom: no escuro, o vermelho do
+    vencido e da P1 (#e67070), o azul do em andamento (#5195e8) e o verde
+    (#0dad0d). As que só viram ponto (`--dot`: a concluída com atraso, a
+    programada, a carteira e a cancelada) passam de 3:1, a medida do desenho
+    que não é texto — no claro, o laranja da concluída com atraso foi a
+    #d45f11; o cinza da carteira, que só é ponto, já passava. Onde a letra
+    branca fica sobre a cor (o aviso ruim, o passo feito), o fundo é a versão
+    cheia (`--ok-cheia`, `--vencida-cheia`). (b) O número dentro das barras do
+    painel vai na tinta da cor da barra: cada cor de dado tem a dela
+    (`--<cor>-n` no `css/os.css`, a que mais contrasta das duas, a branca ou a
+    quase preta), e o `tintaDe` do `painel.js` só aponta para ela — é variável
+    do CSS, troca com o tema sem redesenhar (e na imagem, que sai no claro).
+    Toda cor de barra passa de 4,5:1 com uma das duas (o `rodar.js` mede);
+    nenhuma precisou do número fora da barra. (c) Um botão principal só: o do
+    painel ficou como o do site, o azul cheio (`--marca-cheia`) com a letra
+    branca, nos dois temas. (d) Na ficha da OS, o tipo ("Corretiva") só quando
+    a categoria não o diz ("Corretiva" e "CORRETIVA" saíam lado a lado); com a
+    categoria Programada ou Emergencial, os dois continuam. A conta do
+    contraste é a `js/cores.js` (`contraste`, `tintaDe`), com teste.
 13. **As animações**, cada uma curta (menos de 0,2 s) e desligada para quem
     pede menos movimento no aparelho: abrir e fechar o recolhido (o *Mais
     análises*, o *Como é contado*, os cartões do celular) deslizando, em vez de
