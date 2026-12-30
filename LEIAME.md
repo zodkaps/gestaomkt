@@ -118,12 +118,13 @@ autorização do Mateus: com os testes passando, publica, confere e avisa):
    vista e o detalhe fechado no título (um toque abre), a lista das OS mais
    baixa e de 30 em 30. No computador e no tablet, nada mudou; nada saiu (no
    painel de OS, abaixo: *O painel no celular*).
-7. **O computador mais limpo** (a próxima, com o Mateus vendo antes e depois):
-   a nota que explica como ler o gráfico vai para o *Como é contado* do cartão,
-   e a nota de cima fica com o que é número; as duas notas soltas do alto da
-   Programação viram duas linhas curtas com o *Ver quais*; os textos longos da
-   Auditoria recolhidos. Tudo continua a um clique — nada sai.
-8. **O resto do celular** (depois): o *Por executante* e as tabelas de números
+7. **O computador mais limpo** — feita (30/12/2026): a nota que explica como
+   ler o gráfico foi para o *Como é contado* do cartão, e a nota de cima ficou
+   com o que é número; as notas soltas do alto da Programação viraram linhas
+   curtas com o *Ver quais*; os textos longos da Auditoria, recolhidos. Tudo
+   continua a um clique — nada saiu (no painel de OS, abaixo: *O computador
+   mais limpo*).
+8. **O resto do celular** (a próxima): o *Por executante* e as tabelas de números
    (frotas, pessoas) numa linha por nome, com o detalhe ao tocar; os atalhos da
    Carteira (abertas, não liberadas, sem executante, idade) numa linha só.
 
@@ -1581,6 +1582,46 @@ e preventivas, e **só ele ter acesso**.
     mais antigas, e não na marcada, como os outros gráficos da linha do tempo.
   - Testado no navegador com a tela do celular simulada (e no computador, para
     ver que nada mudou), não num aparelho.
+
+- **O computador mais limpo** (30/12/2026, a etapa 7; o pedido do Mateus: "no
+  PC podemos ter todas as informações", sem a poluição). Nada saiu: o que
+  explica foi para o *Como é contado* do cartão (fechado, um clique abre; o
+  `comoContado` do `js/os/painel.js`), e à vista ficou o que é número.
+  - **A Programação**: as notas soltas do alto (as OS com a data no período e
+    ninguém na STL, as que já tinham terminado antes do período e a extra
+    programação) viraram uma linha curta cada, com o número em negrito e o *Ver
+    quais* — *"7 OS encerradas no período sem estar programadas: extra
+    programação. Ver quais"*. O porquê está no *Como é contado* logo abaixo
+    (ganhou o "ninguém na STL"). O mesmo na linha das OS preventivas.
+  - **Os gráficos da programação** (o *Programadas × executadas*, o
+    *Programadas e encerradas* e a *Aderência à programação*): a nota de cima
+    diz só o que é o % embaixo das colunas; o resto (o que é programada e
+    executada, a parte de cima das colunas, o período em curso sem %, o clique)
+    e o tracejado de 23/11 (`comoTroca`) foram para o *Como é contado* do
+    cartão. O rótulo "23/11: regra nova" continua no gráfico.
+  - **As Reprogramações**: a nota é o período; o aviso do histórico que começa
+    no meio do período ficou curto ("os números deste período podem estar
+    incompletos"); o resto já estava no *Como é contado*. Na Frotas, a nota dos
+    *Números de cada frota*, mais curta.
+  - **A Auditoria**: na *Conferência do backlog*, à vista os avisos que dependem
+    dos dados (com número) e, no *Como é contado*, as canceladas e de onde vem
+    a conta; no *Do Protheus ao painel*, no *Conferir com a STJ* e no *Comparar
+    duas atualizações*, as explicações no *Como é contado*; na *Dt. Original
+    mudada*, uma frase curta antes de contar e, contada, à vista só o "Nada aqui
+    muda os números do painel". Nos **Pontos de atenção**, cada ponto ficou com
+    uma linha curta (`curto`) e a explicação inteira foi para o *Como é contado*
+    do cartão; o aviso de quando nenhuma OS tem quem abriu fica inteiro, porque
+    diz o que fazer. Na imagem do Enviar, as explicações da Auditoria vão junto
+    como antes (a lista continua `concil-notas`).
+  - Com os dados de teste, no computador (1366 px), a Programação ficou uns
+    80 px mais curta (de 2.775 para 2.700) e a Auditoria uns 400 (de 3.610 para
+    3.200); o ganho maior é de leitura: o alto da Programação são os números, a
+    barra e duas linhas.
+  - **No caminho**: o teste da agenda das Movimentações falhava nos dois últimos
+    dias do mês — a 2ª etapa (hoje + 2) caía no mês seguinte, e a agenda põe no
+    calendário só as do mês aberto (o dia do outro mês, na última linha, fica
+    vazio e não abre). O teste agora confere a 2ª etapa no mês dela. A tela não
+    mudou.
 
 - **A semana 53 nas telas da oficina** (29/12/2026, achado no teste do
   navegador). 2026 tem 53 semanas ISO (a 53 vai de 28/12/2026 a 03/01/2027), e

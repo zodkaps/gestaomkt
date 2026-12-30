@@ -1698,12 +1698,22 @@ ok("um clique aprova: Concluída com atraso, concluída pelo Pedro, aprovada pel
     .map(m => [m.etapa, m.acao || m.destino, m.prometida_para, !!m.roteiro]), F);
   ok("viram duas movimentações da mesma sequência, cada uma com o seu prazo",
     JSON.stringify(seq) === JSON.stringify([[1, "Lavar", hoje, true], [2, "Levar", depois, true]]), JSON.stringify(seq));
-  const cal = await p.evaluate(([f, hoje, depois]) => {
+  // (30/12/2026) nos dois últimos dias do mês, a 2ª etapa (hoje + 2) cai no mês seguinte: a agenda mostra no calendário só
+  // as do mês aberto (o dia do outro mês, na última linha, fica vazio e não abre). Aí a 2ª se confere no mês dela (o ›),
+  // e no fim volta ao mês de hoje. O teste falhava em 30/12/2026 por isso — não era a tela.
+  const outroMes = depois.slice(0, 7) !== hoje.slice(0, 7);
+  const lerCal = () => p.evaluate(([f, hoje, depois]) => {
     const no = d => [...document.querySelectorAll(`.cal-dia[data-dia="${d}"] .ev-chip`)].filter(c => c.textContent.includes(f))
       .map(c => c.className.replace("ev-chip ", "") + ":" + c.textContent);
     return { hoje: no(hoje), depois: no(depois),
       rail: [...document.querySelectorAll(".tr-card.dia .ag-item")].filter(i => i.textContent.includes(f)).map(i => i.textContent) };
   }, [F, hoje, depois]);
+  const cal = await lerCal();
+  if (outroMes) {
+    await p.click('.cal-seta[aria-label="Próximo mês"]');
+    await p.waitForSelector(`.cal-dia[data-dia="${depois}"]:not(.fora)`, { timeout: 5000 });
+    cal.depois = (await lerCal()).depois;
+  }
   ok("no calendário, a 1ª etapa vence hoje e a 2ª espera, cada uma no seu dia",
     cal.hoje.length === 1 && /^hoje:/.test(cal.hoje[0]) && /1\/2/.test(cal.hoje[0]) &&
     cal.depois.length === 1 && /^espera:/.test(cal.depois[0]) && /2\/2/.test(cal.depois[0]), JSON.stringify(cal));
@@ -1724,6 +1734,7 @@ ok("um clique aprova: Concluída com atraso, concluída pelo Pedro, aprovada pel
     JSON.stringify(ficha.linhas) === JSON.stringify(["da-vez", "esta"]) && /espera a etapa 1/.test(ficha.aviso), JSON.stringify(ficha));
   await p.keyboard.press("Escape");
   await p.waitForTimeout(300);
+  if (outroMes) { await p.click(".cal-hoje-b"); await p.waitForTimeout(300); }
   // Lista e Agenda: o mesmo, de dois jeitos
   await p.click('.troca-vista .seg-op[data-vista="lista"]');
   await p.waitForSelector(".so-tabela .grade.mov", { timeout: 5000 });
@@ -3012,7 +3023,7 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   // (19/11/2026) executada é a que terminou dentro do período: a 100003 só encerrou em novembro, não conta em outubro
   // (02/12/2026) em outubro a data no dia da abertura ainda programa (o corte é 23/11/2026)
   ok("e em outubro: 2 programadas, nenhuma executada no mês (a 100003 encerrou depois, em novembro), 2 não executadas e 0% de execução; nenhuma encerrada no mês — a 100002, sem ninguém na STL, não conta",
-    kOut.join("|") === "2|0|2|0%" && kOutMov[0] === "0" && notaSemExec.startsWith("1 OS tem a data programada no período e ninguém na STL"),
+    kOut.join("|") === "2|0|2|0%" && kOutMov[0] === "0" && notaSemExec.startsWith("1 OS com a data no período e ninguém na STL: não conta como programada"),
     kOut.join(" | ") + " · " + kOutMov.join(" | ") + " · " + notaSemExec);
   await mt.click("#programacao .pg-kpis .kpi >> nth=0");
   await mt.waitForTimeout(500);
@@ -3039,14 +3050,16 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   // (21/12/2026, a auditoria) a troca de regra de 23/11 tracejada no gráfico: mês a mês a série cruza (novembro × dezembro)
   // (o primeiro svg do cartão é o ícone do botão Enviar: o gráfico é o do .graf)
   const trocaDe = () => mt.$$eval("#pg-seq .graf svg .troca-regra text", (ts) => (ts.length ? ts[0].firstChild.textContent : ""));
-  const trocaMes = await trocaDe(), notaMes = await mt.textContent("#pg-seq .cab .nota");
+  // (30/12/2026, a etapa 7) a explicação do tracejado foi da nota de cima para o Como é contado do cartão
+  const comoSeq = () => mt.textContent("#pg-seq .como-contado").catch(() => "");
+  const trocaMes = await trocaDe(), notaMes = await comoSeq();
   ok("o gráfico programadas × executadas troca entre dia, semana e mês", seqAntes.startsWith("Programadas × executadas") && seqDia.endsWith("dia a dia") &&
     seqMes.endsWith("mês a mês") && (await mt.$$("#pg-seq svg")).length > 0, [seqAntes, seqDia, seqMes].join(" | "));
   await mt.click('#pg-seq .ctl button:has-text("Semana")');
   await mt.waitForTimeout(300);
-  const trocaSem = await trocaDe(), notaSem = await mt.textContent("#pg-seq .cab .nota");
+  const trocaSem = await trocaDe(), notaSem = await comoSeq();
   ok("a troca de regra de 23/11 vem tracejada quando a série cruza a data (mês a mês) e some quando não cruza (as semanas até 16/11)",
-    trocaMes === "23/11: regra nova" && notaMes.includes("tracejado: desde 23/11") && trocaSem === "" && !notaSem.includes("tracejado"),
+    trocaMes === "23/11: regra nova" && notaMes.includes("Tracejado: desde 23/11/2026") && trocaSem === "" && !notaSem.includes("Tracejado"),
     JSON.stringify([trocaMes, trocaSem, notaMes.slice(-80)]));
   // (19/11/2026) o cartão do plano de segunda saiu da tela; o plano curto guardado na publicação continua (conferido abaixo).
   await periodoPronto("Semana atual");
@@ -3215,7 +3228,7 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   // (19/11/2026) em outubro, a 100007 tem a data programada (05/10) e ninguém na STL: a linha diz, e o Ver quais deixa só ela na lista
   await periodoPronto("Mês anterior");
   const semPrev = await mt.textContent("#prev-topo .pg-semexec").catch(() => "");
-  ok("preventivas: a com data no período e sem executante não conta, e a linha diz quantas", semPrev.startsWith("1 preventiva tem a data programada no período e ninguém na STL"), semPrev);
+  ok("preventivas: a com data no período e sem executante não conta, e a linha diz quantas", semPrev.startsWith("1 preventiva com a data no período e ninguém na STL: não conta como programada"), semPrev);
   await mt.click('#prev-topo .pg-semexec button:has-text("Ver quais")');
   await mt.waitForTimeout(400);
   const listaSemPrev = await mt.innerText("#prev-lista");
@@ -3286,6 +3299,22 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
   ok("Conferir com a STJ (outubro): 3 abertas no mês, 1 hoje encerrada e 2 em aberto; nenhuma encerrada no mês pela data de fim",
     cSTJ.includes("OS abertas no período (Dt. Original) 3 · hoje encerradas (Término = Sim) 1 · hoje em aberto 2 Encerradas no período (pela data de fim) 0"), cSTJ.slice(0, 260));
   ok("e a comparação pede duas cópias (só há a desta atualização)", (await mt.innerText("#aud-comparar")).includes("Só há a cópia de 05/11/2026"), await mt.innerText("#aud-comparar"));
+  // (30/12/2026, a etapa 7: o computador mais limpo) a explicação das contas recolhida no Como é contado (fechado), os números
+  // e o resultado à vista; os pontos de atenção com a linha curta à vista e a explicação inteira no Como é contado do cartão
+  const e7 = await mt.evaluate(() => {
+    const s = document.querySelector(".os-host").shadowRoot, como = (id) => s.querySelector(`#${id} .como-contado`);
+    // o que está num <details> fechado não está à vista (o getClientRects dele ainda devolve a caixa no Chromium)
+    const vis = (e) => !!e && !e.closest("details:not([open])") && !!e.getClientRects().length && getComputedStyle(e).visibility !== "hidden";
+    const pontoSemAb = [...s.querySelectorAll("#aud-atencao .aud-pontos li")].find((li) => /Sem data de abertura/.test(li.textContent));
+    return { stj: como("aud-stj") && !como("aud-stj").open && /A STJ traz também as preventivas/.test(como("aud-stj").textContent),
+      stjNotaVis: [...s.querySelectorAll("#aud-stj .concil-notas li")].some(vis), funil: !!como("aud-funil") && !como("aud-funil").open,
+      conf: !!como("av-conferencia"), pontoCurto: pontoSemAb ? pontoSemAb.querySelector("span").textContent : "",
+      pontoComo: como("aud-atencao") ? como("aud-atencao").textContent : "" };
+  });
+  ok("Auditoria no computador mais limpo: a explicação das contas no Como é contado, fechado; os pontos de atenção com a linha curta e a explicação inteira a um clique",
+    e7.stj && !e7.stjNotaVis && e7.funil && e7.conf && e7.pontoCurto === "Ficam fora das contas do período." &&
+    e7.pontoComo.includes("Sem data de abertura: Ficam fora das contas do período (não se sabe quando entraram)."),
+    JSON.stringify({ ...e7, pontoComo: e7.pontoComo.slice(0, 160) }));
   // (21/12/2026, a etapa 2 da auditoria) a contagem da Dt. Original também pede duas cópias: sem o botão, e sem o Enviar vazio
   const dtoUma = await mt.evaluate(() => { const c = document.querySelector(".os-host").shadowRoot.querySelector("#aud-dtorig");
     return { txt: c.textContent, botoes: [...c.querySelectorAll("button")].map((b) => b.textContent) }; });
@@ -3561,7 +3590,9 @@ ok("e o Diagnóstico não manda rodar SQL por causa de sessão",
     JSON.stringify({ enviar: dtoDepois.enviar, ponto: dtoDepois.ponto.slice(-260), ...dtoLista, os: dtoLista.os.slice(0, 200) }));
   // (29/12/2026) o ponto para conferir a Programação: nos dados do teste toda OS é da categoria Programada — nenhuma
   ok("e o ponto das programadas só pelo dia do serviço está lá, com o período da barra (nos dados do teste, nenhuma: são todas da categoria Programada)",
-    /0 ?Programadas só pelo dia do serviço ?Encerradas que a Programação conta como programadas no período \(Mês anterior/.test(dtoDepois.ponto), dtoDepois.ponto.slice(0, 500));
+    // (30/12/2026, a etapa 7) a linha curta à vista; a explicação inteira, com o período da barra, no Como é contado do cartão
+    /0 ?Programadas só pelo dia do serviço ?Encerradas contadas como programadas no período só pela data do serviço/.test(dtoDepois.ponto) &&
+    /Programadas só pelo dia do serviço: Encerradas que a Programação conta como programadas no período \(Mês anterior/.test(dtoDepois.ponto), dtoDepois.ponto.slice(0, 500));
   await mt.evaluate(async () => { await mkt.nuvem.apagarArquivo("painel-os", "dias/2026-11-01.json.gz"); });
   await mt.reload({ waitUntil: "networkidle" });
   await mt.waitForSelector("#aba-carteira", { state: "attached", timeout: 30000 });

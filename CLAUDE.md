@@ -214,9 +214,10 @@ nem a equipe, e no site o menu só tem a OS Makro. Regras:
   `progFin` nos dois).
 - A **troca de regra de 23/11/2026** (`ABERTURA_NAO_PROGRAMA_DESDE`) vem
   tracejada nos gráficos de programação (`troca: true` no `colunasPar` e no
-  `colunasEmPe`; `iTroca`, `marcarTroca`, `notaTroca` em `painel.js`): a linha à
+  `colunasEmPe`; `iTroca`, `marcarTroca`, `comoTroca` em `painel.js`): a linha à
   esquerda da primeira coluna toda de depois (no mês, entre novembro e dezembro)
-  e o rótulo "23/11: regra nova". Só quando a série cruza a data.
+  e o rótulo "23/11: regra nova". Só quando a série cruza a data; a explicação
+  vai no *Como é contado* do cartão (`comoTroca`, desde a etapa 7).
 - O número da aba **Carteira de OS** são as abertas (o mesmo do "Abertas agora"
   da Visão geral, com o recorte sem a Situação: ela muda a lista, não o número),
   desde 21/12/2026; a lista continua com as abertas de hoje e as encerradas no
@@ -489,6 +490,16 @@ Mudou arquivo em `js/`? Acrescentar em `sw.js` (lista e versão) — o
   valor. No tablet e no computador, nada muda; no celular nada sai — o que fecha
   continua a um toque. Cartão novo que é detalhe da aba: o id entra na
   `CEL_FECHA`.
+- **O computador mais limpo** (30/12/2026, a etapa 7): a nota de cima do
+  cartão diz o que é o número ou o gráfico, em poucas palavras; como ler (as
+  partes, o período em curso, o clique, o tracejado de 23/11) vai no *Como é
+  contado* do cartão (`comoContado` em `painel.js`; na Auditoria, com a lista
+  `concil-notas`, que vai junto na imagem do Enviar). O aviso que depende dos
+  dados fica à vista, numa linha curta, com o número em negrito e o *Ver quais*;
+  o porquê, no *Como é contado*. Ponto de atenção novo da Auditoria leva
+  `curto` (a linha à vista) e `txt` (a explicação inteira). Teste que procura
+  texto num *Como é contado* fechado usa `textContent` (o `innerText` não lê o
+  fechado).
 - Cada aba responde uma pergunta e não repete a outra (13/11/2026): a
   Programação, programei/executei/pendente/% (`IND.progFin`); o Avanço, a conta
   do backlog (`IND.movimento`); a Visão geral, a carteira de agora; os

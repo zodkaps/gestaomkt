@@ -898,6 +898,11 @@ h2, h3, .aba, .kpi .val, .porta-caixa h2 { font-family: var(--fonte-marca, inher
 .kpis.pg-top .val { font-size: 32px; }
 .pg-avanco-tit span { font-weight: 400; color: var(--fraco); }
 .pg-extra, .pg-antes { margin: 6px 0 0; }
+/* (30/12/2026, a etapa 7) as linhas de aviso do alto da Programação, juntas, uma por linha, com o número em negrito (como a
+   legenda logo acima); o porquê fica no Como é contado */
+.pg-avisos { display: grid; gap: 3px; }
+.pg-avisos .nota { margin: 0; max-width: none; }
+.pg-semexec b, .pg-antes b, .pg-extra b { color: var(--texto); font-weight: 650; }
 .pg-prox-tit { margin: 2px 0 8px; }
 
 /* (13/11/2026, segunda simplificação) o Avanço: os cinco números da conta, grandes */
